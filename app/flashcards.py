@@ -649,7 +649,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
                     for name, value in fields.items()
                 }
                 question = render_anki_template(question_template, safe_fields)
-                answer = render_anki_template(answer_template, safe_fields, front_html=question)
+                answer = render_anki_template(answer_template, safe_fields)
                 front_source = question_template
                 back_source = answer_template
                 front_audio = []
@@ -659,7 +659,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
                     imported_audio_urls.update(urls)
                     if re.search(r"{{\s*" + re.escape(name) + r"\s*}}", front_source, re.IGNORECASE):
                         front_audio.extend(urls)
-                    if re.search(r"{{\s*" + re.escape(name) + r"\s*}}", back_source, re.IGNORECASE) or "{{FrontSide}}" in back_source:
+                    if re.search(r"{{\s*" + re.escape(name) + r"\s*}}", back_source, re.IGNORECASE):
                         back_audio.extend(urls)
             else:
                 # Совместимость с необычными старыми пакетами без шаблонов.
