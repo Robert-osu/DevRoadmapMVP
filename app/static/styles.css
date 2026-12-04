@@ -108,3 +108,48 @@
   .flashcard-panel{right:12px;bottom:65px;width:min(300px,calc(100vw - 24px))}
   .flashcard-launcher{right:14px;bottom:14px}
 }
+
+
+/* Focused flashcard: only question, answer and review actions */
+.flashcard-panel{
+  width:min(300px,calc(100vw - 24px));
+  max-height:min(360px,calc(100vh - 80px));
+}
+.flashcard-panel-head{
+  position:absolute;
+  z-index:2;
+  top:5px;
+  right:6px;
+  min-height:0;
+  padding:0;
+  border:0;
+}
+.flashcard-panel-head .icon-button{
+  width:23px;
+  height:23px;
+  font-size:16px;
+  background:transparent;
+  color:#9aa2ad;
+}
+.flashcard-pane{
+  padding:9px 10px 10px;
+  min-height:0;
+}
+.review-card{
+  padding:5px 4px 3px;
+}
+.review-card h3{
+  font-size:14px;
+  line-height:1.42;
+  margin:5px 24px 9px 0;
+}
+.review-answer{
+  font-size:11px;
+  line-height:1.48;
+}
+.answer-divider{display:none}
+.review-answer p{margin:5px 0}
+.review-example{margin-top:7px;padding:7px 8px}
+.review-ratings{margin-top:9px;gap:5px}
+.rating-button{padding:8px 3px}
+.review-show{margin-top:1px;padding:8px 11px}
