@@ -77,9 +77,12 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
     media_data = json.loads(card.media_json or "[]")
     if isinstance(media_data, list):
         media_front_urls, media_back_urls = [], media_data
+        question_is_html = answer_is_html = False
     else:
         media_front_urls = media_data.get("front", [])
         media_back_urls = media_data.get("back", [])
+        question_is_html = bool(media_data.get("front_html"))
+        answer_is_html = bool(media_data.get("back_html"))
     return FlashcardOut(
         id=card.id,
         question=card.question,
@@ -94,6 +97,8 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
         github_url=card.github_url,
         media_front_urls=media_front_urls,
         media_back_urls=media_back_urls,
+        question_is_html=question_is_html,
+        answer_is_html=answer_is_html,
         next_due=fsrs_card.due,
         review_count=review_count or 0,
         created_at=datetime.fromisoformat(card.created_at),
@@ -393,16 +398,13 @@ def decompress_anki_blob(data: bytes, limit: int = 200 * 1024 * 1024) -> bytes:
     return zstandard.ZstdDecompressor().decompress(data, max_output_size=limit)
 
 
-def save_apkg_audio(archive: zipfile.ZipFile, media_map: dict[str, str], field_html: str, modern: bool = False) -> tuple[str, list[str]]:
+def save_apkg_audio(archive: zipfile.ZipFile, media_map: dict[str, str], field_html: str, modern: bool = False) -> list[str]:
     references = re.findall(r"\[sound:([^\]]+)\]", field_html or "", flags=re.IGNORECASE)
     urls = []
     for original_name in references:
         safe_name = PurePosixPath(original_name.replace("\\", "/")).name
         media_key = next((key for key, name in media_map.items() if name == safe_name), None)
-        if media_key is None:
-            continue
-        extension = Path(safe_name).suffix.lower()
-        if extension not in AUDIO_EXTENSIONS:
+        if media_key is None or Path(safe_name).suffix.lower() not in AUDIO_EXTENSIONS:
             continue
         try:
             payload = archive.read(media_key)
@@ -412,14 +414,129 @@ def save_apkg_audio(archive: zipfile.ZipFile, media_map: dict[str, str], field_h
             continue
         if not payload or len(payload) > 20 * 1024 * 1024:
             continue
-        digest = hashlib.sha256(payload).hexdigest()
-        stored_name = digest + extension
+        extension = Path(safe_name).suffix.lower()
+        stored_name = hashlib.sha256(payload).hexdigest() + extension
         destination = ANKI_MEDIA_DIR / stored_name
         if not destination.exists():
             destination.write_bytes(payload)
         urls.append("/anki-media/" + stored_name)
-    cleaned = re.sub(r"\[sound:[^\]]+\]", "", field_html or "", flags=re.IGNORECASE)
-    return plain_anki_text(cleaned), list(dict.fromkeys(urls))
+    return list(dict.fromkeys(urls))
+
+
+IMAGE_EXTENSIONS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".avif"}
+ALLOWED_ANKI_TAGS = {
+    "p", "div", "span", "br", "b", "strong", "i", "em", "u", "s",
+    "ul", "ol", "li", "table", "thead", "tbody", "tr", "td", "th",
+    "hr", "img", "sup", "sub", "blockquote", "small",
+}
+
+
+class SafeAnkiHTML(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        tag = tag.lower()
+        if tag not in ALLOWED_ANKI_TAGS:
+            return
+        if tag == "img":
+            values = dict(attrs)
+            src = values.get("src", "")
+            if not src.startswith("/anki-media/"):
+                return
+            alt = html.escape(values.get("alt", ""), quote=True)
+            self.parts.append(f'<img src="{html.escape(src, quote=True)}" alt="{alt}" loading="lazy">')
+        elif tag == "br" or tag == "hr":
+            self.parts.append(f"<{tag}>")
+        else:
+            self.parts.append(f"<{tag}>")
+
+    def handle_endtag(self, tag):
+        tag = tag.lower()
+        if tag in ALLOWED_ANKI_TAGS and tag not in {"br", "hr", "img"}:
+            self.parts.append(f"</{tag}>")
+
+    def handle_data(self, data):
+        self.parts.append(html.escape(data))
+
+
+def save_apkg_images(
+    archive: zipfile.ZipFile,
+    media_map: dict[str, str],
+    field_html: str,
+    modern: bool = False,
+    media_budget: list[int] | None = None,
+) -> str:
+    def replace_image(match):
+        attrs = match.group(0)
+        src_match = re.search(r"""\bsrc\s*=\s*(['"])(.*?)\1""", attrs, flags=re.IGNORECASE)
+        if not src_match:
+            return ""
+        safe_name = PurePosixPath(src_match.group(2).replace("\\", "/")).name
+        extension = Path(safe_name).suffix.lower()
+        if extension not in IMAGE_EXTENSIONS:
+            return ""
+        media_key = next((key for key, name in media_map.items() if name == safe_name), None)
+        if media_key is None:
+            return ""
+        try:
+            payload = archive.read(media_key)
+            if modern:
+                payload = decompress_anki_blob(payload, limit=20 * 1024 * 1024)
+        except Exception:
+            return ""
+        if not payload or len(payload) > 20 * 1024 * 1024:
+            return ""
+        if media_budget is not None:
+            media_budget[0] += len(payload)
+            if media_budget[0] > MAX_MEDIA_TOTAL:
+                media_budget[0] -= len(payload)
+                return ""
+        stored_name = hashlib.sha256(payload).hexdigest() + extension
+        destination = ANKI_MEDIA_DIR / stored_name
+        if not destination.exists():
+            destination.write_bytes(payload)
+        alt_match = re.search(r"""\balt\s*=\s*(['"])(.*?)\1""", attrs, flags=re.IGNORECASE)
+        alt = html.escape(alt_match.group(2) if alt_match else "", quote=True)
+        return f'<img src="/anki-media/{stored_name}" alt="{alt}">'
+
+    rewritten = re.sub(r"<img\b[^>]*>", replace_image, field_html or "", flags=re.IGNORECASE)
+    rewritten = re.sub(r"\[sound:[^\]]+\]", "", rewritten, flags=re.IGNORECASE)
+    parser = SafeAnkiHTML()
+    parser.feed(rewritten)
+    return "".join(parser.parts)
+
+
+def render_anki_template(template: str, fields: dict[str, str], front_html: str = "") -> str:
+    rendered = template or ""
+    rendered = rendered.replace("{{FrontSide}}", front_html)
+    # Поддерживаем стандартные Mustache-секции Anki для непустых полей.
+    for name, value in fields.items():
+        escaped_name = re.escape(name)
+        rendered = re.sub(
+            r"{{#\s*" + escaped_name + r"\s*}}(.*?){{/\s*" + escaped_name + r"\s*}}",
+            lambda match: match.group(1) if value else "",
+            rendered,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        rendered = re.sub(
+            r"{{\^\s*" + escaped_name + r"\s*}}(.*?){{/\s*" + escaped_name + r"\s*}}",
+            lambda match: "" if value else match.group(1),
+            rendered,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+    def replace_field(match):
+        name = match.group(1).strip()
+        if name.lower() == "frontside":
+            return front_html
+        if ":" in name:
+            name = name.split(":", 1)[1].strip()
+        return fields.get(name.lower(), "")
+    rendered = re.sub(r"{{\s*([^{}]+?)\s*}}", replace_field, rendered)
+    parser = SafeAnkiHTML()
+    parser.feed(rendered)
+    return "".join(parser.parts)
 
 
 @router.post("/import/apkg")
@@ -490,6 +607,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
     created = updated = skipped = 0
     errors = []
     imported_audio_urls = set()
+    media_budget = [0]
     try:
         for row_number, note in enumerate(note_rows, start=1):
             model = models.get(str(note["mid"]), {})
@@ -498,34 +616,71 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
                 if len(errors) < 20:
                     errors.append(f"Заметка {row_number}: Cloze-типы пока не поддерживаются")
                 continue
-            field_defs = model.get("flds", [])
-            field_names = [item.get("name", "").strip().lower() for item in field_defs]
-            values = note["flds"].split("\x1f")
-            front_index = next((i for i, name in enumerate(field_names) if name in {"front", "question"}), 0)
-            back_index = next((i for i, name in enumerate(field_names) if name in {"back", "answer"}), 1)
-            if front_index >= len(values) or back_index >= len(values) or front_index == back_index:
-                skipped += 1
-                if len(errors) < 20:
-                    errors.append(f"Заметка {row_number}: не удалось определить поля вопроса и ответа")
-                continue
 
-            front_html, front_audio = save_apkg_audio(archive, media_map, values[front_index], modern=modern)
-            back_html, back_audio = save_apkg_audio(archive, media_map, values[back_index], modern=modern)
-            question = front_html.strip()
-            answer = back_html.strip()
-            if not question and not front_audio:
+            field_defs = model.get("flds", [])
+            values = note["flds"].split("\x1f")
+            fields = {}
+            for index, definition in enumerate(field_defs):
+                name = str(definition.get("name", "")).strip()
+                if name:
+                    fields[name.lower()] = values[index] if index < len(values) else ""
+            templates = model.get("tmpls", [])
+            if templates:
+                template = templates[0]
+                question_template = template.get("qfmt", "")
+                answer_template = template.get("afmt", "")
+                if not question_template or not answer_template:
+                    skipped += 1
+                    continue
+                safe_fields = {
+                    name: save_apkg_images(archive, media_map, value, modern=modern, media_budget=media_budget)
+                    for name, value in fields.items()
+                }
+                question = render_anki_template(question_template, safe_fields)
+                answer = render_anki_template(answer_template, safe_fields, front_html=question)
+                front_source = question_template
+                back_source = answer_template
+                front_audio = []
+                back_audio = []
+                for name, value in fields.items():
+                    urls = save_apkg_audio(archive, media_map, value, modern=modern)
+                    imported_audio_urls.update(urls)
+                    if re.search(r"{{\\s*" + re.escape(name) + r"\\s*}}", front_source, re.IGNORECASE):
+                        front_audio.extend(urls)
+                    if re.search(r"{{\\s*" + re.escape(name) + r"\\s*}}", back_source, re.IGNORECASE) or "{{FrontSide}}" in back_source:
+                        back_audio.extend(urls)
+            else:
+                # Совместимость с необычными старыми пакетами без шаблонов.
+                field_names = [str(item.get("name", "")).strip().lower() for item in field_defs]
+                front_index = next((i for i, name in enumerate(field_names) if name in {"front", "question"}), 0)
+                back_index = next((i for i, name in enumerate(field_names) if name in {"back", "answer"}), 1)
+                if front_index >= len(values) or back_index >= len(values) or front_index == back_index:
+                    skipped += 1
+                    if len(errors) < 20:
+                        errors.append(f"Заметка {row_number}: не удалось определить поля вопроса и ответа")
+                    continue
+                question = save_apkg_images(archive, media_map, values[front_index], modern=modern, media_budget=media_budget)
+                answer = save_apkg_images(archive, media_map, values[back_index], modern=modern, media_budget=media_budget)
+                front_audio = save_apkg_audio(archive, media_map, values[front_index], modern=modern)
+                back_audio = save_apkg_audio(archive, media_map, values[back_index], modern=modern)
+
+            if not plain_anki_text(question) and not re.search(r"<img\\b", question, re.IGNORECASE) and not front_audio:
                 skipped += 1
                 continue
-            if not answer and not back_audio:
+            if not plain_anki_text(answer) and not re.search(r"<img\\b", answer, re.IGNORECASE) and not back_audio:
                 skipped += 1
                 continue
             question = question or "Прослушай аудио"
             answer = answer or "Аудио-ответ"
-            if len(question) > 500:
-                question = question[:500]
-            audio_urls = list(dict.fromkeys(front_audio + back_audio))
-            imported_audio_urls.update(audio_urls)
-            media_data = {"front": list(dict.fromkeys(front_audio)), "back": list(dict.fromkeys(back_audio))}
+            audio_front = list(dict.fromkeys(front_audio))
+            audio_back = list(dict.fromkeys(back_audio))
+            imported_audio_urls.update(audio_front + audio_back)
+            media_data = {
+                "front": audio_front,
+                "back": audio_back,
+                "front_html": True,
+                "back_html": True,
+            }
             tags = parse_anki_tags(note["tags"] or "")
             difficulty = tags.get("difficulty")
             if difficulty not in VALID_DIFFICULTIES:
