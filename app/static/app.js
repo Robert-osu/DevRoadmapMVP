@@ -125,10 +125,12 @@ function renderFlashcardManager() {
       const rarity = card.rarity || "common";
       const badges = (difficulty ? '<span class="difficulty-badge difficulty-'+difficulty+'">'+difficultyLabels[difficulty]+'</span>' : '') + '<span class="rarity-badge rarity-'+rarity+'">'+rarityLabels[rarity]+'</span>';
       const actions = '<div class="flashcard-manager-actions"><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать" title="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить" title="Удалить">×</button></div>';
+      const questionMarkup = card.question_is_html ? card.question : esc(card.question);
+      const answerMarkup = card.answer_is_html ? card.answer : esc(card.answer);
       if (state.cardView === "collection") {
-        return '<article class="collection-card rarity-surface-'+rarity+'"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span><span class="collection-card-rarity">'+rarityLabels[rarity]+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">'+({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"}[rarity])+'</div><h3>'+esc(card.question)+'</h3><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></article>';
+        return '<article class="collection-card rarity-surface-'+rarity+'" data-open-card="'+card.id+'" tabindex="0" role="button" aria-label="Открыть карточку"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span><span class="collection-card-rarity">'+rarityLabels[rarity]+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">'+({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"}[rarity])+'</div><div class="collection-card-question">'+questionMarkup+'</div><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></article>';
       }
-      return '<article class="flashcard-manager-item '+(difficulty ? "difficulty-card-"+difficulty : "")+'"><div class="flashcard-manager-copy"><div class="flashcard-manager-title"><b>'+esc(card.question)+'</b>'+badges+'</div><p>'+esc(details || "Без категории")+'</p><small>'+esc(card.answer.slice(0,150))+(card.answer.length>150?"…":"")+'</small></div>'+actions+'</article>';
+      return '<article class="flashcard-manager-item '+(difficulty ? "difficulty-card-"+difficulty : "")+'" data-open-card="'+card.id+'"><div class="flashcard-manager-copy"><div class="flashcard-manager-title"><b>'+questionMarkup+'</b>'+badges+'</div><p>'+esc(details || "Без категории")+'</p><small>'+answerMarkup.slice(0,150)+(answerMarkup.length>150?"…":"")+'</small></div>'+actions+'</article>';
     }).join("");
   }
   const topicSelect = $("flashcard-topic");
@@ -304,9 +306,43 @@ $("save-flashcard").addEventListener("click", async () => {
     saveButton.disabled = false;
   }
 });
+function openCardZoom(card) {
+  const dialog = $("card-zoom-dialog");
+  $("card-zoom-title").textContent = card.category || "Карточка";
+  $("card-zoom-question").innerHTML = card.question_is_html ? card.question : esc(card.question);
+  $("card-zoom-answer").innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
+  dialog.showModal();
+}
+function openImageZoom(src, alt = "") {
+  if (!src || !src.startsWith("/anki-media/")) return;
+  $("image-zoom-src").src = src;
+  $("image-zoom-src").alt = alt;
+  $("image-zoom-dialog").showModal();
+}
+document.addEventListener("click", event => {
+  const image = event.target.closest("#card-zoom-dialog img, #review-card img, #flashcard-manager-list img");
+  if (image) {
+    event.preventDefault();
+    event.stopPropagation();
+    openImageZoom(image.getAttribute("src"), image.getAttribute("alt") || "");
+  }
+});
+$("flashcard-manager-list").addEventListener("keydown", event => {
+  if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-open-card]")) {
+    event.preventDefault();
+    const card = state.flashcards.find(item => item.id === Number(event.target.dataset.openCard));
+    if (card) openCardZoom(card);
+  }
+});
 $("flashcard-manager-list").addEventListener("click", async event => {
   const editButton = event.target.closest("[data-edit-card]");
   const deleteButton = event.target.closest("[data-delete-card]");
+  const openButton = event.target.closest("[data-open-card]");
+  if (openButton && !editButton && !deleteButton) {
+    const card = state.flashcards.find(item => item.id === Number(openButton.dataset.openCard));
+    if (card) openCardZoom(card);
+    return;
+  }
   if (editButton) {
     const card = state.flashcards.find(item => item.id === Number(editButton.dataset.editCard));
     if (card) openFlashcardEditor(card);
