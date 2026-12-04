@@ -210,7 +210,16 @@ refresh().catch(error => {
 refreshFlashcards().catch(error => {
 });
 window.setInterval(() => {
-  if (!state.currentCard && state.flashcards.length) {
-    $("review-question").textContent = formatTimeUntilNextCard();
+  if (state.currentCard || !state.flashcards.length) return;
+  const nextDue = Math.min(...state.flashcards
+    .map(card => new Date(card.next_due).getTime())
+    .filter(timestamp => Number.isFinite(timestamp)));
+  if (Number.isFinite(nextDue) && nextDue <= Date.now()) {
+    if (!state.checkingDue) {
+      state.checkingDue = true;
+      refreshFlashcards().finally(() => { state.checkingDue = false; });
+    }
+    return;
   }
+  $("review-question").textContent = formatTimeUntilNextCard();
 }, 1000);
