@@ -439,6 +439,9 @@ function renderReviewCard() {
   $("review-symbol").classList.toggle("hidden", !card);
   $("review-symbol").textContent = "◇";
   $("review-card").classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+  const panel = $("flashcard-panel");
+  panel.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+  if (card) panel.classList.add("rarity-surface-"+(card.rarity || "common"));
   if (!card) {
     $("review-front-audio").replaceChildren();
     $("review-front-audio").classList.add("hidden");
