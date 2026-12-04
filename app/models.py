@@ -29,6 +29,7 @@ class Flashcard(Base):
     answer: Mapped[str] = mapped_column(Text)
     example: Mapped[str] = mapped_column(Text, default="")
     category: Mapped[str] = mapped_column(String(80), default="Общее", index=True)
+    difficulty: Mapped[str] = mapped_column(String(20), default="medium", index=True)
     stage: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     topic_id: Mapped[int | None] = mapped_column(
         ForeignKey("topics.id", ondelete="SET NULL"), nullable=True, index=True
