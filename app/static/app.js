@@ -167,54 +167,44 @@ $("export-flashcards").addEventListener("click", async () => {
 $("import-flashcards").addEventListener("click", () => {
   $("import-flashcards-file").click();
 });
-
-$("import-apkg").addEventListener("click", () => $("import-apkg-file").click());
-$("import-apkg-file").addEventListener("change", async event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  const button = $("import-apkg");
-  const status = $("flashcard-transfer-status");
-  button.disabled = true;
-  status.textContent = "Читаем пакет Anki и извлекаем аудио…";
-  try {
-    const form = new FormData();
-    form.append("file", file);
-    const response = await fetch("/api/flashcards/import/apkg", {method:"POST", body:form});
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.detail || "Не удалось импортировать APKG");
-    await refreshFlashcards();
-    status.textContent = "Импорт завершён: новых "+result.created+", обновлено "+result.updated+", пропущено "+result.skipped+". Аудиофайлов в карточках: "+result.audio_files+".";
-    if (result.errors?.length) status.textContent += " Замечания: "+result.errors.slice(0,3).join("; ");
-  } catch (error) {
-    status.textContent = error.message;
-  } finally {
-    button.disabled = false;
-    event.target.value = "";
-  }
-});
 $("import-flashcards-file").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   if (!file) return;
+  const extension = file.name.split(".").pop().toLowerCase();
+  const isApkg = extension === "apkg";
   const button = $("import-flashcards");
   const status = $("flashcard-transfer-status");
+  if (!isApkg && !["txt", "tsv"].includes(extension)) {
+    status.textContent = "Неподдерживаемый формат. Выбери .apkg, .tsv или .txt.";
+    event.target.value = "";
+    return;
+  }
   button.disabled = true;
-  status.textContent = "Импортируем карточки…";
+  status.textContent = isApkg
+    ? "Читаем пакет Anki и извлекаем аудио…"
+    : "Импортируем текстовые карточки…";
   try {
-    const content = await file.text();
-    const response = await fetch("/api/flashcards/import/anki", {
-      method: "POST",
-      headers: {"Content-Type": "text/plain; charset=utf-8"},
-      body: content
-    });
+    let response;
+    if (isApkg) {
+      const form = new FormData();
+      form.append("file", file);
+      response = await fetch("/api/flashcards/import/apkg", {method:"POST", body:form});
+    } else {
+      const content = await file.text();
+      response = await fetch("/api/flashcards/import/anki", {
+        method: "POST",
+        headers: {"Content-Type": "text/plain; charset=utf-8"},
+        body: content
+      });
+    }
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.detail || "Не удалось импортировать файл");
     await refreshFlashcards();
     renderFlashcardManager();
     status.textContent = "Импорт завершён: добавлено " + result.created +
       ", обновлено " + result.updated + ", пропущено " + result.skipped + ".";
-    if (result.errors?.length) {
-      status.textContent += " " + result.errors.slice(0, 3).join(" · ");
-    }
+    if (isApkg) status.textContent += " Аудиофайлов в карточках: " + (result.audio_files || 0) + ".";
+    if (result.errors?.length) status.textContent += " " + result.errors.slice(0, 3).join(" · ");
   } catch (error) {
     status.textContent = error.message;
   } finally {
