@@ -481,6 +481,7 @@ function renderReviewCard() {
   };
 
   const renderAudio = (container, urls) => {
+    container.classList.toggle("hidden", !(urls || []).length);
     for (const [index, url] of (urls || []).entries()) {
       const player = document.createElement("div");
       player.className = "review-audio-player";
