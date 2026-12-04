@@ -13,6 +13,7 @@
       <button class="nav-item active" data-view="roadmap"><span>▦</span> Roadmap</button>
       <button class="nav-item" data-view="practice"><span>⌘</span> Практика</button>
       <button class="nav-item" data-view="progress"><span>◷</span> Прогресс</button>
+      <button class="nav-item" data-view="cards"><span>▤</span> Карточки</button>
     </nav>
     <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small></div>
   </aside>
@@ -37,6 +38,11 @@
       <div class="section-heading"><div><div class="eyebrow">REAL PROJECT</div><h2>Практика на Mine3d</h2></div></div>
       <p class="muted">Каждая тема содержит практическое задание. Добавляй ссылку на файл или коммит, когда применишь знания в проекте.</p>
       <div id="practice-list" class="topic-list"></div>
+    </section>
+    <section class="content-section hidden" id="cards-view">
+      <div class="section-heading"><div><div class="eyebrow">SPACED REPETITION</div><h2>Карточки</h2></div><button class="primary-button" id="add-flashcard" type="button">＋ Добавить карточку</button></div>
+      <p class="muted">Создавай вопросы и ответы для повторения. Расписание повторений управляется автоматически.</p>
+      <div id="flashcard-manager-list" class="flashcard-manager-list"><div class="loading">Загружаем карточки…</div></div>
     </section>
     <section class="content-section hidden" id="progress-view">
       <div class="section-heading"><div><div class="eyebrow">YOUR DEVELOPMENT</div><h2>Прогресс обучения</h2></div></div>
@@ -70,6 +76,25 @@
       </div>
     </div>
   </section>
+
+  <dialog id="flashcard-editor">
+    <form method="dialog" class="dialog-head"><div><div class="eyebrow" id="flashcard-editor-kicker">НОВАЯ КАРТОЧКА</div><h2 id="flashcard-editor-title">Добавить карточку</h2></div><button class="icon-button" aria-label="Закрыть">×</button></form>
+    <div class="dialog-body">
+      <label class="field-label" for="flashcard-question">Вопрос</label>
+      <textarea id="flashcard-question" class="full-input" rows="2" maxlength="500" placeholder="Например: Что такое REST?"></textarea>
+      <label class="field-label" for="flashcard-answer">Ответ</label>
+      <textarea id="flashcard-answer" class="full-input" rows="4" placeholder="Краткий и точный ответ…"></textarea>
+      <label class="field-label" for="flashcard-example">Пример / пояснение</label>
+      <textarea id="flashcard-example" class="full-input" rows="3" maxlength="5000" placeholder="Необязательно"></textarea>
+      <div class="form-grid">
+        <div><label class="field-label" for="flashcard-category">Категория</label><input id="flashcard-category" class="full-input" maxlength="80" value="Общее"></div>
+        <div><label class="field-label" for="flashcard-stage">Уровень</label><select id="flashcard-stage" class="full-input"><option value="">Не указан</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
+      </div>
+      <label class="field-label" for="flashcard-topic">Тема roadmap</label><select id="flashcard-topic" class="full-input"><option value="">Без привязки</option></select>
+      <label class="field-label" for="flashcard-github">Ссылка GitHub</label><input id="flashcard-github" class="full-input" type="url" placeholder="Необязательно">
+      <div class="modal-actions"><span id="flashcard-editor-message" class="muted"></span><button id="save-flashcard" class="primary-button" type="button">Сохранить</button></div>
+    </div>
+  </dialog>
 
   <dialog id="topic-dialog">
     <form method="dialog" class="dialog-head"><div><div class="eyebrow" id="modal-category"></div><h2 id="modal-title"></h2></div><button class="icon-button" aria-label="Закрыть">×</button></form>
