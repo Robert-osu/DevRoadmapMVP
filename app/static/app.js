@@ -216,6 +216,7 @@ async function refreshFlashcards() {
     state.currentCard = due.find(card=>card.id===state.currentCard.id);
   }
   renderReviewCard();
+  if (!$("cards-view").classList.contains("hidden")) renderFlashcardManager();
 }
 function formatTimeUntilNextCard() {
   const now = Date.now();
