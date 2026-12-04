@@ -795,3 +795,31 @@
 .card-zoom-content > :last-child {
   margin-bottom: 0 !important;
 }
+
+
+/* Keep unusually long imported cards inside the viewport.
+   The card content scrolls; the floating panel and rating controls stay bounded. */
+#flashcard-panel {
+  max-height: min(430px, calc(100dvh - 88px));
+  min-height: 0;
+}
+#flashcard-panel .flashcard-pane {
+  min-height: 0;
+  max-height: min(330px, calc(100dvh - 150px));
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+#flashcard-panel .review-card {
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-height: 520px) {
+  #flashcard-panel {
+    max-height: calc(100dvh - 72px);
+  }
+  #flashcard-panel .flashcard-pane {
+    max-height: calc(100dvh - 132px);
+  }
+}
