@@ -500,7 +500,7 @@ function renderReviewCard() {
       playButton.type = "button";
       playButton.className = "audio-play-button";
       playButton.setAttribute("aria-label", "Воспроизвести аудио");
-      playButton.innerHTML = '<span aria-hidden="true">▶</span>';
+      playButton.textContent = "";
 
       const timeline = document.createElement("input");
       timeline.type = "range";
@@ -546,9 +546,7 @@ function renderReviewCard() {
       };
       const syncPlayButton = () => {
         const playing = !audio.paused && !audio.ended;
-        playButton.innerHTML = playing
-          ? '<span aria-hidden="true">Ⅱ</span>'
-          : '<span aria-hidden="true">▶</span>';
+        playButton.textContent = "";
         playButton.setAttribute("aria-label", playing ? "Приостановить аудио" : "Воспроизвести аудио");
         player.classList.toggle("is-playing", playing);
       };
