@@ -169,6 +169,8 @@ def update_flashcard(
     if "topic_id" in changes:
         validate_topic(changes["topic_id"], db)
     for key, value in changes.items():
+        if key == "rarity" and value is None:
+            continue
         setattr(card, key, value.strip() if isinstance(value, str) else value)
     db.commit()
     db.refresh(card)
