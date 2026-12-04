@@ -522,6 +522,8 @@ def save_apkg_images(
 def render_anki_template(template: str, fields: dict[str, str], front_html: str = "") -> str:
     rendered = template or ""
     rendered = rendered.replace("{{FrontSide}}", front_html)
+    # Anki inserts this separator on the back side; it is not part of the answer.
+    rendered = re.sub(r'<hr\b(?=[^>]*\bid\s*=\s*["\']?answer["\']?)[^>]*\/?>', "", rendered, flags=re.IGNORECASE)
     # Поддерживаем стандартные Mustache-секции Anki для непустых полей.
     for name, value in fields.items():
         escaped_name = re.escape(name)
