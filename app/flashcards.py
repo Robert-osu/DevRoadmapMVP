@@ -158,6 +158,9 @@ def delete_flashcard(card_id: int, db: Session = Depends(get_db)):
     card = db.get(Flashcard, card_id)
     if card is None:
         raise HTTPException(status_code=404, detail="Карточка не найдена")
+    db.query(FlashcardReview).filter(
+        FlashcardReview.flashcard_id == card.id
+    ).delete(synchronize_session=False)
     db.delete(card)
     db.commit()
     return Response(status_code=204)
