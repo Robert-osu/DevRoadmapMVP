@@ -73,3 +73,38 @@
 @media(max-width:560px){
   .flashcard-panel{right:14px;bottom:70px;width:min(340px,calc(100vw - 28px))}
 }
+
+
+/* Minimal review popup */
+.flashcard-panel{
+  width:min(300px,calc(100vw - 24px));
+  max-height:min(430px,calc(100vh - 90px));
+  border-radius:13px;
+}
+.flashcard-panel-head{
+  min-height:34px;
+  padding:5px 8px 0 13px;
+  border:0;
+}
+.flashcard-progress{font-size:10px;color:var(--muted)}
+.flashcard-panel-head .icon-button{width:25px;height:25px;font-size:17px}
+.flashcard-pane{padding:4px 10px 10px;min-height:0}
+.review-card{padding:12px;border:0;background:transparent}
+.review-card-meta{font-size:9px;letter-spacing:.2px;text-transform:none}
+.review-card h3{font-size:14px;line-height:1.4;margin:9px 0 12px}
+.review-answer{font-size:11px;line-height:1.5}
+.review-answer p{margin:8px 0}
+.answer-divider{margin:2px 0 8px}
+.review-example{font-size:10px;padding:8px 9px}
+.review-ratings{gap:5px;margin-top:10px}
+.rating-button{padding:9px 3px}
+.rating-button b{font-size:10px}
+.rating-button small{display:none}
+.review-show{padding:9px 12px;font-size:11px}
+.flashcard-launcher{width:42px;height:42px;justify-content:center;padding:0;gap:0}
+.flashcard-launcher .launcher-icon{font-size:17px}
+.flashcard-launcher>b{position:absolute;right:-3px;top:-4px;min-width:17px;height:17px;font-size:9px;padding:0 4px}
+@media(max-width:560px){
+  .flashcard-panel{right:12px;bottom:65px;width:min(300px,calc(100vw - 24px))}
+  .flashcard-launcher{right:14px;bottom:14px}
+}
