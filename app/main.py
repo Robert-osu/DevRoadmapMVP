@@ -1,4 +1,5 @@
 from pathlib import Path
+import uuid
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import inspect, text
 from fastapi.responses import FileResponse
@@ -20,6 +21,12 @@ with engine.begin() as connection:
         connection.execute(text("ALTER TABLE flashcards ADD COLUMN difficulty VARCHAR(20) NOT NULL DEFAULT 'medium'"))
     if "rarity" not in flashcard_columns:
         connection.execute(text("ALTER TABLE flashcards ADD COLUMN rarity VARCHAR(20) NOT NULL DEFAULT 'common'"))
+    if "external_id" not in flashcard_columns:
+        connection.execute(text("ALTER TABLE flashcards ADD COLUMN external_id VARCHAR(36)"))
+    missing_external_ids = connection.execute(text("SELECT id FROM flashcards WHERE external_id IS NULL OR external_id = ''")).scalars().all()
+    for card_id in missing_external_ids:
+        connection.execute(text("UPDATE flashcards SET external_id = :external_id WHERE id = :card_id"), {"external_id": str(uuid.uuid4()), "card_id": card_id})
+    connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_flashcards_external_id ON flashcards (external_id)"))
 with SessionLocal() as db:
     seed_topics(db)
 
