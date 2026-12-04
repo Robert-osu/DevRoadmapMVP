@@ -1,3 +1,4 @@
+import uuid
 from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from .database import Base
@@ -25,6 +26,7 @@ class Flashcard(Base):
     __tablename__ = "flashcards"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    external_id: Mapped[str] = mapped_column(String(36), unique=True, index=True, default=lambda: str(uuid.uuid4()))
     question: Mapped[str] = mapped_column(String(500))
     answer: Mapped[str] = mapped_column(Text)
     example: Mapped[str] = mapped_column(Text, default="")
