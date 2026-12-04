@@ -622,3 +622,21 @@
   #flashcard-panel #review-answer-text.review-text-medium{font-size:14px}
   #flashcard-panel #review-answer-text.review-text-small{font-size:13px}
 }
+
+
+/* Study-card typography: use heading-scale text instead of compact UI sizing */
+#flashcard-panel #review-question.review-text-large{font-size:26px;line-height:1.35}
+#flashcard-panel #review-question.review-text-medium{font-size:24px;line-height:1.38}
+#flashcard-panel #review-question.review-text-small{font-size:22px;line-height:1.4}
+#flashcard-panel #review-answer-text.review-text-large{font-size:20px;line-height:1.6}
+#flashcard-panel #review-answer-text.review-text-medium{font-size:19px;line-height:1.58}
+#flashcard-panel #review-answer-text.review-text-small{font-size:18px;line-height:1.55}
+#flashcard-panel #review-answer-text p{margin:9px 0}
+@media(max-width:560px){
+  #flashcard-panel #review-question.review-text-large{font-size:23px}
+  #flashcard-panel #review-question.review-text-medium{font-size:22px}
+  #flashcard-panel #review-question.review-text-small{font-size:20px}
+  #flashcard-panel #review-answer-text.review-text-large{font-size:18px}
+  #flashcard-panel #review-answer-text.review-text-medium{font-size:17px}
+  #flashcard-panel #review-answer-text.review-text-small{font-size:16px}
+}
