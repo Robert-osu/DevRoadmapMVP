@@ -108,21 +108,21 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
 
 
 def normalize_anki_breaks(value: str) -> str:
-    """Remove imported visual separators; layout spacing is controlled by our CSS."""
-    # Anki decks often encode spacing with repeated <br> and decorative <hr>.
-    # Remove those separators while preserving semantic block elements and their content.
-    value = re.sub(r"<br\\s*/?>", "", value, flags=re.IGNORECASE)
-    value = re.sub(r"<hr\\b[^>]*\\s*/?>", "", value, flags=re.IGNORECASE)
-    # Drop empty block elements left behind after separator removal.
+    """Remove all imported visual separators; spacing is controlled by our UI."""
+    # Strip every HTML line break and horizontal rule, regardless of attributes or casing.
+    value = re.sub(r"<\\s*(?:br|hr)\\b[^>]*?/?>", "", value, flags=re.IGNORECASE)
+    # Remove empty semantic containers left behind by separator cleanup.
     empty_block = r"(?:p|div|section|article|li|blockquote|h[1-6])"
-    value = re.sub(
-        rf"<({empty_block})\\b[^>]*>\\s*</\\1\\s*>",
-        "",
-        value,
-        flags=re.IGNORECASE,
-    )
+    previous = None
+    while previous != value:
+        previous = value
+        value = re.sub(
+            rf"<({empty_block})\\b[^>]*>\\s*</\\1\\s*>",
+            "",
+            value,
+            flags=re.IGNORECASE,
+        )
     return value
-
 
 def normalize_anki_content(value: str, is_html: bool) -> tuple[str, bool]:
     looks_like_html = bool(re.search(r"(?:<|&lt;)\s*(?:img|p|div|span|br|b|strong|i|em|u|ul|ol|li|table|hr)\b", value or "", re.IGNORECASE))
