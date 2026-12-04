@@ -138,6 +138,66 @@ function renderFlashcardManager() {
   ).join("");
   topicSelect.value = selectedTopic;
 }
+
+$("export-flashcards").addEventListener("click", async () => {
+  const button = $("export-flashcards");
+  const status = $("flashcard-transfer-status");
+  button.disabled = true;
+  status.textContent = "Подготавливаем экспорт…";
+  try {
+    const response = await fetch("/api/flashcards/export/anki");
+    if (!response.ok) throw new Error("Не удалось экспортировать карточки");
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "devroadmap-anki.txt";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = "Экспорт готов. Файл совместим с импортом Anki.";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("import-flashcards").addEventListener("click", () => {
+  $("import-flashcards-file").click();
+});
+$("import-flashcards-file").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const button = $("import-flashcards");
+  const status = $("flashcard-transfer-status");
+  button.disabled = true;
+  status.textContent = "Импортируем карточки…";
+  try {
+    const content = await file.text();
+    const response = await fetch("/api/flashcards/import/anki", {
+      method: "POST",
+      headers: {"Content-Type": "text/plain; charset=utf-8"},
+      body: content
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || "Не удалось импортировать файл");
+    await refreshFlashcards();
+    renderFlashcardManager();
+    status.textContent = "Импорт завершён: добавлено " + result.created +
+      ", обновлено " + result.updated + ", пропущено " + result.skipped + ".";
+    if (result.errors?.length) {
+      status.textContent += " " + result.errors.slice(0, 3).join(" · ");
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    event.target.value = "";
+  }
+});
+
 function openFlashcardEditor(card = null) {
   state.editingCardId = card ? card.id : null;
   $("flashcard-editor-kicker").textContent = card ? "РЕДАКТИРОВАНИЕ" : "НОВАЯ КАРТОЧКА";
