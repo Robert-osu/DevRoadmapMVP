@@ -511,9 +511,15 @@ $("review-ratings").addEventListener("click",async event=>{
       method:"POST",
       body:JSON.stringify({rating})
     });
-    const due = await api("/api/flashcards/due");
     const existingCard = state.flashcards.find(card => card.id === reviewedCard.id);
     if (existingCard) existingCard.next_due = reviewedCard.next_due;
+
+    // Сначала используем уже загруженную очередь: следующая карточка
+    // появляется сразу, без промежуточного пустого состояния и запроса.
+    let due = state.dueCards.filter(card => card.id !== cardId);
+    if (!due.length) {
+      due = await api("/api/flashcards/due");
+    }
     state.dueCards = due;
     $("flashcard-due-count").textContent = due.length;
     state.currentCard = due[0] || null;
