@@ -108,14 +108,19 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
 
 
 def normalize_anki_breaks(value: str) -> str:
-    """Remove redundant Anki template breaks without touching intentional inline breaks."""
-    block_tags = r"(?:p|div|section|article|ul|ol|li|table|thead|tbody|tr|blockquote|pre|h[1-6])"
-    # Multiple consecutive <br> tags create empty visual rows; keep at most one.
-    value = re.sub(r"(?:\s*<br>\s*){2,}", "<br>", value, flags=re.IGNORECASE)
-    # A break directly inside or between block elements is redundant.
-    value = re.sub(rf"(<{block_tags}\b[^>]*>)\s*<br>\s*", r"\1", value, flags=re.IGNORECASE)
-    value = re.sub(rf"\s*<br>\s*(</{block_tags}\s*>)", r"\1", value, flags=re.IGNORECASE)
-    value = re.sub(rf"(</{block_tags}\s*>)\s*<br>\s*(<{block_tags}\b[^>]*>)", r"\1\2", value, flags=re.IGNORECASE)
+    """Remove imported visual separators; layout spacing is controlled by our CSS."""
+    # Anki decks often encode spacing with repeated <br> and decorative <hr>.
+    # Remove those separators while preserving semantic block elements and their content.
+    value = re.sub(r"<br\\s*/?>", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"<hr\\b[^>]*\\s*/?>", "", value, flags=re.IGNORECASE)
+    # Drop empty block elements left behind after separator removal.
+    empty_block = r"(?:p|div|section|article|li|blockquote|h[1-6])"
+    value = re.sub(
+        rf"<({empty_block})\\b[^>]*>\\s*</\\1\\s*>",
+        "",
+        value,
+        flags=re.IGNORECASE,
+    )
     return value
 
 
