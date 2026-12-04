@@ -221,7 +221,39 @@
 @media(max-width:560px){.flashcard-manager-item{padding:12px;gap:8px}.flashcard-manager-actions{gap:4px}.flashcard-manager-actions button{width:29px;height:29px}}
 
 
-/* Center content inside the study flashcard */
+/* Flashcard collection view */
+.cards-heading-actions{display:flex;align-items:center;gap:12px}
+.view-switch{display:flex;gap:3px;padding:3px;background:#eef0f4;border-radius:9px}
+.view-switch-button{border:0;background:transparent;color:#788292;padding:8px 11px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.view-switch-button.active{background:#fff;color:#465bd0;box-shadow:0 1px 4px #1c243018}
+.flashcard-manager-list.collection-view{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:15px}
+.collection-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:270px;padding:17px;border:1px solid var(--rarity-border);border-radius:15px;overflow:hidden;background:linear-gradient(145deg,var(--rarity-bg),#fff 78%);box-shadow:0 7px 20px #1c243012;transition:transform .18s,box-shadow .18s}
+.collection-card:before{content:"";position:absolute;inset:7px;border:1px solid var(--rarity-border);border-radius:10px;pointer-events:none;opacity:.7}
+.collection-card:after{content:"";position:absolute;width:180px;height:180px;right:-75px;top:55px;border-radius:50%;background:var(--rarity-glow);filter:blur(3px);opacity:.35;pointer-events:none}
+.collection-card>*{position:relative;z-index:1}
+.collection-card:hover{transform:translateY(-3px);box-shadow:0 13px 28px #1c24301c}
+.rarity-surface-common{--rarity-bg:#fffbed;--rarity-border:#e7d58a;--rarity-glow:#f7df75}
+.rarity-surface-uncommon{--rarity-bg:#effaf1;--rarity-border:#9bcda5;--rarity-glow:#9be0ad}
+.rarity-surface-rare{--rarity-bg:#eff5ff;--rarity-border:#9bb8e7;--rarity-glow:#9bbfff}
+.rarity-surface-epic{--rarity-bg:#f7f0ff;--rarity-border:#c2a1e6;--rarity-glow:#c9a0ff}
+.rarity-surface-legendary{--rarity-bg:#fff4e8;--rarity-border:#e8b36e;--rarity-glow:#ffc477}
+.rarity-surface-mythic{--rarity-bg:#fff0f0;--rarity-border:#e5a0a4;--rarity-glow:#ff9da5}
+.collection-card-top,.collection-card-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.collection-card-category,.collection-card-rarity{font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#5f6877}
+.collection-card-rarity{color:var(--rarity-ink,#657181)}
+.rarity-surface-common{--rarity-ink:#947315}.rarity-surface-uncommon{--rarity-ink:#31834b}.rarity-surface-rare{--rarity-ink:#3268b2}.rarity-surface-epic{--rarity-ink:#8148b5}.rarity-surface-legendary{--rarity-ink:#c56a19}.rarity-surface-mythic{--rarity-ink:#c43d46}
+.collection-card-content{display:flex;flex:1;flex-direction:column;justify-content:center;text-align:center;padding:12px 5px}
+.collection-card-symbol{font-size:30px;color:var(--rarity-ink);margin-bottom:10px;text-shadow:0 2px 10px var(--rarity-glow)}
+.collection-card-content h3{font-size:15px;line-height:1.45;margin:0;overflow-wrap:anywhere}
+.collection-card-content p{font-size:10px;color:#778191;line-height:1.4;margin:10px 0 0}
+.collection-card-badges{display:flex;flex-wrap:wrap;gap:5px}
+.collection-card .flashcard-manager-actions button{background:#ffffffaa}
+.collection-card .flashcard-manager-actions{gap:4px}
+.flashcard-manager-list.list-view{grid-template-columns:1fr}
+@media(max-width:700px){.cards-heading-actions{align-items:flex-end;flex-direction:column-reverse;gap:8px}.flashcard-manager-list.collection-view{grid-template-columns:repeat(auto-fill,minmax(185px,1fr))}}
+@media(max-width:480px){.flashcard-manager-list.collection-view{grid-template-columns:1fr 1fr;gap:9px}.collection-card{min-height:245px;padding:13px}.collection-card-content h3{font-size:13px}.collection-card-badges{gap:3px}.collection-card .difficulty-badge,.collection-card .rarity-badge{font-size:8px;padding:3px 6px}.collection-card .flashcard-manager-actions button{width:27px;height:27px}}
+
+ /* Center content inside the study flashcard */
 .review-card{
   text-align:center;
 }
