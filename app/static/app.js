@@ -570,12 +570,65 @@ function renderReviewCard() {
     }
   };
 
+  const renderImageCarousel = source => {
+    const images = [...source.querySelectorAll("img")];
+    if (!images.length) return;
+
+    const gallery = document.createElement("div");
+    gallery.className = "review-image-gallery";
+    const viewport = document.createElement("div");
+    viewport.className = "review-image-viewport";
+    const controls = document.createElement("div");
+    controls.className = "review-image-controls";
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.className = "review-image-arrow";
+    previous.textContent = "‹";
+    previous.setAttribute("aria-label", "Предыдущее изображение");
+    const counter = document.createElement("span");
+    counter.className = "review-image-counter";
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "review-image-arrow";
+    next.textContent = "›";
+    next.setAttribute("aria-label", "Следующее изображение");
+
+    images.forEach(image => {
+      image.removeAttribute("loading");
+      viewport.appendChild(image);
+    });
+    // Remove empty wrappers left where images were embedded in the text.
+    source.querySelectorAll("p, div, span").forEach(node => {
+      if (!node.textContent.trim() && !node.querySelector("img, audio, video")) node.remove();
+    });
+
+    let activeIndex = 0;
+    const showImage = index => {
+      activeIndex = (index + images.length) % images.length;
+      images.forEach((image, imageIndex) => {
+        image.classList.toggle("is-active", imageIndex === activeIndex);
+        image.setAttribute("aria-hidden", imageIndex === activeIndex ? "false" : "true");
+      });
+      counter.textContent = `${activeIndex + 1} / ${images.length}`;
+      previous.disabled = images.length < 2;
+      next.disabled = images.length < 2;
+      controls.classList.toggle("hidden", images.length < 2);
+    };
+    previous.addEventListener("click", () => showImage(activeIndex - 1));
+    next.addEventListener("click", () => showImage(activeIndex + 1));
+    controls.append(previous, counter, next);
+    gallery.append(viewport, controls);
+    source.appendChild(gallery);
+    showImage(0);
+  };
+
   if (!state.answerShown) {
     const question = document.createElement("div");
     question.id = "review-question";
     question.innerHTML = card.question_is_html ? card.question : esc(card.question);
     sideContent.appendChild(question);
     applyReviewTextScale(question, "question");
+    renderImageCarousel(question);
 
     const frontAudio = document.createElement("div");
     frontAudio.id = "review-front-audio";
@@ -593,6 +646,7 @@ function renderReviewCard() {
   answerText.innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
   answer.appendChild(answerText);
   applyReviewTextScale(answerText, "answer");
+  renderImageCarousel(answerText);
 
   const backAudio = document.createElement("div");
   backAudio.id = "review-audio";
