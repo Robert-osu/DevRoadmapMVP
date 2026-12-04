@@ -153,3 +153,54 @@
 .review-ratings{margin-top:9px;gap:5px}
 .rating-button{padding:8px 3px}
 .review-show{margin-top:1px;padding:8px 11px}
+
+
+/* Tight vertical rhythm: question → reveal → answer → rating */
+.flashcard-panel{
+  height:auto;
+  max-height:min(360px,calc(100vh - 80px));
+}
+.flashcard-pane{
+  padding:8px 10px;
+}
+.review-card{
+  display:flex;
+  flex-direction:column;
+  gap:0;
+  padding:4px 3px;
+}
+.review-card h3{
+  margin:0 22px 8px 0;
+  font-size:14px;
+  line-height:1.4;
+}
+.review-show{
+  align-self:stretch;
+  margin:0 0 8px;
+  padding:8px 10px;
+  line-height:1.2;
+}
+.review-answer{
+  margin:0 0 10px;
+  padding:0;
+  font-size:11px;
+  line-height:1.45;
+}
+.review-answer p{
+  margin:0;
+}
+.review-example{
+  margin-top:7px;
+  padding:7px 8px;
+}
+.review-github{
+  margin-top:6px;
+}
+.review-ratings{
+  margin:0;
+  gap:5px;
+}
+.rating-button{
+  padding:8px 3px;
+  min-height:32px;
+}
