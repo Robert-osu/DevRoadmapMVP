@@ -266,7 +266,7 @@ function renderReviewCard() {
   const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
   const difficulty = card.difficulty || "medium";
   const rarity = card.rarity || "common";
-  $("review-difficulty").className = "review-difficulty difficulty-"+difficulty;
+  $("review-difficulty").className = "review-difficulty difficulty-"+difficulty+" rarity-"+rarity;
   $("review-difficulty").textContent = difficultyLabels[difficulty] + " · " + rarityLabels[rarity];
   $("review-answer-text").textContent = card.answer;
   $("review-example").textContent = card.example;
