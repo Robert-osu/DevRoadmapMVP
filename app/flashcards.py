@@ -323,6 +323,158 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
     return {"created": created, "updated": updated, "skipped": skipped, "errors": errors}
 
 
+
+
+def save_apkg_audio(archive: zipfile.ZipFile, media_map: dict[str, str], field_html: str) -> tuple[str, list[str]]:
+    references = re.findall(r"\[sound:([^\]]+)\]", field_html or "", flags=re.IGNORECASE)
+    urls = []
+    for original_name in references:
+        safe_name = PurePosixPath(original_name.replace("\\", "/")).name
+        media_key = next((key for key, name in media_map.items() if name == safe_name), None)
+        if media_key is None:
+            continue
+        extension = Path(safe_name).suffix.lower()
+        if extension not in AUDIO_EXTENSIONS:
+            continue
+        try:
+            payload = archive.read(media_key)
+        except (KeyError, OSError):
+            continue
+        if not payload or len(payload) > 20 * 1024 * 1024:
+            continue
+        digest = hashlib.sha256(payload).hexdigest()
+        stored_name = digest + extension
+        destination = ANKI_MEDIA_DIR / stored_name
+        if not destination.exists():
+            destination.write_bytes(payload)
+        urls.append("/anki-media/" + stored_name)
+    cleaned = re.sub(r"\[sound:[^\]]+\]", "", field_html or "", flags=re.IGNORECASE)
+    return plain_anki_text(cleaned), list(dict.fromkeys(urls))
+
+
+@router.post("/import/apkg")
+async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    if not file.filename or not file.filename.lower().endswith(".apkg"):
+        raise HTTPException(status_code=400, detail="Выбери файл Anki с расширением .apkg")
+    raw = await file.read(MAX_APKG_SIZE + 1)
+    if len(raw) > MAX_APKG_SIZE:
+        raise HTTPException(status_code=413, detail="Пакет слишком большой (максимум 50 МБ)")
+    try:
+        archive = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile:
+        raise HTTPException(status_code=400, detail="Файл не является корректным архивом APKG")
+
+    names = set(archive.namelist())
+    database_name = next((name for name in ("collection.anki21", "collection.anki2", "collection.anki21b") if name in names), None)
+    if database_name is None or "media" not in names:
+        raise HTTPException(status_code=400, detail="В APKG не найдена база карточек или карта медиафайлов")
+
+    try:
+        media_map = json.loads(archive.read("media").decode("utf-8"))
+    except (ValueError, UnicodeDecodeError):
+        raise HTTPException(status_code=400, detail="Не удалось прочитать карту медиафайлов Anki")
+    if not isinstance(media_map, dict):
+        raise HTTPException(status_code=400, detail="Некорректная карта медиафайлов Anki")
+
+    temporary_path = None
+    try:
+        with tempfile.NamedTemporaryFile(suffix=".anki2", delete=False) as temporary:
+            temporary.write(archive.read(database_name))
+            temporary_path = temporary.name
+        connection = sqlite3.connect(temporary_path)
+        connection.row_factory = sqlite3.Row
+        table_names = {row["name"] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if not {"notes", "col"}.issubset(table_names):
+            raise HTTPException(status_code=400, detail="Структура базы Anki не поддерживается")
+        collection = connection.execute("SELECT models FROM col LIMIT 1").fetchone()
+        models = json.loads(collection["models"] or "{}") if collection else {}
+        note_rows = connection.execute("SELECT id, guid, mid, flds, tags FROM notes ORDER BY id").fetchall()
+    except HTTPException:
+        raise
+    except (sqlite3.Error, KeyError, ValueError, zipfile.BadZipFile):
+        raise HTTPException(status_code=400, detail="Не удалось прочитать базу карточек внутри APKG")
+    finally:
+        if temporary_path and os.path.exists(temporary_path):
+            os.unlink(temporary_path)
+
+    created = updated = skipped = 0
+    errors = []
+    media_bytes = 0
+    try:
+        for row_number, note in enumerate(note_rows, start=1):
+            model = models.get(str(note["mid"]), {})
+            field_defs = model.get("flds", [])
+            field_names = [item.get("name", "").strip().lower() for item in field_defs]
+            values = note["flds"].split("\x1f")
+            front_index = next((i for i, name in enumerate(field_names) if name in {"front", "question"}), 0)
+            back_index = next((i for i, name in enumerate(field_names) if name in {"back", "answer"}), 1)
+            if front_index >= len(values) or back_index >= len(values) or front_index == back_index:
+                skipped += 1
+                if len(errors) < 20:
+                    errors.append(f"Заметка {row_number}: не удалось определить поля вопроса и ответа")
+                continue
+
+            front_html, front_audio = save_apkg_audio(archive, media_map, values[front_index])
+            back_html, back_audio = save_apkg_audio(archive, media_map, values[back_index])
+            question = front_html.strip()
+            answer = back_html.strip()
+            if not question or not answer:
+                skipped += 1
+                continue
+            if len(question) > 500:
+                question = question[:500]
+            audio_urls = list(dict.fromkeys(front_audio + back_audio))
+            tags = parse_anki_tags(note["tags"] or "")
+            difficulty = tags.get("difficulty")
+            if difficulty not in VALID_DIFFICULTIES:
+                difficulty = None
+            rarity = tags.get("rarity")
+            if rarity not in VALID_RARITIES:
+                rarity = None
+
+            external_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "anki-note:" + (note["guid"] or str(note["id"]))))
+            existing = db.query(Flashcard).filter(Flashcard.external_id == external_id).first()
+            if not existing:
+                existing = db.query(Flashcard).filter(Flashcard.question == question, Flashcard.answer == answer).first()
+
+            if existing:
+                existing.question = question
+                existing.answer = answer
+                existing.media_json = json.dumps(audio_urls, ensure_ascii=False)
+                if difficulty:
+                    existing.difficulty = difficulty
+                if rarity:
+                    existing.rarity = rarity
+                updated += 1
+            else:
+                now = utc_now()
+                fsrs_card = Card()
+                db.add(Flashcard(
+                    external_id=external_id,
+                    question=question,
+                    answer=answer,
+                    example="",
+                    category="Anki",
+                    difficulty=difficulty or "",
+                    rarity=rarity or roll_rarity(difficulty),
+                    github_url="",
+                    media_json=json.dumps(audio_urls, ensure_ascii=False),
+                    fsrs_data=fsrs_card.to_json(),
+                    next_due=fsrs_card.due.isoformat(),
+                    created_at=now.isoformat(),
+                ))
+                created += 1
+            db.flush()
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        archive.close()
+
+    return {"created": created, "updated": updated, "skipped": skipped, "audio_files": len({url for row in db.query(Flashcard).all() for url in json.loads(row.media_json or "[]")}), "errors": errors}
+
+
 @router.get("/summary", response_model=FlashcardSummary)
 def flashcard_summary(db: Session = Depends(get_db)):
     now = utc_now()
