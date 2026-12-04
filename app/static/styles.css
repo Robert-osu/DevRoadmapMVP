@@ -227,11 +227,11 @@
 .view-switch-button{border:0;background:transparent;color:#788292;padding:8px 11px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
 .view-switch-button.active{background:#fff;color:#465bd0;box-shadow:0 1px 4px #1c243018}
 .flashcard-manager-list.collection-view{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:15px}
-.collection-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:270px;padding:17px;border:1px solid var(--rarity-border);border-radius:15px;overflow:hidden;background:linear-gradient(145deg,var(--rarity-bg),#fff 78%);box-shadow:0 7px 20px #1c243012;transition:transform .18s,box-shadow .18s}
+.collection-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:270px;padding:17px;border:1px solid var(--rarity-border);border-radius:15px;overflow:hidden;background:linear-gradient(145deg,var(--rarity-bg),#fff 78%);box-shadow:0 3px 10px #1c24300c;transition:box-shadow .15s;content-visibility:auto;contain-intrinsic-size:auto 270px}
 .collection-card:before{content:"";position:absolute;inset:7px;border:1px solid var(--rarity-border);border-radius:10px;pointer-events:none;opacity:.7}
-.collection-card:after{content:"";position:absolute;width:180px;height:180px;right:-75px;top:55px;border-radius:50%;background:var(--rarity-glow);filter:blur(3px);opacity:.35;pointer-events:none}
+.collection-card:after{content:"";position:absolute;width:180px;height:180px;right:-75px;top:55px;border-radius:50%;background:radial-gradient(circle,var(--rarity-glow) 0%,transparent 70%);opacity:.3;pointer-events:none}
 .collection-card>*{position:relative;z-index:1}
-.collection-card:hover{transform:translateY(-3px);box-shadow:0 13px 28px #1c24301c}
+.collection-card:hover{box-shadow:0 6px 14px #1c243012}
 .rarity-surface-common{--rarity-bg:#fffbed;--rarity-border:#e7d58a;--rarity-glow:#f7df75}
 .rarity-surface-uncommon{--rarity-bg:#effaf1;--rarity-border:#9bcda5;--rarity-glow:#9be0ad}
 .rarity-surface-rare{--rarity-bg:#eff5ff;--rarity-border:#9bb8e7;--rarity-glow:#9bbfff}
