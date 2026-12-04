@@ -320,7 +320,7 @@ function openImageZoom(src, alt = "") {
   $("image-zoom-dialog").showModal();
 }
 document.addEventListener("click", event => {
-  const image = event.target.closest("#card-zoom-dialog img, #review-card img, #flashcard-manager-list img");
+  const image = event.target.closest("#card-zoom-dialog img, #review-card img");
   if (image) {
     event.preventDefault();
     event.stopPropagation();
