@@ -219,3 +219,23 @@
 #flashcard-editor .dialog-body{max-height:75vh;overflow:auto}
 #flashcard-editor textarea{line-height:1.5}
 @media(max-width:560px){.flashcard-manager-item{padding:12px;gap:8px}.flashcard-manager-actions{gap:4px}.flashcard-manager-actions button{width:29px;height:29px}}
+
+
+/* Center content inside the study flashcard */
+.review-card{
+  text-align:center;
+}
+.review-card h3{
+  margin-right:0;
+}
+.review-answer,
+.review-answer p{
+  text-align:center;
+}
+.review-example{
+  text-align:center;
+}
+.review-github{
+  display:block;
+  text-align:center;
+}
