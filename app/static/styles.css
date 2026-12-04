@@ -915,3 +915,24 @@
     padding-bottom: 58px;
   }
 }
+
+/* Keep the floating review UI transparent outside the actual collectible card. */
+#flashcard-panel,
+#flashcard-panel[class*="rarity-surface-"] {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+#flashcard-panel .flashcard-pane {
+  padding: 0 !important;
+  background: transparent !important;
+}
+#flashcard-panel .review-ratings {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+#flashcard-panel .review-show,
+#flashcard-panel .review-ratings {
+  bottom: 7px;
+}
