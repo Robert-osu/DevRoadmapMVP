@@ -645,9 +645,9 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
                 for name, value in fields.items():
                     urls = save_apkg_audio(archive, media_map, value, modern=modern)
                     imported_audio_urls.update(urls)
-                    if re.search(r"{{\\s*" + re.escape(name) + r"\\s*}}", front_source, re.IGNORECASE):
+                    if re.search(r"{{\s*" + re.escape(name) + r"\s*}}", front_source, re.IGNORECASE):
                         front_audio.extend(urls)
-                    if re.search(r"{{\\s*" + re.escape(name) + r"\\s*}}", back_source, re.IGNORECASE) or "{{FrontSide}}" in back_source:
+                    if re.search(r"{{\s*" + re.escape(name) + r"\s*}}", back_source, re.IGNORECASE) or "{{FrontSide}}" in back_source:
                         back_audio.extend(urls)
             else:
                 # Совместимость с необычными старыми пакетами без шаблонов.
@@ -664,10 +664,10 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
                 front_audio = save_apkg_audio(archive, media_map, values[front_index], modern=modern)
                 back_audio = save_apkg_audio(archive, media_map, values[back_index], modern=modern)
 
-            if not plain_anki_text(question) and not re.search(r"<img\\b", question, re.IGNORECASE) and not front_audio:
+            if not plain_anki_text(question) and not re.search(r"<img\b", question, re.IGNORECASE) and not front_audio:
                 skipped += 1
                 continue
-            if not plain_anki_text(answer) and not re.search(r"<img\\b", answer, re.IGNORECASE) and not back_audio:
+            if not plain_anki_text(answer) and not re.search(r"<img\b", answer, re.IGNORECASE) and not back_audio:
                 skipped += 1
                 continue
             question = question or "Прослушай аудио"
