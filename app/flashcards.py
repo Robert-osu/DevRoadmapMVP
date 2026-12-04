@@ -107,6 +107,18 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
     )
 
 
+def normalize_anki_breaks(value: str) -> str:
+    """Remove redundant Anki template breaks without touching intentional inline breaks."""
+    block_tags = r"(?:p|div|section|article|ul|ol|li|table|thead|tbody|tr|blockquote|pre|h[1-6])"
+    # Multiple consecutive <br> tags create empty visual rows; keep at most one.
+    value = re.sub(r"(?:\s*<br>\s*){2,}", "<br>", value, flags=re.IGNORECASE)
+    # A break directly inside or between block elements is redundant.
+    value = re.sub(rf"(<{block_tags}\b[^>]*>)\s*<br>\s*", r"\1", value, flags=re.IGNORECASE)
+    value = re.sub(rf"\s*<br>\s*(</{block_tags}\s*>)", r"\1", value, flags=re.IGNORECASE)
+    value = re.sub(rf"(</{block_tags}\s*>)\s*<br>\s*(<{block_tags}\b[^>]*>)", r"\1\2", value, flags=re.IGNORECASE)
+    return value
+
+
 def normalize_anki_content(value: str, is_html: bool) -> tuple[str, bool]:
     looks_like_html = bool(re.search(r"(?:<|&lt;)\s*(?:img|p|div|span|br|b|strong|i|em|u|ul|ol|li|table|hr)\b", value or "", re.IGNORECASE))
     if not is_html and not looks_like_html:
@@ -114,7 +126,7 @@ def normalize_anki_content(value: str, is_html: bool) -> tuple[str, bool]:
     source = html.unescape(value or "") if looks_like_html else (value or "")
     parser = SafeAnkiHTML()
     parser.feed(source)
-    return "".join(parser.parts), True
+    return normalize_anki_breaks("".join(parser.parts)), True
 
 def validate_topic(topic_id: int | None, db: Session) -> None:
     if topic_id is not None and db.get(Topic, topic_id) is None:
@@ -516,7 +528,7 @@ def save_apkg_images(
     rewritten = re.sub(r"\[sound:[^\]]+\]", "", rewritten, flags=re.IGNORECASE)
     parser = SafeAnkiHTML()
     parser.feed(rewritten)
-    return "".join(parser.parts)
+    return normalize_anki_breaks("".join(parser.parts))
 
 
 def render_anki_template(template: str, fields: dict[str, str], front_html: str = "") -> str:
@@ -549,7 +561,7 @@ def render_anki_template(template: str, fields: dict[str, str], front_html: str 
     rendered = re.sub(r"{{\s*([^{}]+?)\s*}}", replace_field, rendered)
     parser = SafeAnkiHTML()
     parser.feed(rendered)
-    return "".join(parser.parts)
+    return normalize_anki_breaks("".join(parser.parts))
 
 
 @router.post("/import/apkg")
