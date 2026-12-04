@@ -428,6 +428,8 @@ function renderReviewCard() {
   });
   $("review-answer").classList.add("hidden");
   $("review-ratings").classList.add("hidden");
+  $("review-question").classList.toggle("hidden", Boolean(card && state.answerShown));
+  $("review-front-audio").classList.toggle("hidden", Boolean(card && state.answerShown));
   $("show-review-answer").classList.toggle("hidden",!card || state.answerShown);
   $("review-answer").classList.toggle("hidden",!card || !state.answerShown);
   $("review-ratings").classList.toggle("hidden",!card || !state.answerShown);
