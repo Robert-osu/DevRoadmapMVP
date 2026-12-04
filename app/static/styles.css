@@ -797,125 +797,6 @@
 }
 
 
-/* Keep unusually long imported cards inside the viewport.
-   The card content scrolls; the floating panel and rating controls stay bounded. */
-#flashcard-panel {
-  max-height: min(430px, calc(100dvh - 88px));
-  min-height: 0;
-}
-#flashcard-panel .flashcard-pane {
-  min-height: 0;
-  max-height: min(330px, calc(100dvh - 150px));
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
-}
-#flashcard-panel .review-card {
-  min-height: 0;
-  overflow-wrap: anywhere;
-}
-@media (max-height: 520px) {
-  #flashcard-panel {
-    max-height: calc(100dvh - 72px);
-  }
-  #flashcard-panel .flashcard-pane {
-    max-height: calc(100dvh - 132px);
-  }
-}
-
-
-/* Review actions float over the lower edge of the study card; the card itself never scrolls. */
-#flashcard-panel {
-  max-height: min(430px, calc(100dvh - 88px));
-  overflow: hidden;
-}
-#flashcard-panel .flashcard-pane {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
-  max-height: min(390px, calc(100dvh - 110px));
-  padding: 18px 14px 66px;
-  overflow: hidden;
-  scrollbar-width: none;
-}
-#flashcard-panel .flashcard-pane::-webkit-scrollbar {
-  display: none;
-}
-#flashcard-panel .review-card {
-  max-height: 100%;
-  min-height: 0;
-  overflow: hidden;
-  padding-bottom: 4px;
-}
-#flashcard-panel .review-show,
-#flashcard-panel .review-ratings {
-  position: absolute;
-  z-index: 5;
-  left: 50%;
-  bottom: 9px;
-  transform: translateX(-50%);
-  margin: 0;
-  box-shadow: 0 7px 18px #18243a20;
-}
-#flashcard-panel .review-show {
-  width: min(190px, calc(100% - 54px));
-  min-height: 38px;
-  border: 1px solid #dfe4f7;
-  border-radius: 11px;
-}
-#flashcard-panel .review-ratings {
-  width: calc(100% - 42px);
-  padding: 7px;
-  gap: 6px;
-  border: 1px solid #e6e9ef;
-  border-radius: 12px;
-  background: rgba(255,255,255,.98);
-}
-#flashcard-panel .rating-button {
-  min-height: 36px;
-  padding: 8px 3px;
-}
-@media (max-height: 520px) {
-  #flashcard-panel .flashcard-pane {
-    max-height: calc(100dvh - 105px);
-    padding-bottom: 58px;
-  }
-}
-
-
-/* Natural card height, limited only by the visible viewport.
-   Short cards stay compact; tall cards can grow until the panel reaches the top safe margin. */
-#flashcard-panel {
-  height: auto;
-  max-height: calc(100dvh - 100px);
-  min-height: 0;
-  overflow: hidden;
-}
-#flashcard-panel .flashcard-pane {
-  flex: 0 1 auto;
-  height: auto;
-  max-height: none;
-  min-height: 0;
-  overflow: hidden;
-  padding: 18px 14px 66px;
-}
-#flashcard-panel .review-card {
-  height: auto;
-  max-height: none;
-  min-height: 0;
-  overflow: visible;
-}
-@media (max-height: 520px) {
-  #flashcard-panel {
-    max-height: calc(100dvh - 82px);
-  }
-  #flashcard-panel .flashcard-pane {
-    padding-top: 14px;
-    padding-bottom: 58px;
-  }
-}
-
 /* Keep the floating review UI transparent outside the actual collectible card. */
 #flashcard-panel,
 #flashcard-panel[class*="rarity-surface-"] {
@@ -1067,10 +948,11 @@
 }
 
 
-/* Keep review actions pinned below the card.
-   The card scrolls only when the whole panel reaches its viewport height limit. */
+/* Review popup: natural height for short cards, internal scroll only at the height cap. */
 #flashcard-panel {
-  max-height: min(690px, calc(100dvh - 115px));
+  height: auto;
+  max-height: min(360px, calc(100dvh - 80px));
+  min-height: 0;
   overflow: hidden;
 }
 #flashcard-panel .flashcard-pane {
@@ -1080,13 +962,14 @@
   align-items: stretch;
   gap: 10px;
   min-height: 0;
+  max-height: none;
   padding: 0 !important;
-  overflow: hidden;
+  overflow: visible;
 }
 #flashcard-panel .review-card {
   flex: 0 1 auto;
   min-height: 0;
-  max-height: none;
+  max-height: min(260px, calc(100dvh - 180px));
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1118,9 +1001,4 @@
 #flashcard-panel .rating-button {
   min-height: 38px;
   padding: 8px 3px;
-}
-@media (max-height: 520px) {
-  #flashcard-panel .flashcard-pane {
-    max-height: calc(100dvh - 82px);
-  }
 }
