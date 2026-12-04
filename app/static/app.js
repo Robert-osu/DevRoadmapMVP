@@ -377,8 +377,27 @@ $("flashcard-manager-list").addEventListener("click", async event => {
   }
 });
 
+let reviewOverflowFrame = 0;
+
+function updateReviewCardOverflow() {
+  const card = $("review-card");
+  if (!card) return;
+
+  card.classList.remove("is-scrollable");
+  const maxHeight = Math.min(260, window.innerHeight - 180);
+  if (maxHeight > 0 && card.scrollHeight > maxHeight + 1) {
+    card.classList.add("is-scrollable");
+  }
+}
+
+function scheduleReviewCardOverflow() {
+  cancelAnimationFrame(reviewOverflowFrame);
+  reviewOverflowFrame = requestAnimationFrame(updateReviewCardOverflow);
+}
+
 function openFlashcardPanel() {
   $("flashcard-panel").classList.remove("hidden");
+  scheduleReviewCardOverflow();
 }
 function closeFlashcardPanel() {
   $("flashcard-panel").classList.add("hidden");
@@ -454,6 +473,7 @@ function renderReviewCard() {
     audio.load();
   });
   sideContent.replaceChildren();
+  cardElement.classList.remove("is-scrollable");
 
   if (!card) {
     $("review-rarity").textContent = "";
@@ -462,6 +482,7 @@ function renderReviewCard() {
     placeholder.id = "review-question";
     placeholder.textContent = state.flashcards.length ? formatTimeUntilNextCard() : "Пока нет карточек";
     sideContent.appendChild(placeholder);
+    scheduleReviewCardOverflow();
     return;
   }
 
@@ -644,6 +665,7 @@ function renderReviewCard() {
     frontAudio.className = "review-audio";
     sideContent.appendChild(frontAudio);
     renderAudio(frontAudio, card.media_front_urls);
+    scheduleReviewCardOverflow();
     return;
   }
 
@@ -681,9 +703,13 @@ function renderReviewCard() {
     answer.appendChild(github);
   }
   sideContent.appendChild(answer);
+  scheduleReviewCardOverflow();
 }
 
 
+
+window.addEventListener("resize", scheduleReviewCardOverflow);
+$("review-side-content").addEventListener("load", scheduleReviewCardOverflow, true);
 
 $("flashcard-launcher").addEventListener("click",()=> {
   if ($("flashcard-panel").classList.contains("hidden")) openFlashcardPanel();
