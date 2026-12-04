@@ -507,13 +507,18 @@ $("review-ratings").addEventListener("click",async event=>{
   ratingButtons.forEach(item => item.disabled = true);
 
   try {
-    await api("/api/flashcards/"+cardId+"/review", {
+    const reviewedCard = await api("/api/flashcards/"+cardId+"/review", {
       method:"POST",
       body:JSON.stringify({rating})
     });
-    state.currentCard = null;
+    const due = await api("/api/flashcards/due");
+    const existingCard = state.flashcards.find(card => card.id === reviewedCard.id);
+    if (existingCard) existingCard.next_due = reviewedCard.next_due;
+    state.dueCards = due;
+    $("flashcard-due-count").textContent = due.length;
+    state.currentCard = due[0] || null;
     state.answerShown = false;
-    await refreshFlashcards();
+    renderReviewCard();
   } catch (error) {
     ratingButtons.forEach(item => item.disabled = false);
     console.error("Не удалось сохранить оценку карточки:", error);
