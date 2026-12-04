@@ -607,6 +607,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
     created = updated = skipped = 0
     errors = []
     imported_audio_urls = set()
+    imported_image_urls = set()
     media_budget = [0]
     try:
         for row_number, note in enumerate(note_rows, start=1):
@@ -675,6 +676,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
             audio_front = list(dict.fromkeys(front_audio))
             audio_back = list(dict.fromkeys(back_audio))
             imported_audio_urls.update(audio_front + audio_back)
+            imported_image_urls.update(re.findall(r'src="(/anki-media/[^"]+)"', question + answer))
             media_data = {
                 "front": audio_front,
                 "back": audio_back,
@@ -729,7 +731,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
     finally:
         archive.close()
 
-    return {"created": created, "updated": updated, "skipped": skipped, "audio_files": len(imported_audio_urls), "errors": errors}
+    return {"created": created, "updated": updated, "skipped": skipped, "audio_files": len(imported_audio_urls), "image_files": len(imported_image_urls), "errors": errors}
 
 
 @router.get("/summary", response_model=FlashcardSummary)
