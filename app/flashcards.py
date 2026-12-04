@@ -108,7 +108,7 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
 
 
 def normalize_anki_content(value: str, is_html: bool) -> tuple[str, bool]:
-    looks_like_html = bool(re.search(r"(?:<|&lt;)\\s*(?:img|p|div|span|br|b|strong|i|em|u|ul|ol|li|table|hr)\\b", value or "", re.IGNORECASE))
+    looks_like_html = bool(re.search(r"(?:<|&lt;)\s*(?:img|p|div|span|br|b|strong|i|em|u|ul|ol|li|table|hr)\b", value or "", re.IGNORECASE))
     if not is_html and not looks_like_html:
         return value, False
     source = html.unescape(value or "") if looks_like_html else (value or "")
