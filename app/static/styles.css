@@ -967,13 +967,18 @@
   overflow: visible;
 }
 #flashcard-panel .review-card {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-height: 0;
+  max-height: none;
+  overflow: hidden;
+  scrollbar-gutter: auto;
+}
+#flashcard-panel .review-card.is-scrollable {
+  flex-shrink: 1;
   max-height: min(260px, calc(100dvh - 180px));
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: auto;
 }
 #flashcard-panel .review-show,
 #flashcard-panel .review-ratings {
