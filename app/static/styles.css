@@ -354,3 +354,7 @@
 .review-card.rarity-surface-epic{--rarity-bg:#f7f0ff;--rarity-border:#c2a1e6;--rarity-glow:#c9a0ff;--rarity-ink:#8148b5}
 .review-card.rarity-surface-legendary{--rarity-bg:#fff4e8;--rarity-border:#e8b36e;--rarity-glow:#ffc477;--rarity-ink:#c56a19}
 .review-card.rarity-surface-mythic{--rarity-bg:#fff0f0;--rarity-border:#e5a0a4;--rarity-glow:#ff9da5;--rarity-ink:#c43d46}
+
+
+.review-audio{display:grid;gap:7px;margin:8px 0}
+.review-audio audio{display:block;width:100%;height:34px;max-width:100%}
