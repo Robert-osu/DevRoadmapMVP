@@ -1067,17 +1067,18 @@
 }
 
 
-/* Keep review actions pinned below the card; only the card content may scroll. */
+/* Keep review actions pinned below the card.
+   The card scrolls only when the whole panel reaches its viewport height limit. */
 #flashcard-panel {
-  max-height: none;
-  overflow: visible;
+  max-height: min(690px, calc(100dvh - 115px));
+  overflow: hidden;
 }
 #flashcard-panel .flashcard-pane {
   display: flex;
+  flex: 0 1 auto;
   flex-direction: column;
   align-items: stretch;
   gap: 10px;
-  max-height: calc(100dvh - 100px);
   min-height: 0;
   padding: 0 !important;
   overflow: hidden;
@@ -1085,7 +1086,7 @@
 #flashcard-panel .review-card {
   flex: 0 1 auto;
   min-height: 0;
-  max-height: calc(100dvh - 180px);
+  max-height: none;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
