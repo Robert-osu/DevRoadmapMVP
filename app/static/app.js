@@ -448,6 +448,11 @@ function renderReviewCard() {
   cardElement.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
   const panel = $("flashcard-panel");
   panel.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+  sideContent.querySelectorAll("audio").forEach(audio => {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  });
   sideContent.replaceChildren();
 
   if (!card) {
