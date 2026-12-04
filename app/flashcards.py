@@ -16,6 +16,24 @@ from .schemas import (
 
 router = APIRouter(prefix="/api/flashcards", tags=["flashcards"])
 scheduler = Scheduler()
+RARITY_WEIGHTS = {
+    # Чем выше сложность, тем больше вес редких уровней.
+    "very_easy": (75, 18, 5, 1.5, 0.5, 0),
+    "easy":      (60, 22, 10, 5, 2, 1),
+    "medium":    (45, 25, 15, 9, 5, 1),
+    "hard":      (30, 24, 20, 13, 9, 4),
+    "very_hard": (18, 20, 22, 18, 14, 8),
+}
+RARITY_LEVELS = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
+
+
+def roll_rarity(difficulty: str) -> str:
+    import random
+
+    weights = RARITY_WEIGHTS.get(difficulty, RARITY_WEIGHTS["medium"])
+    return random.choices(RARITY_LEVELS, weights=weights, k=1)[0]
+
+
 RATINGS = {
     "again": Rating.Again,
     "good": Rating.Good,
@@ -42,6 +60,7 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
         example=card.example,
         category=card.category,
         difficulty=card.difficulty or "medium",
+        rarity=card.rarity or "common",
         stage=card.stage,
         topic_id=card.topic_id,
         topic_title=topic.title if topic else None,
@@ -115,6 +134,7 @@ def create_flashcard(payload: FlashcardCreate, db: Session = Depends(get_db)):
         example=payload.example.strip(),
         category=payload.category.strip(),
         difficulty=payload.difficulty,
+        rarity=payload.rarity or roll_rarity(payload.difficulty),
         stage=payload.stage,
         topic_id=payload.topic_id,
         github_url=payload.github_url.strip(),
