@@ -680,6 +680,15 @@ def update_flashcard(
     return to_output(card, db)
 
 
+
+@router.delete("/all")
+def delete_all_flashcards(db: Session = Depends(get_db)):
+    deleted = db.query(Flashcard).count()
+    db.query(FlashcardReview).delete(synchronize_session=False)
+    db.query(Flashcard).delete(synchronize_session=False)
+    db.commit()
+    return {"deleted": deleted}
+
 @router.delete("/{card_id}", status_code=204)
 def delete_flashcard(card_id: int, db: Session = Depends(get_db)):
     card = db.get(Flashcard, card_id)
