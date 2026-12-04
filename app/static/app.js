@@ -104,9 +104,8 @@ document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEv
   ["roadmap","practice","progress"].forEach(name=>$(name+"-view").classList.toggle("hidden",name!==view));
   $("page-title").textContent = ({roadmap:"Твой roadmap",practice:"Практика на Mine3d",progress:"Твой прогресс"})[view];
 }));
-function openFlashcardPanel(tab="study") {
+function openFlashcardPanel() {
   $("flashcard-panel").classList.remove("hidden");
-  setFlashcardTab(tab);
 }
 function closeFlashcardPanel() {
   $("flashcard-panel").classList.add("hidden");
@@ -177,13 +176,9 @@ $("review-ratings").addEventListener("click",async event=>{
     state.answerShown = false;
     await refreshFlashcards();
   } catch (error) {
-    $("flashcard-hint").textContent = error.message;
     button.disabled = false;
   }
 });
-$("add-flashcard").addEventListener("click",()=>openFlashcardEditor());
-$("save-flashcard").addEventListener("click",saveFlashcard);
-$("close-flashcard-editor").addEventListener("click",()=>$("flashcard-editor").close());
 
 refresh().catch(error => {
   $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
