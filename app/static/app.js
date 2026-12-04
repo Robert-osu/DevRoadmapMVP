@@ -119,7 +119,6 @@ async function refreshFlashcards() {
   state.flashcards = cards;
   state.dueCards = due;
   $("flashcard-due-count").textContent = due.length;
-  $("flashcard-progress").textContent = due.length ? String(due.length)+" осталось" : "";
   if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
     state.currentCard = due[0] || null;
     state.answerShown = false;
@@ -136,14 +135,10 @@ function renderReviewCard() {
   $("review-answer").classList.toggle("hidden",!card || !state.answerShown);
   $("review-ratings").classList.toggle("hidden",!card || !state.answerShown);
   if (!card) {
-    $("review-category").textContent = "";
-    $("review-stage").textContent = "";
     $("review-question").textContent = state.flashcards.length ? "На сегодня всё." : "Пока нет карточек";
     $("review-answer-text").textContent = "";
     return;
   }
-  $("review-category").textContent = card.category;
-  $("review-stage").textContent = [card.stage,card.topic_title].filter(Boolean).join(" · ");
   $("review-question").textContent = card.question;
   $("review-answer-text").textContent = card.answer;
   $("review-example").textContent = card.example;
@@ -184,5 +179,4 @@ refresh().catch(error => {
   $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
 });
 refreshFlashcards().catch(error => {
-  $("flashcard-progress").textContent = "Ошибка загрузки";
 });
