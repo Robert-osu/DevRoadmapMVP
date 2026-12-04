@@ -319,16 +319,11 @@ function openImageZoom(src, alt = "") {
   preview.src = src;
   preview.alt = alt;
   preview.classList.remove("image-zoom-natural");
-  preview.title = "Нажми, чтобы показать исходный размер";
+  preview.title = "Нажми, чтобы закрыть";
   $("image-zoom-dialog").showModal();
 }
 $("image-zoom-src").addEventListener("click", () => {
-  const preview = $("image-zoom-src");
-  const showNatural = !preview.classList.contains("image-zoom-natural");
-  preview.classList.toggle("image-zoom-natural", showNatural);
-  preview.title = showNatural
-    ? "Нажми, чтобы растянуть на весь экран"
-    : "Нажми, чтобы показать исходный размер";
+  $("image-zoom-dialog").close();
 });
 const imageZoomDialog = $("image-zoom-dialog");
 imageZoomDialog.addEventListener("click", event => {
