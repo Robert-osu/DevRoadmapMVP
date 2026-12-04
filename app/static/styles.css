@@ -1065,3 +1065,45 @@
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
+
+
+/* Keep review actions below the collectible card instead of overlaying it. */
+#flashcard-panel .flashcard-pane {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  max-height: min(560px, calc(100dvh - 150px));
+  padding: 12px 14px 16px !important;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+#flashcard-panel .review-card {
+  flex: 0 0 auto;
+  overflow: visible;
+}
+#flashcard-panel .review-show,
+#flashcard-panel .review-ratings {
+  position: static !important;
+  left: auto !important;
+  bottom: auto !important;
+  transform: none !important;
+  margin: 0 auto !important;
+  z-index: auto;
+  box-shadow: none;
+}
+#flashcard-panel .review-show {
+  display: block;
+  width: min(190px, 100%);
+  flex: 0 0 auto;
+}
+#flashcard-panel .review-ratings {
+  width: 100%;
+  flex: 0 0 auto;
+}
+@media (max-height: 520px) {
+  #flashcard-panel .flashcard-pane {
+    max-height: calc(100dvh - 132px);
+    padding-bottom: 12px !important;
+  }
+}
