@@ -823,3 +823,62 @@
     max-height: calc(100dvh - 132px);
   }
 }
+
+
+/* Review actions float over the lower edge of the study card; the card itself never scrolls. */
+#flashcard-panel {
+  max-height: min(430px, calc(100dvh - 88px));
+  overflow: hidden;
+}
+#flashcard-panel .flashcard-pane {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: min(390px, calc(100dvh - 110px));
+  padding: 18px 14px 66px;
+  overflow: hidden;
+  scrollbar-width: none;
+}
+#flashcard-panel .flashcard-pane::-webkit-scrollbar {
+  display: none;
+}
+#flashcard-panel .review-card {
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  padding-bottom: 4px;
+}
+#flashcard-panel .review-show,
+#flashcard-panel .review-ratings {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  bottom: 9px;
+  transform: translateX(-50%);
+  margin: 0;
+  box-shadow: 0 7px 18px #18243a20;
+}
+#flashcard-panel .review-show {
+  width: min(190px, calc(100% - 54px));
+  min-height: 38px;
+  border: 1px solid #dfe4f7;
+  border-radius: 11px;
+}
+#flashcard-panel .review-ratings {
+  width: calc(100% - 42px);
+  padding: 7px;
+  gap: 6px;
+  border: 1px solid #e6e9ef;
+  border-radius: 12px;
+  background: rgba(255,255,255,.98);
+}
+#flashcard-panel .rating-button {
+  min-height: 36px;
+  padding: 8px 3px;
+}
+@media (max-height: 520px) {
+  #flashcard-panel .flashcard-pane {
+    max-height: calc(100dvh - 105px);
+    padding-bottom: 58px;
+  }
+}
