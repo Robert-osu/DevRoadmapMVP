@@ -124,7 +124,7 @@ function renderFlashcardManager() {
       const difficulty = card.difficulty || "";
       const rarity = card.rarity || "common";
       const badges = (difficulty ? '<span class="difficulty-badge difficulty-'+difficulty+'">'+difficultyLabels[difficulty]+'</span>' : '') + '<span class="rarity-badge rarity-'+rarity+'">'+rarityLabels[rarity]+'</span>';
-      const actions = '<div class="flashcard-manager-actions"><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать" title="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить" title="Удалить">×</button></div>';
+      const actions = '<div class="flashcard-manager-actions"><button type="button" data-zoom-card="'+card.id+'" aria-label="Увеличить карточку" title="Увеличить карточку">⤢</button><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать" title="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить" title="Удалить">×</button></div>';
       const questionMarkup = card.question_is_html ? card.question : esc(card.question);
       const answerMarkup = card.answer_is_html ? card.answer : esc(card.answer);
       if (state.cardView === "collection") {
@@ -337,8 +337,14 @@ $("flashcard-manager-list").addEventListener("keydown", event => {
 $("flashcard-manager-list").addEventListener("click", async event => {
   const editButton = event.target.closest("[data-edit-card]");
   const deleteButton = event.target.closest("[data-delete-card]");
+  const zoomButton = event.target.closest("[data-zoom-card]");
   const openButton = event.target.closest("[data-open-card]");
-  if (openButton && !editButton && !deleteButton) {
+  if (zoomButton) {
+    const card = state.flashcards.find(item => item.id === Number(zoomButton.dataset.zoomCard));
+    if (card) openCardZoom(card);
+    return;
+  }
+  if (openButton && !editButton && !deleteButton && !zoomButton) {
     const card = state.flashcards.find(item => item.id === Number(openButton.dataset.openCard));
     if (card) openCardZoom(card);
     return;
