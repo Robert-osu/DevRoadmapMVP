@@ -335,6 +335,8 @@ function renderReviewCard() {
   $("review-difficulty").classList.toggle("hidden", !card || !card.difficulty);
   $("review-category").textContent = card?.category || "Общее";
   $("review-rarity").textContent = "";
+  $("review-card").querySelector(".review-card-top").classList.toggle("hidden", !card);
+  $("review-symbol").classList.toggle("hidden", !card);
   $("review-symbol").textContent = "◇";
   $("review-card").classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
   if (!card) {
