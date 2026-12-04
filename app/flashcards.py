@@ -83,6 +83,8 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
         media_back_urls = media_data.get("back", [])
         question_is_html = bool(media_data.get("front_html"))
         answer_is_html = bool(media_data.get("back_html"))
+    question, question_is_html = normalize_anki_content(card.question, question_is_html)
+    answer, answer_is_html = normalize_anki_content(card.answer, answer_is_html)
     return FlashcardOut(
         id=card.id,
         question=question,
