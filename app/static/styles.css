@@ -882,3 +882,36 @@
     padding-bottom: 58px;
   }
 }
+
+
+/* Natural card height, limited only by the visible viewport.
+   Short cards stay compact; tall cards can grow until the panel reaches the top safe margin. */
+#flashcard-panel {
+  height: auto;
+  max-height: calc(100dvh - 100px);
+  min-height: 0;
+  overflow: hidden;
+}
+#flashcard-panel .flashcard-pane {
+  flex: 0 1 auto;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  overflow: hidden;
+  padding: 18px 14px 66px;
+}
+#flashcard-panel .review-card {
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  overflow: visible;
+}
+@media (max-height: 520px) {
+  #flashcard-panel {
+    max-height: calc(100dvh - 82px);
+  }
+  #flashcard-panel .flashcard-pane {
+    padding-top: 14px;
+    padding-bottom: 58px;
+  }
+}
