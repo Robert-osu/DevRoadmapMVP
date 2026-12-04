@@ -1,4 +1,6 @@
+from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
 
 
 class TopicUpdate(BaseModel):
@@ -22,3 +24,49 @@ class TopicOut(BaseModel):
     status: str
     notes: str
     github_url: str
+
+
+class FlashcardCreate(BaseModel):
+    question: str = Field(min_length=1, max_length=500)
+    answer: str = Field(min_length=1)
+    example: str = Field(default="", max_length=5000)
+    category: str = Field(default="Общее", min_length=1, max_length=80)
+    stage: Literal["Junior", "Middle", "Senior"] | None = None
+    topic_id: int | None = None
+    github_url: str = Field(default="", max_length=500)
+
+
+class FlashcardUpdate(BaseModel):
+    question: str | None = Field(default=None, min_length=1, max_length=500)
+    answer: str | None = Field(default=None, min_length=1)
+    example: str | None = Field(default=None, max_length=5000)
+    category: str | None = Field(default=None, min_length=1, max_length=80)
+    stage: Literal["Junior", "Middle", "Senior"] | None = None
+    topic_id: int | None = None
+    github_url: str | None = Field(default=None, max_length=500)
+
+
+class FlashcardOut(BaseModel):
+    id: int
+    question: str
+    answer: str
+    example: str
+    category: str
+    stage: str | None
+    topic_id: int | None
+    topic_title: str | None
+    github_url: str
+    next_due: datetime
+    review_count: int
+    created_at: datetime
+
+
+class FlashcardReviewIn(BaseModel):
+    rating: Literal["again", "good", "easy"]
+
+
+class FlashcardSummary(BaseModel):
+    total: int
+    due: int
+    new: int
+    reviewed_today: int
