@@ -14,9 +14,12 @@ from .seed import seed_topics
 
 BASE_DIR = Path(__file__).resolve().parent
 Base.metadata.create_all(bind=engine)
-if "difficulty" not in {column["name"] for column in inspect(engine).get_columns("flashcards")}:
-    with engine.begin() as connection:
+flashcard_columns = {column["name"] for column in inspect(engine).get_columns("flashcards")}
+with engine.begin() as connection:
+    if "difficulty" not in flashcard_columns:
         connection.execute(text("ALTER TABLE flashcards ADD COLUMN difficulty VARCHAR(20) NOT NULL DEFAULT 'medium'"))
+    if "rarity" not in flashcard_columns:
+        connection.execute(text("ALTER TABLE flashcards ADD COLUMN rarity VARCHAR(20) NOT NULL DEFAULT 'common'"))
 with SessionLocal() as db:
     seed_topics(db)
 
