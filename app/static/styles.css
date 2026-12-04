@@ -239,3 +239,15 @@
   display:block;
   text-align:center;
 }
+
+
+/* Flashcard difficulty colors */
+.flashcard-manager-title{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.difficulty-badge,.review-difficulty{display:inline-flex;align-items:center;width:max-content;padding:4px 8px;border-radius:999px;font-size:9px;font-weight:700;letter-spacing:.2px}
+.difficulty-easy{background:#e9f7ef;color:#238354}
+.difficulty-medium{background:#fff4df;color:#a56b12}
+.difficulty-hard{background:#fff0ef;color:#c34b45}
+.flashcard-manager-item.difficulty-card-easy{border-left:3px solid #69bd8e}
+.flashcard-manager-item.difficulty-card-medium{border-left:3px solid #e6b65f}
+.flashcard-manager-item.difficulty-card-hard{border-left:3px solid #df7770}
+.review-difficulty{margin:0 auto 8px}
