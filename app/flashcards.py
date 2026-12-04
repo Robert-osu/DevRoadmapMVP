@@ -134,7 +134,7 @@ def parse_anki_tags(value: str) -> dict[str, str]:
 @router.get("/export/anki")
 def export_anki_cards(db: Session = Depends(get_db)):
     output = io.StringIO(newline="")
-    output.write("#separator:Tab\n#html:true\n")
+    output.write("#separator:Tab\n#html:true\n#deck:DevRoadmap\n")
     output.write("#columns:" + "\t".join(ANKI_COLUMNS) + "\n")
     output.write("#tags column:3\n")
     writer = csv.writer(output, delimiter="\t", quotechar='"', lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
@@ -182,14 +182,16 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
     columns = None
     html_fields = False
     data_lines = []
+    reading_header = True
     for line in content.splitlines():
-        if line.startswith("#columns:"):
+        if reading_header and line.startswith("#columns:"):
             columns = line[len("#columns:"):].split("\t")
-        elif line.startswith("#html:true"):
+        elif reading_header and line.startswith("#html:true"):
             html_fields = True
-        elif line.startswith("#"):
+        elif reading_header and line.startswith("#"):
             continue
         else:
+            reading_header = False
             data_lines.append(line)
 
     if not columns:
@@ -253,6 +255,14 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
             external_id = ""
 
         existing = db.query(Flashcard).filter(Flashcard.external_id == external_id).first() if external_id else None
+        if not external_id:
+            duplicate = db.query(Flashcard).filter(
+                Flashcard.question == question,
+                Flashcard.answer == answer,
+            ).first()
+            if duplicate:
+                skipped += 1
+                continue
         topic = None
         if topic_title:
             topic_query = db.query(Topic).filter(Topic.title == topic_title)
