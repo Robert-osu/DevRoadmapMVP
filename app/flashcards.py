@@ -88,7 +88,7 @@ VALID_RARITIES = set(RARITY_LEVELS)
 
 
 def anki_html(value: str | None) -> str:
-    return html.escape(value or "").replace("\\r\\n", "\\n").replace("\\r", "\\n").replace("\\n", "<br>")
+    return html.escape(value or "").replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
 
 
 class AnkiTextParser(HTMLParser):
@@ -98,11 +98,11 @@ class AnkiTextParser(HTMLParser):
 
     def handle_starttag(self, tag, attrs):
         if tag in {"br", "p", "div", "li"}:
-            self.parts.append("\\n")
+            self.parts.append("\n")
 
     def handle_endtag(self, tag):
         if tag in {"p", "div", "li"}:
-            self.parts.append("\\n")
+            self.parts.append("\n")
 
     def handle_data(self, data):
         self.parts.append(data)
@@ -111,7 +111,7 @@ class AnkiTextParser(HTMLParser):
 def plain_anki_text(value: str) -> str:
     parser = AnkiTextParser()
     parser.feed(value or "")
-    return "".join(parser.parts).replace("\\r", "").strip()
+    return "".join(parser.parts).replace("\r", "").strip()
 
 
 def field_value(row: dict[str, str], *names: str) -> str:
@@ -134,10 +134,10 @@ def parse_anki_tags(value: str) -> dict[str, str]:
 @router.get("/export/anki")
 def export_anki_cards(db: Session = Depends(get_db)):
     output = io.StringIO(newline="")
-    output.write("#separator:Tab\\n#html:true\\n")
-    output.write("#columns:" + "\\t".join(ANKI_COLUMNS) + "\\n")
-    output.write("#tags column:3\\n")
-    writer = csv.writer(output, delimiter="\\t", quotechar='"', lineterminator="\\n", quoting=csv.QUOTE_MINIMAL)
+    output.write("#separator:Tab\n#html:true\n")
+    output.write("#columns:" + "\t".join(ANKI_COLUMNS) + "\n")
+    output.write("#tags column:3\n")
+    writer = csv.writer(output, delimiter="\t", quotechar='"', lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
     cards = db.query(Flashcard).order_by(Flashcard.id.asc()).all()
     for card in cards:
         topic = db.get(Topic, card.topic_id) if card.topic_id else None
@@ -184,7 +184,7 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
     data_lines = []
     for line in content.splitlines():
         if line.startswith("#columns:"):
-            columns = line[len("#columns:"):].split("\\t")
+            columns = line[len("#columns:"):].split("\t")
         elif line.startswith("#html:true"):
             html_fields = True
         elif line.startswith("#"):
@@ -195,9 +195,9 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
     if not columns:
         columns = ["Front", "Back", "Tags"]
     reader = csv.DictReader(
-        io.StringIO("\\n".join(data_lines)),
+        io.StringIO("\n".join(data_lines)),
         fieldnames=columns,
-        delimiter="\\t",
+        delimiter="\t",
         quotechar='"',
     )
 
@@ -292,13 +292,7 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
                 created_at=now.isoformat(),
             ))
             created += 1
-        try:
-            db.flush()
-        except Exception:
-            db.rollback()
-            skipped += 1
-            if len(errors) < 20:
-                errors.append(f"Строка {row_number}: не удалось сохранить карточку")
+        db.flush()
     db.commit()
     return {"created": created, "updated": updated, "skipped": skipped, "errors": errors}
 
