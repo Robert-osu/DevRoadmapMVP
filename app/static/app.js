@@ -164,6 +164,38 @@ $("export-flashcards").addEventListener("click", async () => {
   }
 });
 
+$("clear-flashcards").addEventListener("click", async () => {
+  if (!state.flashcards.length) {
+    $("flashcard-transfer-status").textContent = "Коллекция уже пуста.";
+    return;
+  }
+  const firstConfirmation = window.confirm(
+    "Ты собираешься удалить ВСЕ карточки (" + state.flashcards.length + "). Это действие нельзя отменить. Продолжить?"
+  );
+  if (!firstConfirmation) return;
+  const secondConfirmation = window.confirm(
+    "Последнее предупреждение! Удалить все карточки и историю их повторений без возможности восстановления?"
+  );
+  if (!secondConfirmation) return;
+
+  const button = $("clear-flashcards");
+  const status = $("flashcard-transfer-status");
+  button.disabled = true;
+  status.textContent = "Удаляем карточки…";
+  try {
+    const response = await fetch("/api/flashcards/all", {method:"DELETE"});
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || "Не удалось очистить коллекцию");
+    await refreshFlashcards();
+    renderFlashcardManager();
+    status.textContent = "Коллекция очищена. Удалено карточек: " + result.deleted + ".";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $("import-flashcards").addEventListener("click", () => {
   $("import-flashcards-file").click();
 });
