@@ -1067,27 +1067,36 @@
 }
 
 
-/* Keep review actions below the collectible card instead of overlaying it. */
+/* Keep review actions pinned below the card; only the card content may scroll. */
+#flashcard-panel {
+  max-height: none;
+  overflow: visible;
+}
 #flashcard-panel .flashcard-pane {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 10px;
-  max-height: min(560px, calc(100dvh - 150px));
-  padding: 12px 14px 16px !important;
-  overflow-x: hidden;
-  overflow-y: auto;
+  max-height: calc(100dvh - 100px);
+  min-height: 0;
+  padding: 0 !important;
+  overflow: hidden;
 }
 #flashcard-panel .review-card {
-  flex: 0 0 auto;
-  overflow: visible;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 #flashcard-panel .review-show,
 #flashcard-panel .review-ratings {
   position: static !important;
-  left: auto !important;
-  bottom: auto !important;
+  inset: auto !important;
   transform: none !important;
+  flex: 0 0 auto;
   margin: 0 auto !important;
   z-index: auto;
   box-shadow: none;
@@ -1095,15 +1104,22 @@
 #flashcard-panel .review-show {
   display: block;
   width: min(190px, 100%);
-  flex: 0 0 auto;
+  min-height: 38px;
 }
 #flashcard-panel .review-ratings {
   width: 100%;
-  flex: 0 0 auto;
+  padding: 0;
+  gap: 6px;
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+#flashcard-panel .rating-button {
+  min-height: 38px;
+  padding: 8px 3px;
 }
 @media (max-height: 520px) {
   #flashcard-panel .flashcard-pane {
-    max-height: calc(100dvh - 132px);
-    padding-bottom: 12px !important;
+    max-height: calc(100dvh - 82px);
   }
 }
