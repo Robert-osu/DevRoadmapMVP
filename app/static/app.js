@@ -251,6 +251,7 @@ function renderReviewCard() {
   $("show-review-answer").classList.toggle("hidden",!card || state.answerShown);
   $("review-answer").classList.toggle("hidden",!card || !state.answerShown);
   $("review-ratings").classList.toggle("hidden",!card || !state.answerShown);
+  $("review-difficulty").classList.toggle("hidden", !card);
   if (!card) {
     $("review-question").textContent = state.flashcards.length ? formatTimeUntilNextCard() : "Пока нет карточек";
     $("review-answer-text").textContent = "";
