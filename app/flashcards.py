@@ -377,6 +377,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
         raise HTTPException(status_code=400, detail="Некорректная карта медиафайлов Anki")
 
     temporary_path = None
+    connection = None
     try:
         with tempfile.NamedTemporaryFile(suffix=".anki2", delete=False) as temporary:
             temporary.write(archive.read(database_name))
@@ -394,15 +395,22 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
     except (sqlite3.Error, KeyError, ValueError, zipfile.BadZipFile):
         raise HTTPException(status_code=400, detail="Не удалось прочитать базу карточек внутри APKG")
     finally:
+        if connection is not None:
+            connection.close()
         if temporary_path and os.path.exists(temporary_path):
             os.unlink(temporary_path)
 
     created = updated = skipped = 0
     errors = []
-    media_bytes = 0
+    imported_audio_urls = set()
     try:
         for row_number, note in enumerate(note_rows, start=1):
             model = models.get(str(note["mid"]), {})
+            if model.get("type") == 1:
+                skipped += 1
+                if len(errors) < 20:
+                    errors.append(f"Заметка {row_number}: Cloze-типы пока не поддерживаются")
+                continue
             field_defs = model.get("flds", [])
             field_names = [item.get("name", "").strip().lower() for item in field_defs]
             values = note["flds"].split("\x1f")
@@ -424,6 +432,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
             if len(question) > 500:
                 question = question[:500]
             audio_urls = list(dict.fromkeys(front_audio + back_audio))
+            imported_audio_urls.update(audio_urls)
             tags = parse_anki_tags(note["tags"] or "")
             difficulty = tags.get("difficulty")
             if difficulty not in VALID_DIFFICULTIES:
@@ -472,7 +481,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
     finally:
         archive.close()
 
-    return {"created": created, "updated": updated, "skipped": skipped, "audio_files": len({url for row in db.query(Flashcard).all() for url in json.loads(row.media_json or "[]")}), "errors": errors}
+    return {"created": created, "updated": updated, "skipped": skipped, "audio_files": len(imported_audio_urls), "errors": errors}
 
 
 @router.get("/summary", response_model=FlashcardSummary)
