@@ -85,8 +85,8 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
         answer_is_html = bool(media_data.get("back_html"))
     return FlashcardOut(
         id=card.id,
-        question=card.question,
-        answer=card.answer,
+        question=question,
+        answer=answer,
         example=card.example,
         category=card.category,
         difficulty=card.difficulty or None,
@@ -104,6 +104,15 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
         created_at=datetime.fromisoformat(card.created_at),
     )
 
+
+def normalize_anki_content(value: str, is_html: bool) -> tuple[str, bool]:
+    looks_like_html = bool(re.search(r"(?:<|&lt;)\\s*(?:img|p|div|span|br|b|strong|i|em|u|ul|ol|li|table|hr)\\b", value or "", re.IGNORECASE))
+    if not is_html and not looks_like_html:
+        return value, False
+    source = html.unescape(value or "") if looks_like_html else (value or "")
+    parser = SafeAnkiHTML()
+    parser.feed(source)
+    return "".join(parser.parts), True
 
 def validate_topic(topic_id: int | None, db: Session) -> None:
     if topic_id is not None and db.get(Topic, topic_id) is None:
