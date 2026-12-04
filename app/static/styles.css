@@ -596,3 +596,12 @@
   #flashcard-panel .review-card h3{font-size:17px}
   #flashcard-panel .review-answer{font-size:13px}
 }
+
+
+/* Subtle adaptive typography for floating review cards */
+#flashcard-panel #review-question.review-text-large{font-size:16px;line-height:1.48}
+#flashcard-panel #review-question.review-text-medium{font-size:15px;line-height:1.45}
+#flashcard-panel #review-question.review-text-small{font-size:14px;line-height:1.42}
+#flashcard-panel #review-answer-text.review-text-large{font-size:13px;line-height:1.55}
+#flashcard-panel #review-answer-text.review-text-medium{font-size:12px;line-height:1.5}
+#flashcard-panel #review-answer-text.review-text-small{font-size:11px;line-height:1.48}
