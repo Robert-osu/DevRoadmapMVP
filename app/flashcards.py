@@ -407,7 +407,7 @@ def save_apkg_audio(archive: zipfile.ZipFile, media_map: dict[str, str], field_h
             payload = archive.read(media_key)
             if modern:
                 payload = decompress_anki_blob(payload, limit=20 * 1024 * 1024)
-        except (KeyError, OSError, ValueError):
+        except Exception:
             continue
         if not payload or len(payload) > 20 * 1024 * 1024:
             continue
@@ -447,8 +447,9 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
             media_map = parse_modern_media_map(archive.read("media"))
         else:
             media_map = json.loads(archive.read("media").decode("utf-8"))
-    except (ValueError, UnicodeDecodeError, ImportError):
-        raise HTTPException(status_code=400, detail="Не удалось прочитать карту медиафайлов Anki. Установи зависимости проекта и повтори импорт.")
+    except Exception:
+        archive.close()
+        raise HTTPException(status_code=400, detail="Не удалось прочитать карту медиафайлов Anki. Проверь формат APKG и зависимости проекта.")
     if not isinstance(media_map, dict):
         raise HTTPException(status_code=400, detail="Некорректная карта медиафайлов Anki")
 
