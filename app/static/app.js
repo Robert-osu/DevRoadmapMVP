@@ -315,10 +315,21 @@ function openCardZoom(card) {
 }
 function openImageZoom(src, alt = "") {
   if (!src || !src.startsWith("/anki-media/")) return;
-  $("image-zoom-src").src = src;
-  $("image-zoom-src").alt = alt;
+  const preview = $("image-zoom-src");
+  preview.src = src;
+  preview.alt = alt;
+  preview.classList.remove("image-zoom-natural");
+  preview.title = "Нажми, чтобы показать исходный размер";
   $("image-zoom-dialog").showModal();
 }
+$("image-zoom-src").addEventListener("click", () => {
+  const preview = $("image-zoom-src");
+  const showNatural = !preview.classList.contains("image-zoom-natural");
+  preview.classList.toggle("image-zoom-natural", showNatural);
+  preview.title = showNatural
+    ? "Нажми, чтобы растянуть на весь экран"
+    : "Нажми, чтобы показать исходный размер";
+});
 document.addEventListener("click", event => {
   const image = event.target.closest("#card-zoom-dialog img, #review-card img");
   if (image) {
