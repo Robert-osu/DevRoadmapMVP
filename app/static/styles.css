@@ -1003,3 +1003,65 @@
 #flashcard-panel #review-answer-text img {
   margin: 2px auto !important;
 }
+
+
+/* Review-card image carousel */
+#flashcard-panel .review-image-gallery {
+  width: 100%;
+  max-width: 100%;
+  margin: 12px auto;
+}
+#flashcard-panel .review-image-viewport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 90px;
+  max-height: 340px;
+  overflow: hidden;
+  border-radius: 10px;
+}
+#flashcard-panel .review-image-viewport img {
+  display: none !important;
+  max-width: 100% !important;
+  max-height: 340px !important;
+  width: auto !important;
+  height: auto !important;
+  object-fit: contain;
+  margin: 0 auto !important;
+  cursor: zoom-in;
+}
+#flashcard-panel .review-image-viewport img.is-active {
+  display: block !important;
+}
+#flashcard-panel .review-image-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 8px;
+}
+#flashcard-panel .review-image-arrow {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--rarity-border, #d9deea);
+  border-radius: 50%;
+  background: #ffffffc9;
+  color: var(--rarity-ink, #586bd6);
+  font-size: 23px;
+  line-height: 1;
+  cursor: pointer;
+}
+#flashcard-panel .review-image-arrow:disabled {
+  opacity: .35;
+  cursor: default;
+}
+#flashcard-panel .review-image-counter {
+  min-width: 42px;
+  color: #788292;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
