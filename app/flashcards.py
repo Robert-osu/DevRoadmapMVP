@@ -1,5 +1,10 @@
+import csv
+import html
+import io
+import uuid
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from html.parser import HTMLParser
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fsrs import Card, Rating, Scheduler
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -74,6 +79,228 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
 def validate_topic(topic_id: int | None, db: Session) -> None:
     if topic_id is not None and db.get(Topic, topic_id) is None:
         raise HTTPException(status_code=404, detail="Тема roadmap не найдена")
+
+
+
+ANKI_COLUMNS = ["Front", "Back", "Tags", "Example", "Category", "Difficulty", "Rarity", "Stage", "Topic", "GitHub", "DevRoadmapID"]
+VALID_DIFFICULTIES = set(RARITY_WEIGHTS)
+VALID_RARITIES = set(RARITY_LEVELS)
+
+
+def anki_html(value: str | None) -> str:
+    return html.escape(value or "").replace("\\r\\n", "\\n").replace("\\r", "\\n").replace("\\n", "<br>")
+
+
+class AnkiTextParser(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"br", "p", "div", "li"}:
+            self.parts.append("\\n")
+
+    def handle_endtag(self, tag):
+        if tag in {"p", "div", "li"}:
+            self.parts.append("\\n")
+
+    def handle_data(self, data):
+        self.parts.append(data)
+
+
+def plain_anki_text(value: str) -> str:
+    parser = AnkiTextParser()
+    parser.feed(value or "")
+    return "".join(parser.parts).replace("\\r", "").strip()
+
+
+def field_value(row: dict[str, str], *names: str) -> str:
+    lowered = {str(key).strip().lower(): (value or "").strip() for key, value in row.items() if key}
+    for name in names:
+        if lowered.get(name.lower()):
+            return lowered[name.lower()]
+    return ""
+
+
+def parse_anki_tags(value: str) -> dict[str, str]:
+    metadata = {}
+    for tag in (value or "").split():
+        if "::" in tag:
+            key, item = tag.split("::", 1)
+            metadata[key.lower()] = item
+    return metadata
+
+
+@router.get("/export/anki")
+def export_anki_cards(db: Session = Depends(get_db)):
+    output = io.StringIO(newline="")
+    output.write("#separator:Tab\\n#html:true\\n")
+    output.write("#columns:" + "\\t".join(ANKI_COLUMNS) + "\\n")
+    output.write("#tags column:3\\n")
+    writer = csv.writer(output, delimiter="\\t", quotechar='"', lineterminator="\\n", quoting=csv.QUOTE_MINIMAL)
+    cards = db.query(Flashcard).order_by(Flashcard.id.asc()).all()
+    for card in cards:
+        topic = db.get(Topic, card.topic_id) if card.topic_id else None
+        tags = [
+            "devroadmap",
+            f"difficulty::{card.difficulty or 'medium'}",
+            f"rarity::{card.rarity or 'common'}",
+        ]
+        if card.stage:
+            tags.append(f"stage::{card.stage.lower()}")
+        writer.writerow([
+            anki_html(card.question),
+            anki_html(card.answer),
+            " ".join(tags),
+            anki_html(card.example),
+            anki_html(card.category),
+            card.difficulty or "medium",
+            card.rarity or "common",
+            card.stage or "",
+            anki_html(topic.title if topic else ""),
+            anki_html(card.github_url),
+            card.external_id or "",
+        ])
+    filename = f"devroadmap-anki-{utc_now().date().isoformat()}.txt"
+    return Response(
+        content=output.getvalue(),
+        media_type="text/plain; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.post("/import/anki")
+async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
+    raw = await request.body()
+    if len(raw) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Файл слишком большой (максимум 10 МБ)")
+    try:
+        content = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(status_code=400, detail="Файл должен быть в кодировке UTF-8")
+
+    columns = None
+    html_fields = False
+    data_lines = []
+    for line in content.splitlines():
+        if line.startswith("#columns:"):
+            columns = line[len("#columns:"):].split("\\t")
+        elif line.startswith("#html:true"):
+            html_fields = True
+        elif line.startswith("#"):
+            continue
+        else:
+            data_lines.append(line)
+
+    if not columns:
+        columns = ["Front", "Back", "Tags"]
+    reader = csv.DictReader(
+        io.StringIO("\\n".join(data_lines)),
+        fieldnames=columns,
+        delimiter="\\t",
+        quotechar='"',
+    )
+
+    created = updated = skipped = 0
+    errors = []
+    for row_number, row in enumerate(reader, start=1):
+        if not any((value or "").strip() for value in row.values() if value):
+            continue
+        question = field_value(row, "Front", "Question", "Вопрос")
+        answer = field_value(row, "Back", "Answer", "Ответ")
+        if html_fields:
+            question = plain_anki_text(question)
+            answer = plain_anki_text(answer)
+        if not question or not answer:
+            skipped += 1
+            if len(errors) < 20:
+                errors.append(f"Строка {row_number}: нужны непустые Front и Back")
+            continue
+        if len(question) > 500:
+            skipped += 1
+            if len(errors) < 20:
+                errors.append(f"Строка {row_number}: вопрос длиннее 500 символов")
+            continue
+
+        tags = parse_anki_tags(field_value(row, "Tags"))
+        difficulty = field_value(row, "Difficulty") or tags.get("difficulty", "")
+        rarity = field_value(row, "Rarity") or tags.get("rarity", "")
+        stage = field_value(row, "Stage") or tags.get("stage", "")
+        stage = stage.title() if stage else ""
+        if stage not in {"Junior", "Middle", "Senior"}:
+            stage = ""
+        if difficulty not in VALID_DIFFICULTIES:
+            difficulty = "medium"
+        if rarity not in VALID_RARITIES:
+            rarity = ""
+        category = field_value(row, "Category") or "Общее"
+        if html_fields:
+            category = plain_anki_text(category)
+        category = category[:80] or "Общее"
+        example = field_value(row, "Example")
+        github_url = field_value(row, "GitHub", "GitHub URL")
+        topic_title = field_value(row, "Topic")
+        if html_fields:
+            example = plain_anki_text(example)
+            topic_title = plain_anki_text(topic_title)
+            github_url = plain_anki_text(github_url)
+        github_url = github_url[:500]
+
+        external_id = field_value(row, "DevRoadmapID", "ExternalID")
+        try:
+            external_id = str(uuid.UUID(external_id)) if external_id else ""
+        except (ValueError, AttributeError):
+            external_id = ""
+
+        existing = db.query(Flashcard).filter(Flashcard.external_id == external_id).first() if external_id else None
+        topic = None
+        if topic_title:
+            topic_query = db.query(Topic).filter(Topic.title == topic_title)
+            if stage:
+                topic_query = topic_query.filter(Topic.stage == stage)
+            topic = topic_query.first()
+
+        if existing:
+            existing.question = question
+            existing.answer = answer
+            existing.example = example
+            existing.category = category
+            existing.difficulty = difficulty
+            if rarity:
+                existing.rarity = rarity
+            if stage:
+                existing.stage = stage
+            existing.topic_id = topic.id if topic else None
+            existing.github_url = github_url
+            updated += 1
+        else:
+            now = utc_now()
+            fsrs_card = Card()
+            db.add(Flashcard(
+                external_id=external_id or str(uuid.uuid4()),
+                question=question,
+                answer=answer,
+                example=example,
+                category=category,
+                difficulty=difficulty,
+                rarity=rarity or roll_rarity(difficulty),
+                stage=stage or None,
+                topic_id=topic.id if topic else None,
+                github_url=github_url,
+                fsrs_data=fsrs_card.to_json(),
+                next_due=fsrs_card.due.isoformat(),
+                created_at=now.isoformat(),
+            ))
+            created += 1
+        try:
+            db.flush()
+        except Exception:
+            db.rollback()
+            skipped += 1
+            if len(errors) < 20:
+                errors.append(f"Строка {row_number}: не удалось сохранить карточку")
+    db.commit()
+    return {"created": created, "updated": updated, "skipped": skipped, "errors": errors}
 
 
 @router.get("/summary", response_model=FlashcardSummary)
