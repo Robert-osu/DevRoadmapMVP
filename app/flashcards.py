@@ -1,10 +1,18 @@
 import csv
 import html
 import io
+import json
+import re
+import sqlite3
+import tempfile
+import zipfile
+import hashlib
 import uuid
+from pathlib import Path
+from pathlib import PurePosixPath
 from datetime import datetime, timezone
 from html.parser import HTMLParser
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fsrs import Card, Rating, Scheduler
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -20,6 +28,11 @@ from .schemas import (
 )
 
 router = APIRouter(prefix="/api/flashcards", tags=["flashcards"])
+ANKI_MEDIA_DIR = Path(__file__).resolve().parent.parent / "data" / "anki_media"
+ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+AUDIO_EXTENSIONS = {".mp3", ".ogg", ".oga", ".opus", ".wav", ".m4a", ".aac", ".flac"}
+MAX_APKG_SIZE = 50 * 1024 * 1024
+MAX_MEDIA_TOTAL = 100 * 1024 * 1024
 scheduler = Scheduler()
 RARITY_WEIGHTS = {
     # Чем выше сложность, тем больше вес редких уровней.
@@ -72,6 +85,7 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
         topic_id=card.topic_id,
         topic_title=topic.title if topic else None,
         github_url=card.github_url,
+        media_urls=json.loads(card.media_json or "[]"),
         next_due=fsrs_card.due,
         review_count=review_count or 0,
         created_at=datetime.fromisoformat(card.created_at),
