@@ -373,3 +373,90 @@
   border-radius: 7px;
 }
 #review-answer-text img { max-height: 300px; }
+
+
+/* Anki card previews and centered zoom */
+.collection-card { cursor: zoom-in; }
+.collection-card-question {
+  width: 100%;
+  max-height: 118px;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.collection-card-question img {
+  display: block;
+  max-width: 100%;
+  max-height: 105px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin: 0 auto;
+  border-radius: 6px;
+  cursor: zoom-in;
+}
+.flashcard-manager-item[data-open-card] { cursor: zoom-in; }
+.flashcard-manager-copy img {
+  max-width: 100%;
+  max-height: 70px;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  vertical-align: middle;
+  cursor: zoom-in;
+}
+.card-zoom-dialog {
+  width: min(900px, calc(100vw - 28px));
+  max-height: min(88vh, 900px);
+}
+.card-zoom-body {
+  padding: 22px 26px 26px;
+  overflow: auto;
+  max-height: calc(88vh - 85px);
+}
+.card-zoom-body section { margin-bottom: 22px; }
+.card-zoom-content {
+  margin-top: 10px;
+  font-size: 15px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.card-zoom-content img {
+  display: block;
+  max-width: 100%;
+  max-height: 58vh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin: 10px auto;
+  border-radius: 8px;
+  cursor: zoom-in;
+}
+.card-zoom-answer { border-top: 1px solid var(--line); padding-top: 20px; }
+.image-zoom-dialog {
+  width: min(96vw, 1500px);
+  max-width: 96vw;
+  max-height: 96vh;
+  padding: 12px;
+  overflow: hidden;
+  background: #111827;
+  border-radius: 12px;
+}
+.image-zoom-dialog::backdrop { background: #080d18dd; }
+.image-zoom-dialog img {
+  display: block;
+  max-width: calc(96vw - 24px);
+  max-height: calc(96vh - 48px);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  margin: auto;
+}
+.image-zoom-close { display: flex; justify-content: flex-end; margin-bottom: 5px; }
+.image-zoom-close .icon-button { background: #ffffff22; color: #fff; }
+#review-card img { cursor: zoom-in; }
+@media(max-width:600px) {
+  .card-zoom-body { padding: 16px; }
+  .card-zoom-content img { max-height: 48vh; }
+}
