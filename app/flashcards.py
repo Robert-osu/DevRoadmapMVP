@@ -73,6 +73,12 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
         .filter(FlashcardReview.flashcard_id == card.id)
         .scalar()
     )
+    media_data = json.loads(card.media_json or "[]")
+    if isinstance(media_data, list):
+        media_front_urls, media_back_urls = [], media_data
+    else:
+        media_front_urls = media_data.get("front", [])
+        media_back_urls = media_data.get("back", [])
     return FlashcardOut(
         id=card.id,
         question=card.question,
@@ -85,7 +91,8 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
         topic_id=card.topic_id,
         topic_title=topic.title if topic else None,
         github_url=card.github_url,
-        media_urls=json.loads(card.media_json or "[]"),
+        media_front_urls=media_front_urls,
+        media_back_urls=media_back_urls,
         next_due=fsrs_card.due,
         review_count=review_count or 0,
         created_at=datetime.fromisoformat(card.created_at),
@@ -364,6 +371,9 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
     except zipfile.BadZipFile:
         raise HTTPException(status_code=400, detail="Файл не является корректным архивом APKG")
 
+    if sum(info.file_size for info in archive.infolist()) > 200 * 1024 * 1024:
+        archive.close()
+        raise HTTPException(status_code=413, detail="Распакованный пакет слишком большой (максимум 200 МБ)")
     names = set(archive.namelist())
     database_name = next((name for name in ("collection.anki21", "collection.anki2", "collection.anki21b") if name in names), None)
     if database_name is None or "media" not in names:
@@ -426,13 +436,19 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
             back_html, back_audio = save_apkg_audio(archive, media_map, values[back_index])
             question = front_html.strip()
             answer = back_html.strip()
-            if not question or not answer:
+            if not question and not front_audio:
                 skipped += 1
                 continue
+            if not answer and not back_audio:
+                skipped += 1
+                continue
+            question = question or "Прослушай аудио"
+            answer = answer or "Аудио-ответ"
             if len(question) > 500:
                 question = question[:500]
             audio_urls = list(dict.fromkeys(front_audio + back_audio))
             imported_audio_urls.update(audio_urls)
+            media_data = {"front": list(dict.fromkeys(front_audio)), "back": list(dict.fromkeys(back_audio))}
             tags = parse_anki_tags(note["tags"] or "")
             difficulty = tags.get("difficulty")
             if difficulty not in VALID_DIFFICULTIES:
@@ -449,7 +465,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
             if existing:
                 existing.question = question
                 existing.answer = answer
-                existing.media_json = json.dumps(audio_urls, ensure_ascii=False)
+                existing.media_json = json.dumps(media_data, ensure_ascii=False)
                 if difficulty:
                     existing.difficulty = difficulty
                 if rarity:
@@ -467,7 +483,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
                     difficulty=difficulty or "",
                     rarity=rarity or roll_rarity(difficulty),
                     github_url="",
-                    media_json=json.dumps(audio_urls, ensure_ascii=False),
+                    media_json=json.dumps(media_data, ensure_ascii=False),
                     fsrs_data=fsrs_card.to_json(),
                     next_due=fsrs_card.due.isoformat(),
                     created_at=now.isoformat(),
