@@ -436,12 +436,15 @@
 .card-zoom-answer { border-top: 1px solid var(--line); padding-top: 20px; }
 .image-zoom-dialog {
   box-sizing: border-box;
+  position: fixed;
+  inset: 0;
   width: 100vw;
   height: 100vh;
-  max-width: 100vw;
-  max-height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
   margin: 0;
-  padding: 12px;
+  padding: 52px 12px 12px;
   overflow: hidden;
   background: #111827;
   border: 0;
@@ -450,8 +453,8 @@
 .image-zoom-dialog::backdrop { background: #080d18; }
 .image-zoom-dialog img {
   display: block;
-  width: calc(100vw - 24px);
-  height: calc(100vh - 68px);
+  width: 100%;
+  height: 100%;
   max-width: none;
   max-height: none;
   object-fit: contain;
@@ -461,11 +464,19 @@
 .image-zoom-dialog img.image-zoom-natural {
   width: auto;
   height: auto;
-  max-width: calc(100vw - 24px);
-  max-height: calc(100vh - 68px);
+  max-width: 100%;
+  max-height: 100%;
   cursor: zoom-in;
 }
-.image-zoom-close { display: flex; justify-content: flex-end; margin-bottom: 5px; }
+.image-zoom-close {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  margin: 0;
+}
 .image-zoom-close .icon-button { background: #ffffff22; color: #fff; }
 #review-card img { cursor: zoom-in; }
 @media(max-width:600px) {
@@ -477,6 +488,4 @@
 .card-zoom-dialog { width: min(1100px, calc(100vw - 24px)); max-height: 94vh; }
 .card-zoom-body { max-height: calc(94vh - 82px); }
 .card-zoom-content img { max-height: 72vh; }
-.image-zoom-dialog { width: min(98vw, 1800px); max-width: 98vw; max-height: 98vh; }
-.image-zoom-dialog img { max-width: calc(98vw - 24px); max-height: calc(98vh - 48px); }
 .collection-card-question img { max-height: 125px; }
