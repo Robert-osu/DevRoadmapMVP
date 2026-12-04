@@ -528,3 +528,12 @@
   }
 }
 
+
+
+/* Keep the flashcard surface fully opaque above the roadmap */
+#flashcard-panel .review-card{
+  isolation:isolate;
+  background-color:var(--rarity-bg,#fffbed);
+  background-image:linear-gradient(145deg,var(--rarity-bg,#fffbed),#fff 82%);
+  opacity:1;
+}
