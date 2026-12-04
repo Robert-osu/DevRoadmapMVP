@@ -290,3 +290,13 @@
 .rarity-legendary{background:#fff0df;color:#c56a19}
 .rarity-mythic{background:#ffeded;color:#c43d46}
 .review-difficulty{margin:0 auto 8px}
+
+
+/* Anki import and export controls */
+.card-transfer-actions{display:flex;align-items:center;gap:6px}
+.secondary-button{border:1px solid var(--line);background:#fff;color:#596579;padding:10px 12px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.secondary-button:hover{background:#f5f6ff;border-color:#d9defb;color:#5369dc}
+.secondary-button:disabled{opacity:.55;cursor:wait}
+.transfer-status{min-height:18px;margin:8px 0 0;color:#657181;font-size:11px;line-height:1.5}
+@media(max-width:700px){.card-transfer-actions{flex-wrap:wrap;justify-content:flex-end}}
+@media(max-width:480px){.card-transfer-actions{width:100%}.secondary-button{flex:1;padding:9px 7px;font-size:10px}}
