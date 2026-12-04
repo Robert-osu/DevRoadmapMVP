@@ -121,14 +121,14 @@ function renderFlashcardManager() {
     const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
     list.innerHTML = state.flashcards.map(card => {
       const details = [card.category, card.stage, card.topic_title].filter(Boolean).map(esc).join(" · ");
-      const difficulty = card.difficulty || "medium";
+      const difficulty = card.difficulty || "";
       const rarity = card.rarity || "common";
-      const badges = '<span class="difficulty-badge difficulty-'+difficulty+'">'+difficultyLabels[difficulty]+'</span><span class="rarity-badge rarity-'+rarity+'">'+rarityLabels[rarity]+'</span>';
+      const badges = (difficulty ? '<span class="difficulty-badge difficulty-'+difficulty+'">'+difficultyLabels[difficulty]+'</span>' : '') + '<span class="rarity-badge rarity-'+rarity+'">'+rarityLabels[rarity]+'</span>';
       const actions = '<div class="flashcard-manager-actions"><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать" title="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить" title="Удалить">×</button></div>';
       if (state.cardView === "collection") {
         return '<article class="collection-card rarity-surface-'+rarity+'"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span><span class="collection-card-rarity">'+rarityLabels[rarity]+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">'+({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"}[rarity])+'</div><h3>'+esc(card.question)+'</h3><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></article>';
       }
-      return '<article class="flashcard-manager-item difficulty-card-'+difficulty+'"><div class="flashcard-manager-copy"><div class="flashcard-manager-title"><b>'+esc(card.question)+'</b>'+badges+'</div><p>'+esc(details || "Без категории")+'</p><small>'+esc(card.answer.slice(0,150))+(card.answer.length>150?"…":"")+'</small></div>'+actions+'</article>';
+      return '<article class="flashcard-manager-item '+(difficulty ? "difficulty-card-"+difficulty : "")+'"><div class="flashcard-manager-copy"><div class="flashcard-manager-title"><b>'+esc(card.question)+'</b>'+badges+'</div><p>'+esc(details || "Без категории")+'</p><small>'+esc(card.answer.slice(0,150))+(card.answer.length>150?"…":"")+'</small></div>'+actions+'</article>';
     }).join("");
   }
   const topicSelect = $("flashcard-topic");
@@ -206,7 +206,7 @@ function openFlashcardEditor(card = null) {
   $("flashcard-answer").value = card?.answer || "";
   $("flashcard-example").value = card?.example || "";
   $("flashcard-category").value = card?.category || "Общее";
-  $("flashcard-difficulty").value = card?.difficulty || "medium";
+  $("flashcard-difficulty").value = card?.difficulty || "";
   $("flashcard-rarity").value = card?.rarity || "";
   $("flashcard-stage").value = card?.stage || "";
   $("flashcard-topic").value = card?.topic_id ? String(card.topic_id) : "";
@@ -235,7 +235,7 @@ $("save-flashcard").addEventListener("click", async () => {
     question, answer,
     example: $("flashcard-example").value.trim(),
     category: $("flashcard-category").value.trim() || "Общее",
-    difficulty: $("flashcard-difficulty").value,
+    difficulty: $("flashcard-difficulty").value || null,
     rarity: $("flashcard-rarity").value || null,
     stage: $("flashcard-stage").value || null,
     topic_id: $("flashcard-topic").value ? Number($("flashcard-topic").value) : null,
@@ -332,7 +332,11 @@ function renderReviewCard() {
   $("show-review-answer").classList.toggle("hidden",!card || state.answerShown);
   $("review-answer").classList.toggle("hidden",!card || !state.answerShown);
   $("review-ratings").classList.toggle("hidden",!card || !state.answerShown);
-  $("review-difficulty").classList.toggle("hidden", !card);
+  $("review-difficulty").classList.toggle("hidden", !card || !card.difficulty);
+  $("review-category").textContent = card?.category || "Общее";
+  $("review-rarity").textContent = "";
+  $("review-symbol").textContent = "◇";
+  $("review-card").classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
   if (!card) {
     $("review-question").textContent = state.flashcards.length ? formatTimeUntilNextCard() : "Пока нет карточек";
     $("review-answer-text").textContent = "";
@@ -341,10 +345,16 @@ function renderReviewCard() {
   $("review-question").textContent = card.question;
   const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
   const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
-  const difficulty = card.difficulty || "medium";
+  const difficulty = card.difficulty || "";
   const rarity = card.rarity || "common";
-  $("review-difficulty").className = "review-difficulty difficulty-"+difficulty+" rarity-"+rarity;
-  $("review-difficulty").textContent = difficultyLabels[difficulty] + " · " + rarityLabels[rarity];
+  $("review-card").classList.add("rarity-surface-"+rarity);
+  $("review-rarity").className = "rarity-badge rarity-"+rarity;
+  $("review-rarity").textContent = rarityLabels[rarity];
+  $("review-symbol").textContent = ({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"})[rarity];
+  if (difficulty) {
+    $("review-difficulty").className = "review-difficulty difficulty-"+difficulty;
+    $("review-difficulty").textContent = difficultyLabels[difficulty];
+  }
   $("review-answer-text").textContent = card.answer;
   $("review-example").textContent = card.example;
   $("review-example").classList.toggle("hidden",!card.example);
