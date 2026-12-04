@@ -129,6 +129,9 @@ async function refreshFlashcards() {
 }
 function renderReviewCard() {
   const card = state.currentCard;
+  $("review-ratings").querySelectorAll("[data-rating]").forEach(button => {
+    button.disabled = false;
+  });
   $("review-answer").classList.add("hidden");
   $("review-ratings").classList.add("hidden");
   $("show-review-answer").classList.toggle("hidden",!card || state.answerShown);
@@ -160,18 +163,24 @@ $("show-review-answer").addEventListener("click",()=>{
 });
 $("review-ratings").addEventListener("click",async event=>{
   const button = event.target.closest("[data-rating]");
-  if (!button || !state.currentCard) return;
-  button.disabled = true;
+  if (!button || button.disabled || !state.currentCard) return;
+
+  const cardId = state.currentCard.id;
+  const rating = button.dataset.rating;
+  const ratingButtons = $("review-ratings").querySelectorAll("[data-rating]");
+  ratingButtons.forEach(item => item.disabled = true);
+
   try {
-    await api("/api/flashcards/"+state.currentCard.id+"/review", {
+    await api("/api/flashcards/"+cardId+"/review", {
       method:"POST",
-      body:JSON.stringify({rating:button.dataset.rating})
+      body:JSON.stringify({rating})
     });
     state.currentCard = null;
     state.answerShown = false;
     await refreshFlashcards();
   } catch (error) {
-    button.disabled = false;
+    ratingButtons.forEach(item => item.disabled = false);
+    console.error("Не удалось сохранить оценку карточки:", error);
   }
 });
 
