@@ -547,3 +547,52 @@
 #flashcard-panel.rarity-surface-legendary{--rarity-bg:#fff4e8}
 #flashcard-panel.rarity-surface-mythic{--rarity-bg:#fff0f0}
 #flashcard-panel[class*="rarity-surface-"]{background-color:var(--rarity-bg)}
+
+
+/* Improve reading scale in the floating review card */
+#flashcard-panel .review-card{
+  padding:12px 11px 10px;
+}
+#flashcard-panel .review-card-category,
+#flashcard-panel .review-card .review-rarity{
+  font-size:10px;
+}
+#flashcard-panel .review-card h3{
+  font-size:18px;
+  line-height:1.5;
+  margin:2px 0 13px;
+}
+#flashcard-panel .review-answer{
+  font-size:14px;
+  line-height:1.6;
+  margin-bottom:12px;
+}
+#flashcard-panel .review-answer p{
+  margin:7px 0;
+}
+#flashcard-panel .review-example{
+  font-size:13px;
+  line-height:1.5;
+  padding:10px 11px;
+  margin-top:9px;
+}
+#flashcard-panel .review-github{
+  font-size:12px;
+  margin-top:9px;
+}
+#flashcard-panel .review-show{
+  font-size:13px;
+  padding:10px 12px;
+  margin-bottom:10px;
+}
+#flashcard-panel .rating-button{
+  padding:10px 5px;
+  min-height:38px;
+}
+#flashcard-panel .rating-button b{
+  font-size:12px;
+}
+@media(max-width:560px){
+  #flashcard-panel .review-card h3{font-size:17px}
+  #flashcard-panel .review-answer{font-size:13px}
+}
