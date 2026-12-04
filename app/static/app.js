@@ -112,8 +112,10 @@ function renderFlashcardManager() {
   } else {
     list.innerHTML = state.flashcards.map(card => {
       const details = [card.category, card.stage, card.topic_title].filter(Boolean).map(esc).join(" · ");
-      const difficultyLabels = {easy:"Лёгкая",medium:"Средняя",hard:"Сложная"};
-      return '<article class="flashcard-manager-item difficulty-card-'+(card.difficulty || "medium")+'"><div class="flashcard-manager-copy"><div class="flashcard-manager-title"><b>'+esc(card.question)+'</b><span class="difficulty-badge difficulty-'+(card.difficulty || "medium")+'">'+difficultyLabels[card.difficulty || "medium"]+'</span></div><p>'+esc(details || "Без категории")+'</p><small>'+esc(card.answer.slice(0,150))+(card.answer.length>150?"…":"")+'</small></div><div class="flashcard-manager-actions"><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить">×</button></div></article>';
+      const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
+      const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
+      const rarity = card.rarity || "common";
+      return '<article class="flashcard-manager-item difficulty-card-'+(card.difficulty || "medium")+'"><div class="flashcard-manager-copy"><div class="flashcard-manager-title"><b>'+esc(card.question)+'</b><span class="difficulty-badge difficulty-'+(card.difficulty || "medium")+'">'+difficultyLabels[card.difficulty || "medium"]+'</span><span class="rarity-badge rarity-'+rarity+'">'+rarityLabels[rarity]+'</span></div><p>'+esc(details || "Без категории")+'</p><small>'+esc(card.answer.slice(0,150))+(card.answer.length>150?"…":"")+'</small></div><div class="flashcard-manager-actions"><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить">×</button></div></article>';
     }).join("");
   }
   const topicSelect = $("flashcard-topic");
@@ -132,6 +134,7 @@ function openFlashcardEditor(card = null) {
   $("flashcard-example").value = card?.example || "";
   $("flashcard-category").value = card?.category || "Общее";
   $("flashcard-difficulty").value = card?.difficulty || "medium";
+  $("flashcard-rarity").value = card?.rarity || "";
   $("flashcard-stage").value = card?.stage || "";
   $("flashcard-topic").value = card?.topic_id ? String(card.topic_id) : "";
   $("flashcard-github").value = card?.github_url || "";
@@ -156,6 +159,7 @@ $("save-flashcard").addEventListener("click", async () => {
     example: $("flashcard-example").value.trim(),
     category: $("flashcard-category").value.trim() || "Общее",
     difficulty: $("flashcard-difficulty").value,
+    rarity: $("flashcard-rarity").value || null,
     stage: $("flashcard-stage").value || null,
     topic_id: $("flashcard-topic").value ? Number($("flashcard-topic").value) : null,
     github_url: githubUrl
@@ -258,10 +262,12 @@ function renderReviewCard() {
     return;
   }
   $("review-question").textContent = card.question;
-  const difficultyLabels = {easy:"Лёгкая",medium:"Средняя",hard:"Сложная"};
+  const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
+  const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
   const difficulty = card.difficulty || "medium";
+  const rarity = card.rarity || "common";
   $("review-difficulty").className = "review-difficulty difficulty-"+difficulty;
-  $("review-difficulty").textContent = difficultyLabels[difficulty];
+  $("review-difficulty").textContent = difficultyLabels[difficulty] + " · " + rarityLabels[rarity];
   $("review-answer-text").textContent = card.answer;
   $("review-example").textContent = card.example;
   $("review-example").classList.toggle("hidden",!card.example);
