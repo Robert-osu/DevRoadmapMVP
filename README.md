@@ -29,3 +29,36 @@ Swagger UI: http://127.0.0.1:8000/docs
 
 Проценты отражают состояние учебных пунктов, а не объективную вероятность стать Senior.
 Статус `verified` выставляется пользователем после выполнения практики и проверки результата.
+
+
+## Flashcards (FSRS)
+
+The app includes a small spaced-repetition system powered by FSRS.
+
+Install/update dependencies in the project virtual environment:
+
+\`\`\`bash
+uv pip install --python .venv/bin/python -r requirements.txt
+\`\`\`
+
+Start the app as usual:
+
+\`\`\`bash
+uv run --python .venv/bin/python uvicorn app.main:app --reload
+\`\`\`
+
+Open the floating **Повторение** button in the bottom-right corner to study cards.
+Create cards with a question, answer, example, category, optional roadmap topic,
+stage, and GitHub link. Reviews are scheduled by FSRS; the three review buttons
+map to Again, Good, and Easy.
+
+Flashcard API:
+- \`GET /api/flashcards\` — list cards
+- \`GET /api/flashcards/due\` — cards due now
+- \`GET /api/flashcards/summary\` — counts
+- \`POST /api/flashcards\` — create a card
+- \`PATCH /api/flashcards/{id}\` — edit a card
+- \`DELETE /api/flashcards/{id}\` — delete a card and its review history
+- \`POST /api/flashcards/{id}/review\` — submit \`again\`, \`good\`, or \`easy\`
+
+Existing SQLite data is preserved. New tables are created automatically on startup.
