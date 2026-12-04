@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DevRoadmap</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">D</span><div><b>DevRoadmap</b><small>Backend journey</small></div></div>
+    <nav>
+      <button class="nav-item active" data-view="roadmap"><span>▦</span> Roadmap</button>
+      <button class="nav-item" data-view="practice"><span>⌘</span> Практика</button>
+      <button class="nav-item" data-view="progress"><span>◷</span> Прогресс</button>
+    </nav>
+    <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small></div>
+  </aside>
+  <main class="main">
+    <header class="topbar">
+      <div><div class="eyebrow">PERSONAL DEVELOPMENT PLAN</div><h1 id="page-title">Твой roadmap</h1></div>
+      <a class="github-link" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a>
+    </header>
+    <section class="hero">
+      <div><div class="eyebrow light">BACKEND DEVELOPER</div><h2>Путь до Senior<br><span>через практику</span></h2>
+      <p>Изучай инженерные концепции и закрепляй каждую из них на реальном проекте Mine3d.</p></div>
+      <div class="hero-stat"><strong id="overall-percent">0%</strong><span>подтверждено практикой</span><div class="hero-track"><i id="overall-bar"></i></div></div>
+    </section>
+    <section class="stage-grid" id="stage-cards"></section>
+    <section class="content-section" id="roadmap-view">
+      <div class="section-heading"><div><div class="eyebrow">LEARNING PATH</div><h2>Компетенции</h2></div>
+        <select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select>
+      </div>
+      <div id="topic-list" class="topic-list"><div class="loading">Загружаем roadmap…</div></div>
+    </section>
+    <section class="content-section hidden" id="practice-view">
+      <div class="section-heading"><div><div class="eyebrow">REAL PROJECT</div><h2>Практика на Mine3d</h2></div></div>
+      <p class="muted">Каждая тема содержит практическое задание. Добавляй ссылку на файл или коммит, когда применишь знания в проекте.</p>
+      <div id="practice-list" class="topic-list"></div>
+    </section>
+    <section class="content-section hidden" id="progress-view">
+      <div class="section-heading"><div><div class="eyebrow">YOUR DEVELOPMENT</div><h2>Прогресс обучения</h2></div></div>
+      <div id="progress-details" class="progress-details"></div>
+      <div class="note-box"><b>Как читать прогресс</b><p>Процент показывает долю тем со статусом «Проверено». Это трекер учебного плана, а не объективная оценка уровня разработчика. Коммуникацию, наставничество и ответственность по одному репозиторию измерить нельзя.</p></div>
+    </section>
+  </main>
+  <dialog id="topic-dialog">
+    <form method="dialog" class="dialog-head"><div><div class="eyebrow" id="modal-category"></div><h2 id="modal-title"></h2></div><button class="icon-button" aria-label="Закрыть">×</button></form>
+    <div class="dialog-body">
+      <div class="detail-block"><label>Зачем это нужно</label><p id="modal-description"></p></div>
+      <div class="detail-block"><label>Что изучить</label><p id="modal-theory"></p></div>
+      <div class="detail-block practice-block"><label>Практическое задание · Mine3d</label><p id="modal-practice"></p></div>
+      <div class="detail-block"><label>Критерий выполнения</label><p id="modal-acceptance"></p></div>
+      <label class="field-label" for="topic-status">Статус</label>
+      <select id="topic-status" class="full-input"><option value="not_started">Не начато</option><option value="learning">Изучаю</option><option value="practice">Практикую</option><option value="verified">Проверено</option></select>
+      <label class="field-label" for="github-url">Ссылка на файл или коммит GitHub</label>
+      <input id="github-url" class="full-input" type="url" placeholder="https://github.com/...">
+      <label class="field-label" for="topic-notes">Заметки / что понял</label>
+      <textarea id="topic-notes" class="full-input" rows="4" placeholder="Кратко запиши выводы, решения и вопросы…"></textarea>
+      <div class="modal-actions"><span id="save-message" class="muted"></span><button id="save-topic" class="primary-button" type="button">Сохранить</button></div>
+    </div>
+  </dialog>
+  <script src="/static/app.js"></script>
+</body>
+</html>
