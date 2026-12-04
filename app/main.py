@@ -1,0 +1,79 @@
+from pathlib import Path
+from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
+
+from .database import Base, engine, get_db
+from .models import Topic
+from .schemas import TopicOut, TopicUpdate
+from .seed import seed_topics
+
+BASE_DIR = Path(__file__).resolve().parent
+Base.metadata.create_all(bind=engine)
+with next(get_db()) as db:
+    seed_topics(db)
+
+app = FastAPI(title="DevRoadmap API", version="0.1.0", description="Персональный backend roadmap с практикой на Mine3d")
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+
+
+@app.get("/", include_in_schema=False)
+def index():
+    return FileResponse(BASE_DIR / "static" / "index.html")
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "service": "devroadmap"}
+
+
+@app.get("/api/topics", response_model=list[TopicOut])
+def list_topics(stage: str | None = None, db: Session = Depends(get_db)):
+    query = db.query(Topic)
+    if stage:
+        query = query.filter(Topic.stage == stage)
+    return query.order_by(Topic.stage, Topic.order, Topic.id).all()
+
+
+@app.get("/api/topics/{topic_id}", response_model=TopicOut)
+def get_topic(topic_id: int, db: Session = Depends(get_db)):
+    topic = db.get(Topic, topic_id)
+    if not topic:
+        raise HTTPException(status_code=404, detail="Тема не найдена")
+    return topic
+
+
+@app.patch("/api/topics/{topic_id}", response_model=TopicOut)
+def update_topic(topic_id: int, payload: TopicUpdate, db: Session = Depends(get_db)):
+    topic = db.get(Topic, topic_id)
+    if not topic:
+        raise HTTPException(status_code=404, detail="Тема не найдена")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(topic, key, value)
+    db.commit()
+    db.refresh(topic)
+    return topic
+
+
+@app.get("/api/progress")
+def progress(db: Session = Depends(get_db)):
+    topics = db.query(Topic).all()
+    total = len(topics)
+    verified = sum(t.status == "verified" for t in topics)
+    active = sum(t.status in ("learning", "practice") for t in topics)
+    stages = {}
+    for stage in ("Junior", "Middle", "Senior"):
+        items = [t for t in topics if t.stage == stage]
+        stages[stage] = {
+            "total": len(items),
+            "verified": sum(t.status == "verified" for t in items),
+            "active": sum(t.status in ("learning", "practice") for t in items),
+        }
+    return {
+        "total": total,
+        "verified": verified,
+        "active": active,
+        "percent": round(verified / total * 100) if total else 0,
+        "stages": stages,
+    }
