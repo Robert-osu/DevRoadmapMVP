@@ -83,6 +83,19 @@
     </div>
   </section>
 
+  <dialog id="card-zoom-dialog" class="card-zoom-dialog">
+    <form method="dialog" class="dialog-head"><div><div class="eyebrow">ПРОСМОТР КАРТОЧКИ</div><h2 id="card-zoom-title">Карточка</h2></div><button class="icon-button" aria-label="Закрыть">×</button></form>
+    <div class="card-zoom-body">
+      <section><div class="eyebrow">ВОПРОС</div><div id="card-zoom-question" class="card-zoom-content"></div></section>
+      <section class="card-zoom-answer"><div class="eyebrow">ОТВЕТ</div><div id="card-zoom-answer" class="card-zoom-content"></div></section>
+      <p class="muted">Нажми на изображение, чтобы увеличить его отдельно.</p>
+    </div>
+  </dialog>
+  <dialog id="image-zoom-dialog" class="image-zoom-dialog">
+    <form method="dialog" class="image-zoom-close"><button class="icon-button" aria-label="Закрыть">×</button></form>
+    <img id="image-zoom-src" alt="">
+  </dialog>
+
   <dialog id="flashcard-editor">
     <form method="dialog" class="dialog-head"><div><div class="eyebrow" id="flashcard-editor-kicker">НОВАЯ КАРТОЧКА</div><h2 id="flashcard-editor-title">Добавить карточку</h2></div><button class="icon-button" aria-label="Закрыть">×</button></form>
     <div class="dialog-body">
