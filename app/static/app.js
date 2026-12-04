@@ -593,6 +593,15 @@ function renderReviewCard() {
     next.textContent = "›";
     next.setAttribute("aria-label", "Следующее изображение");
 
+    // Anki templates often leave indentation/newline-only text nodes around images.
+    // The question uses pre-wrap, so those nodes otherwise become visible blank space.
+    const walker = document.createTreeWalker(source, NodeFilter.SHOW_TEXT);
+    const whitespaceNodes = [];
+    while (walker.nextNode()) {
+      if (!walker.currentNode.nodeValue.trim()) whitespaceNodes.push(walker.currentNode);
+    }
+    whitespaceNodes.forEach(node => node.remove());
+
     images.forEach(image => {
       image.removeAttribute("loading");
       viewport.appendChild(image);
