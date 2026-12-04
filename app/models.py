@@ -38,6 +38,7 @@ class Flashcard(Base):
         ForeignKey("topics.id", ondelete="SET NULL"), nullable=True, index=True
     )
     github_url: Mapped[str] = mapped_column(String(500), default="")
+    media_json: Mapped[str] = mapped_column(Text, default="[]")
     fsrs_data: Mapped[str] = mapped_column(Text)
     next_due: Mapped[str] = mapped_column(String(40), index=True)
     created_at: Mapped[str] = mapped_column(String(40))
