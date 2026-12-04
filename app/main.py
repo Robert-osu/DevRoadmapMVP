@@ -1,5 +1,6 @@
 from pathlib import Path
 from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import inspect, text
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
@@ -13,6 +14,9 @@ from .seed import seed_topics
 
 BASE_DIR = Path(__file__).resolve().parent
 Base.metadata.create_all(bind=engine)
+if "difficulty" not in {column["name"] for column in inspect(engine).get_columns("flashcards")}:
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE flashcards ADD COLUMN difficulty VARCHAR(20) NOT NULL DEFAULT 'medium'"))
 with SessionLocal() as db:
     seed_topics(db)
 
