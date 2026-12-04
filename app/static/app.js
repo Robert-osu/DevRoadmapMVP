@@ -112,7 +112,8 @@ function renderFlashcardManager() {
   } else {
     list.innerHTML = state.flashcards.map(card => {
       const details = [card.category, card.stage, card.topic_title].filter(Boolean).map(esc).join(" · ");
-      return '<article class="flashcard-manager-item"><div class="flashcard-manager-copy"><b>'+esc(card.question)+'</b><p>'+esc(details || "Без категории")+'</p><small>'+esc(card.answer.slice(0,150))+(card.answer.length>150?"…":"")+'</small></div><div class="flashcard-manager-actions"><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить">×</button></div></article>';
+      const difficultyLabels = {easy:"Лёгкая",medium:"Средняя",hard:"Сложная"};
+      return '<article class="flashcard-manager-item difficulty-card-'+(card.difficulty || "medium")+'"><div class="flashcard-manager-copy"><div class="flashcard-manager-title"><b>'+esc(card.question)+'</b><span class="difficulty-badge difficulty-'+(card.difficulty || "medium")+'">'+difficultyLabels[card.difficulty || "medium"]+'</span></div><p>'+esc(details || "Без категории")+'</p><small>'+esc(card.answer.slice(0,150))+(card.answer.length>150?"…":"")+'</small></div><div class="flashcard-manager-actions"><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить">×</button></div></article>';
     }).join("");
   }
   const topicSelect = $("flashcard-topic");
@@ -130,6 +131,7 @@ function openFlashcardEditor(card = null) {
   $("flashcard-answer").value = card?.answer || "";
   $("flashcard-example").value = card?.example || "";
   $("flashcard-category").value = card?.category || "Общее";
+  $("flashcard-difficulty").value = card?.difficulty || "medium";
   $("flashcard-stage").value = card?.stage || "";
   $("flashcard-topic").value = card?.topic_id ? String(card.topic_id) : "";
   $("flashcard-github").value = card?.github_url || "";
@@ -153,6 +155,7 @@ $("save-flashcard").addEventListener("click", async () => {
     question, answer,
     example: $("flashcard-example").value.trim(),
     category: $("flashcard-category").value.trim() || "Общее",
+    difficulty: $("flashcard-difficulty").value,
     stage: $("flashcard-stage").value || null,
     topic_id: $("flashcard-topic").value ? Number($("flashcard-topic").value) : null,
     github_url: githubUrl
@@ -254,6 +257,10 @@ function renderReviewCard() {
     return;
   }
   $("review-question").textContent = card.question;
+  const difficultyLabels = {easy:"Лёгкая",medium:"Средняя",hard:"Сложная"};
+  const difficulty = card.difficulty || "medium";
+  $("review-difficulty").className = "review-difficulty difficulty-"+difficulty;
+  $("review-difficulty").textContent = difficultyLabels[difficulty];
   $("review-answer-text").textContent = card.answer;
   $("review-example").textContent = card.example;
   $("review-example").classList.toggle("hidden",!card.example);
