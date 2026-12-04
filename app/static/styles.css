@@ -647,3 +647,29 @@
 #flashcard-panel .review-card *{
   font-family:'Noto Sans',sans-serif !important;
 }
+
+ 
+/* Normalize front/back typography while retaining semantic emphasis */
+#flashcard-panel #review-question,
+#flashcard-panel #review-answer-text{
+  font-style:normal !important;
+}
+#flashcard-panel #review-question{
+  font-weight:500 !important;
+}
+#flashcard-panel #review-answer-text{
+  font-weight:400 !important;
+}
+#flashcard-panel #review-question *,
+#flashcard-panel #review-answer-text *{
+  font-style:normal !important;
+  font-weight:inherit !important;
+}
+#flashcard-panel #review-question :is(b,strong),
+#flashcard-panel #review-answer-text :is(b,strong){
+  font-weight:700 !important;
+}
+#flashcard-panel #review-question :is(i,em),
+#flashcard-panel #review-answer-text :is(i,em){
+  font-style:italic !important;
+}
