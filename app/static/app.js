@@ -480,6 +480,7 @@ function renderReviewCard() {
   };
   renderAudio("review-front-audio", card.media_front_urls);
   renderAudio("review-audio", card.media_back_urls);
+  if (state.answerShown) $("review-front-audio").classList.add("hidden");
   $("review-example").textContent = card.example;
   $("review-example").classList.toggle("hidden",!card.example);
   $("review-github").classList.toggle("hidden",!card.github_url);
