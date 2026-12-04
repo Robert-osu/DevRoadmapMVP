@@ -460,3 +460,11 @@
   .card-zoom-body { padding: 16px; }
   .card-zoom-content img { max-height: 48vh; }
 }
+
+/* Larger centered card and image viewing */
+.card-zoom-dialog { width: min(1100px, calc(100vw - 24px)); max-height: 94vh; }
+.card-zoom-body { max-height: calc(94vh - 82px); }
+.card-zoom-content img { max-height: 72vh; }
+.image-zoom-dialog { width: min(98vw, 1800px); max-width: 98vw; max-height: 98vh; }
+.image-zoom-dialog img { max-width: calc(98vw - 24px); max-height: calc(98vh - 48px); }
+.collection-card-question img { max-height: 125px; }
