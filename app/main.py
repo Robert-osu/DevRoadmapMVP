@@ -4,18 +4,21 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
-from .database import Base, engine, get_db
+from .database import Base, SessionLocal, engine, get_db
+from . import models
+from .flashcards import router as flashcards_router
 from .models import Topic
 from .schemas import TopicOut, TopicUpdate
 from .seed import seed_topics
 
 BASE_DIR = Path(__file__).resolve().parent
 Base.metadata.create_all(bind=engine)
-with next(get_db()) as db:
+with SessionLocal() as db:
     seed_topics(db)
 
-app = FastAPI(title="DevRoadmap API", version="0.1.0", description="Персональный backend roadmap с практикой на Mine3d")
+app = FastAPI(title="DevRoadmap API", version="0.2.0", description="Персональный backend roadmap с практикой на Mine3d")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+app.include_router(flashcards_router)
 
 
 @app.get("/", include_in_schema=False)
