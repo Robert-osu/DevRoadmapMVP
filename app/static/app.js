@@ -365,6 +365,10 @@ function renderReviewCard() {
   $("review-symbol").textContent = "◇";
   $("review-card").classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
   if (!card) {
+    $("review-front-audio").replaceChildren();
+    $("review-front-audio").classList.add("hidden");
+    $("review-audio").replaceChildren();
+    $("review-audio").classList.add("hidden");
     $("review-question").textContent = state.flashcards.length ? formatTimeUntilNextCard() : "Пока нет карточек";
     $("review-answer-text").textContent = "";
     return;
