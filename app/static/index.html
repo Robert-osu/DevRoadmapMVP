@@ -61,6 +61,7 @@
     </header>
     <div class="flashcard-pane" id="flashcard-study-pane">
       <div class="review-card" id="review-card">
+        <div class="review-difficulty" id="review-difficulty"></div>
         <h3 id="review-question">Пока нет карточек</h3>
         <button class="primary-button review-show" id="show-review-answer" type="button">Ответ</button>
         <div class="review-answer hidden" id="review-answer">
@@ -88,8 +89,10 @@
       <textarea id="flashcard-example" class="full-input" rows="3" maxlength="5000" placeholder="Необязательно"></textarea>
       <div class="form-grid">
         <div><label class="field-label" for="flashcard-category">Категория</label><input id="flashcard-category" class="full-input" maxlength="80" value="Общее"></div>
-        <div><label class="field-label" for="flashcard-stage">Уровень</label><select id="flashcard-stage" class="full-input"><option value="">Не указан</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
+        <div><label class="field-label" for="flashcard-stage">Уровень roadmap</label><select id="flashcard-stage" class="full-input"><option value="">Не указан</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
       </div>
+      <label class="field-label" for="flashcard-difficulty">Сложность карточки</label>
+      <select id="flashcard-difficulty" class="full-input"><option value="easy">Лёгкая</option><option value="medium" selected>Средняя</option><option value="hard">Сложная</option></select>
       <label class="field-label" for="flashcard-topic">Тема roadmap</label><select id="flashcard-topic" class="full-input"><option value="">Без привязки</option></select>
       <label class="field-label" for="flashcard-github">Ссылка GitHub</label><input id="flashcard-github" class="full-input" type="url" placeholder="Необязательно">
       <div class="modal-actions"><span id="flashcard-editor-message" class="muted"></span><button id="save-flashcard" class="primary-button" type="button">Сохранить</button></div>
