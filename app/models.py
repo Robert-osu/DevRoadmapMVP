@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Integer, String, Text
+from sqlalchemy import Boolean, ForeignKey, Integer, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 from .database import Base
 
@@ -19,3 +19,33 @@ class Topic(Base):
     notes: Mapped[str] = mapped_column(Text, default="")
     github_url: Mapped[str] = mapped_column(String(500), default="")
     completed: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class Flashcard(Base):
+    __tablename__ = "flashcards"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    question: Mapped[str] = mapped_column(String(500))
+    answer: Mapped[str] = mapped_column(Text)
+    example: Mapped[str] = mapped_column(Text, default="")
+    category: Mapped[str] = mapped_column(String(80), default="Общее", index=True)
+    stage: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    topic_id: Mapped[int | None] = mapped_column(
+        ForeignKey("topics.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    github_url: Mapped[str] = mapped_column(String(500), default="")
+    fsrs_data: Mapped[str] = mapped_column(Text)
+    next_due: Mapped[str] = mapped_column(String(40), index=True)
+    created_at: Mapped[str] = mapped_column(String(40))
+
+
+class FlashcardReview(Base):
+    __tablename__ = "flashcard_reviews"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    flashcard_id: Mapped[int] = mapped_column(
+        ForeignKey("flashcards.id", ondelete="CASCADE"), index=True
+    )
+    rating: Mapped[str] = mapped_column(String(20))
+    reviewed_at: Mapped[str] = mapped_column(String(40), index=True)
+    next_due: Mapped[str] = mapped_column(String(40))
