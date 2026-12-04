@@ -478,16 +478,106 @@ function renderReviewCard() {
   if (card.answer_is_html) $("review-answer-text").innerHTML = card.answer;
   else $("review-answer-text").textContent = card.answer;
   applyReviewTextScale($("review-answer-text"), "answer");
+  const formatAudioTime = (seconds) => {
+    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+    const minutes = Math.floor(seconds / 60);
+    const remainder = Math.floor(seconds % 60);
+    return minutes + ":" + String(remainder).padStart(2, "0");
+  };
   const renderAudio = (containerId, urls) => {
     const container = $(containerId);
     container.replaceChildren();
-    for (const url of (urls || [])) {
+    for (const [index, url] of (urls || []).entries()) {
+      const player = document.createElement("div");
+      player.className = "review-audio-player";
+
       const audio = document.createElement("audio");
-      audio.controls = true;
-      audio.preload = "none";
+      audio.preload = "metadata";
       audio.src = url;
       audio.setAttribute("aria-label", "Аудио из Anki");
-      container.appendChild(audio);
+
+      const playButton = document.createElement("button");
+      playButton.type = "button";
+      playButton.className = "audio-play-button";
+      playButton.setAttribute("aria-label", "Воспроизвести аудио");
+      playButton.innerHTML = '<span aria-hidden="true">▶</span>';
+
+      const timeline = document.createElement("input");
+      timeline.type = "range";
+      timeline.className = "audio-timeline";
+      timeline.min = "0";
+      timeline.max = "1000";
+      timeline.value = "0";
+      timeline.setAttribute("aria-label", "Позиция аудио");
+
+      const currentTime = document.createElement("span");
+      currentTime.className = "audio-time";
+      currentTime.textContent = "0:00";
+
+      const duration = document.createElement("span");
+      duration.className = "audio-time audio-duration";
+      duration.textContent = "0:00";
+
+      const time = document.createElement("div");
+      time.className = "audio-time-row";
+      time.append(currentTime, duration);
+
+      const track = document.createElement("div");
+      track.className = "audio-track";
+      track.append(timeline, time);
+
+      player.append(playButton, track, audio);
+      if ((urls || []).length > 1) {
+        const number = document.createElement("span");
+        number.className = "audio-track-number";
+        number.textContent = String(index + 1);
+        player.prepend(number);
+      }
+      container.appendChild(player);
+
+      const syncProgress = () => {
+        const total = audio.duration;
+        const progress = Number.isFinite(total) && total > 0 ? audio.currentTime / total : 0;
+        timeline.value = String(Math.round(progress * 1000));
+        currentTime.textContent = formatAudioTime(audio.currentTime);
+        duration.textContent = formatAudioTime(total);
+      };
+      const syncPlayButton = () => {
+        const playing = !audio.paused && !audio.ended;
+        playButton.innerHTML = playing
+          ? '<span aria-hidden="true">Ⅱ</span>'
+          : '<span aria-hidden="true">▶</span>';
+        playButton.setAttribute("aria-label", playing ? "Приостановить аудио" : "Воспроизвести аудио");
+        player.classList.toggle("is-playing", playing);
+      };
+
+      playButton.addEventListener("click", async () => {
+        if (audio.paused) {
+          try {
+            await audio.play();
+          } catch {
+            syncPlayButton();
+          }
+        } else {
+          audio.pause();
+        }
+      });
+      timeline.addEventListener("input", () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          audio.currentTime = (Number(timeline.value) / 1000) * audio.duration;
+          syncProgress();
+        }
+      });
+      audio.addEventListener("loadedmetadata", syncProgress);
+      audio.addEventListener("durationchange", syncProgress);
+      audio.addEventListener("timeupdate", syncProgress);
+      audio.addEventListener("play", syncPlayButton);
+      audio.addEventListener("pause", syncPlayButton);
+      audio.addEventListener("ended", () => {
+        syncPlayButton();
+        syncProgress();
+      });
+      audio.addEventListener("error", () => player.classList.add("has-error"));
     }
     container.classList.toggle("hidden", !(urls || []).length);
   };
