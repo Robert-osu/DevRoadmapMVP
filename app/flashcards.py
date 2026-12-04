@@ -404,6 +404,8 @@ def update_flashcard(
     for key, value in changes.items():
         if key == "rarity" and value is None:
             continue
+        if key == "difficulty" and value is None:
+            value = ""
         setattr(card, key, value.strip() if isinstance(value, str) else value)
     db.commit()
     db.refresh(card)
