@@ -13,7 +13,6 @@
       <button class="nav-item active" data-view="roadmap"><span>▦</span> Roadmap</button>
       <button class="nav-item" data-view="practice"><span>⌘</span> Практика</button>
       <button class="nav-item" data-view="progress"><span>◷</span> Прогресс</button>
-      <button class="nav-item" id="flashcards-nav"><span>▤</span> Карточки</button>
     </nav>
     <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small></div>
   </aside>
@@ -47,44 +46,32 @@
   </main>
 
   <button class="flashcard-launcher" id="flashcard-launcher" type="button">
-    <span class="launcher-icon">▤</span><span>Повторение</span><b id="flashcard-due-count">0</b>
+    <span class="launcher-icon">▤</span><b id="flashcard-due-count">0</b>
   </button>
 
-  <section class="flashcard-panel hidden" id="flashcard-panel" aria-label="Карточки для повторения">
+  <section class="flashcard-panel hidden" id="flashcard-panel" aria-label="Повторение">
     <header class="flashcard-panel-head">
-      <div><div class="eyebrow">SPACED REPETITION</div><h2>Карточки</h2></div>
+      <span class="flashcard-progress" id="flashcard-progress"></span>
       <button class="icon-button" id="close-flashcards" type="button" aria-label="Закрыть">×</button>
     </header>
-    <div class="flashcard-summary" id="flashcard-summary">Загружаем статистику…</div>
-    <div class="flashcard-tabs">
-      <button class="flashcard-tab active" data-card-tab="study" type="button">Повторение</button>
-      <button class="flashcard-tab" data-card-tab="library" type="button">Мои карточки</button>
-    </div>
     <div class="flashcard-pane" id="flashcard-study-pane">
       <div class="review-card" id="review-card">
-        <div class="review-card-meta"><span id="review-category">К повторению</span><span id="review-stage"></span></div>
+        <div class="review-card-meta"><span id="review-category"></span><span id="review-stage"></span></div>
         <h3 id="review-question">Пока нет карточек</h3>
         <div class="review-answer hidden" id="review-answer">
           <div class="answer-divider"></div>
           <p id="review-answer-text"></p>
           <div class="review-example hidden" id="review-example"></div>
-          <a class="review-github hidden" id="review-github" target="_blank" rel="noreferrer">Открыть ссылку ↗</a>
+          <a class="review-github hidden" id="review-github" target="_blank" rel="noreferrer">↗ GitHub</a>
         </div>
-        <button class="primary-button review-show" id="show-review-answer" type="button">Показать ответ</button>
+        <button class="primary-button review-show" id="show-review-answer" type="button">Ответ</button>
         <div class="review-ratings hidden" id="review-ratings">
-          <button class="rating-button rating-again" data-rating="again" type="button"><b>Забыл</b><small>Повторить скоро</small></button>
-          <button class="rating-button rating-good" data-rating="good" type="button"><b>Помню</b><small>Нормально</small></button>
-          <button class="rating-button rating-easy" data-rating="easy" type="button"><b>Легко</b><small>Усвоено</small></button>
+          <button class="rating-button rating-again" data-rating="again" type="button"><b>Забыл</b></button>
+          <button class="rating-button rating-good" data-rating="good" type="button"><b>Помню</b></button>
+          <button class="rating-button rating-easy" data-rating="easy" type="button"><b>Легко</b></button>
         </div>
       </div>
-      <p class="flashcard-hint" id="flashcard-hint">Сначала попробуй вспомнить ответ самостоятельно.</p>
     </div>
-    <div class="flashcard-pane hidden" id="flashcard-library-pane">
-      <div class="flashcard-list" id="flashcard-list"></div>
-    </div>
-    <footer class="flashcard-panel-footer">
-      <button class="primary-button" id="add-flashcard" type="button">＋ Создать карточку</button>
-    </footer>
   </section>
 
   <dialog id="topic-dialog">
@@ -104,29 +91,6 @@
     </div>
   </dialog>
 
-  <dialog id="flashcard-editor">
-    <form class="dialog-head" id="flashcard-form">
-      <div><div class="eyebrow">YOUR KNOWLEDGE BASE</div><h2 id="flashcard-editor-title">Новая карточка</h2></div>
-      <button class="icon-button" id="close-flashcard-editor" type="button" aria-label="Закрыть">×</button>
-    </form>
-    <div class="dialog-body">
-      <label class="field-label" for="flashcard-question">Вопрос / термин *</label>
-      <textarea id="flashcard-question" class="full-input" rows="2" maxlength="500" placeholder="Например: Что такое идемпотентность?"></textarea>
-      <label class="field-label" for="flashcard-answer">Ответ *</label>
-      <textarea id="flashcard-answer" class="full-input" rows="4" placeholder="Краткое и точное объяснение…"></textarea>
-      <label class="field-label" for="flashcard-example">Пример / применение в Mine3d</label>
-      <textarea id="flashcard-example" class="full-input" rows="3" placeholder="Где это встречается в проекте?"></textarea>
-      <div class="form-grid">
-        <div><label class="field-label" for="flashcard-category">Категория</label><input id="flashcard-category" class="full-input" maxlength="80" value="Общее" placeholder="REST API"></div>
-        <div><label class="field-label" for="flashcard-stage">Уровень</label><select id="flashcard-stage" class="full-input"><option value="">Не указан</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
-      </div>
-      <label class="field-label" for="flashcard-topic">Связать с темой roadmap</label>
-      <select id="flashcard-topic" class="full-input"><option value="">Без связи</option></select>
-      <label class="field-label" for="flashcard-github">Ссылка на GitHub (необязательно)</label>
-      <input id="flashcard-github" class="full-input" type="url" placeholder="https://github.com/...">
-      <div class="modal-actions"><span id="flashcard-save-message" class="muted"></span><button id="save-flashcard" class="primary-button" type="button">Сохранить карточку</button></div>
-    </div>
-  </dialog>
 
   <script src="/static/app.js"></script>
 </body>
