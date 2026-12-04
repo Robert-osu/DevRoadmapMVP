@@ -134,7 +134,7 @@ def parse_anki_tags(value: str) -> dict[str, str]:
 @router.get("/export/anki")
 def export_anki_cards(db: Session = Depends(get_db)):
     output = io.StringIO(newline="")
-    output.write("#separator:Tab\n#html:true\n#deck:DevRoadmap\n")
+    output.write("#separator:Tab\n#html:true\n#notetype:Basic\n#deck:DevRoadmap\n#guid column:11\n")
     output.write("#columns:" + "\t".join(ANKI_COLUMNS) + "\n")
     output.write("#tags column:3\n")
     writer = csv.writer(output, delimiter="\t", quotechar='"', lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
