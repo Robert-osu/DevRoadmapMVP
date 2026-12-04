@@ -14,6 +14,8 @@ from .schemas import TopicOut, TopicUpdate
 from .seed import seed_topics
 
 BASE_DIR = Path(__file__).resolve().parent
+ANKI_MEDIA_DIR = BASE_DIR.parent / "data" / "anki_media"
+ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 Base.metadata.create_all(bind=engine)
 flashcard_columns = {column["name"] for column in inspect(engine).get_columns("flashcards")}
 with engine.begin() as connection:
@@ -23,6 +25,8 @@ with engine.begin() as connection:
         connection.execute(text("ALTER TABLE flashcards ADD COLUMN rarity VARCHAR(20) NOT NULL DEFAULT 'common'"))
     if "external_id" not in flashcard_columns:
         connection.execute(text("ALTER TABLE flashcards ADD COLUMN external_id VARCHAR(36)"))
+    if "media_json" not in flashcard_columns:
+        connection.execute(text("ALTER TABLE flashcards ADD COLUMN media_json TEXT NOT NULL DEFAULT '[]'"))
     missing_external_ids = connection.execute(text("SELECT id FROM flashcards WHERE external_id IS NULL OR external_id = ''")).scalars().all()
     for card_id in missing_external_ids:
         connection.execute(text("UPDATE flashcards SET external_id = :external_id WHERE id = :card_id"), {"external_id": str(uuid.uuid4()), "card_id": card_id})
@@ -32,6 +36,7 @@ with SessionLocal() as db:
 
 app = FastAPI(title="DevRoadmap API", version="0.2.0", description="Персональный backend roadmap с практикой на Mine3d")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+app.mount("/anki-media", StaticFiles(directory=ANKI_MEDIA_DIR), name="anki-media")
 app.include_router(flashcards_router)
 
 
