@@ -332,7 +332,67 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
 
 
 
-def save_apkg_audio(archive: zipfile.ZipFile, media_map: dict[str, str], field_html: str) -> tuple[str, list[str]]:
+
+def read_protobuf_varint(data: bytes, offset: int) -> tuple[int, int]:
+    value = shift = 0
+    while offset < len(data):
+        byte = data[offset]
+        offset += 1
+        value |= (byte & 0x7F) << shift
+        if byte < 0x80:
+            return value, offset
+        shift += 7
+        if shift > 63:
+            break
+    raise ValueError("Invalid protobuf varint")
+
+
+def protobuf_wire_fields(data: bytes):
+    offset = 0
+    while offset < len(data):
+        key, offset = read_protobuf_varint(data, offset)
+        field_number, wire_type = key >> 3, key & 7
+        if wire_type == 0:
+            value, offset = read_protobuf_varint(data, offset)
+        elif wire_type == 2:
+            length, offset = read_protobuf_varint(data, offset)
+            value = data[offset:offset + length]
+            if len(value) != length:
+                raise ValueError("Truncated protobuf field")
+            offset += length
+        elif wire_type == 1:
+            value = data[offset:offset + 8]
+            offset += 8
+        elif wire_type == 5:
+            value = data[offset:offset + 4]
+            offset += 4
+        else:
+            raise ValueError("Unsupported protobuf wire type")
+        yield field_number, wire_type, value
+
+
+def parse_modern_media_map(data: bytes) -> dict[str, str]:
+    import zstandard
+    decoded = zstandard.ZstdDecompressor().decompress(data, max_output_size=20 * 1024 * 1024)
+    result = {}
+    for field_number, wire_type, entry_data in protobuf_wire_fields(decoded):
+        if field_number != 1 or wire_type != 2:
+            continue
+        filename = ""
+        for entry_field, entry_wire, value in protobuf_wire_fields(entry_data):
+            if entry_field == 1 and entry_wire == 2:
+                filename = value.decode("utf-8", errors="replace")
+        if filename:
+            result[str(len(result))] = filename
+    return result
+
+
+def decompress_anki_blob(data: bytes, limit: int = 200 * 1024 * 1024) -> bytes:
+    import zstandard
+    return zstandard.ZstdDecompressor().decompress(data, max_output_size=limit)
+
+
+def save_apkg_audio(archive: zipfile.ZipFile, media_map: dict[str, str], field_html: str, modern: bool = False) -> tuple[str, list[str]]:
     references = re.findall(r"\[sound:([^\]]+)\]", field_html or "", flags=re.IGNORECASE)
     urls = []
     for original_name in references:
@@ -345,7 +405,9 @@ def save_apkg_audio(archive: zipfile.ZipFile, media_map: dict[str, str], field_h
             continue
         try:
             payload = archive.read(media_key)
-        except (KeyError, OSError):
+            if modern:
+                payload = decompress_anki_blob(payload, limit=20 * 1024 * 1024)
+        except (KeyError, OSError, ValueError):
             continue
         if not payload or len(payload) > 20 * 1024 * 1024:
             continue
@@ -375,14 +437,18 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
         archive.close()
         raise HTTPException(status_code=413, detail="Распакованный пакет слишком большой (максимум 200 МБ)")
     names = set(archive.namelist())
-    database_name = next((name for name in ("collection.anki21", "collection.anki2", "collection.anki21b") if name in names), None)
+    database_name = next((name for name in ("collection.anki21b", "collection.anki21", "collection.anki2") if name in names), None)
+    modern = database_name == "collection.anki21b"
     if database_name is None or "media" not in names:
         raise HTTPException(status_code=400, detail="В APKG не найдена база карточек или карта медиафайлов")
 
     try:
-        media_map = json.loads(archive.read("media").decode("utf-8"))
-    except (ValueError, UnicodeDecodeError):
-        raise HTTPException(status_code=400, detail="Не удалось прочитать карту медиафайлов Anki")
+        if modern:
+            media_map = parse_modern_media_map(archive.read("media"))
+        else:
+            media_map = json.loads(archive.read("media").decode("utf-8"))
+    except (ValueError, UnicodeDecodeError, ImportError):
+        raise HTTPException(status_code=400, detail="Не удалось прочитать карту медиафайлов Anki. Установи зависимости проекта и повтори импорт.")
     if not isinstance(media_map, dict):
         raise HTTPException(status_code=400, detail="Некорректная карта медиафайлов Anki")
 
@@ -390,16 +456,25 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
     connection = None
     try:
         with tempfile.NamedTemporaryFile(suffix=".anki2", delete=False) as temporary:
-            temporary.write(archive.read(database_name))
+            database_bytes = archive.read(database_name)
+            if modern:
+                database_bytes = decompress_anki_blob(database_bytes)
+            temporary.write(database_bytes)
             temporary_path = temporary.name
         connection = sqlite3.connect(temporary_path)
         connection.row_factory = sqlite3.Row
         table_names = {row["name"] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if not {"notes", "col"}.issubset(table_names):
-            raise HTTPException(status_code=400, detail="Структура базы Anki не поддерживается")
-        collection = connection.execute("SELECT models FROM col LIMIT 1").fetchone()
-        models = json.loads(collection["models"] or "{}") if collection else {}
-        note_rows = connection.execute("SELECT id, guid, mid, flds, tags FROM notes ORDER BY id").fetchall()
+        if "notes" not in table_names:
+            raise HTTPException(status_code=400, detail="В базе Anki не найдена таблица заметок")
+        models = {}
+        if "col" in table_names:
+            collection = connection.execute("SELECT models FROM col LIMIT 1").fetchone()
+            models = json.loads(collection["models"] or "{}") if collection else {}
+        note_columns = {row["name"] for row in connection.execute("PRAGMA table_info(notes)")}
+        model_column = next((name for name in ("mid", "ntid", "model_id") if name in note_columns), None)
+        if model_column is None:
+            raise HTTPException(status_code=400, detail="Не удалось определить типы заметок в базе Anki")
+        note_rows = connection.execute(f"SELECT id, guid, {model_column} AS mid, flds, tags FROM notes ORDER BY id").fetchall()
     except HTTPException:
         raise
     except (sqlite3.Error, KeyError, ValueError, zipfile.BadZipFile):
@@ -432,8 +507,8 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
                     errors.append(f"Заметка {row_number}: не удалось определить поля вопроса и ответа")
                 continue
 
-            front_html, front_audio = save_apkg_audio(archive, media_map, values[front_index])
-            back_html, back_audio = save_apkg_audio(archive, media_map, values[back_index])
+            front_html, front_audio = save_apkg_audio(archive, media_map, values[front_index], modern=modern)
+            back_html, back_audio = save_apkg_audio(archive, media_map, values[back_index], modern=modern)
             question = front_html.strip()
             answer = back_html.strip()
             if not question and not front_audio:
