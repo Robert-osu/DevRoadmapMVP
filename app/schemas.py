@@ -31,7 +31,7 @@ class FlashcardCreate(BaseModel):
     answer: str = Field(min_length=1)
     example: str = Field(default="", max_length=5000)
     category: str = Field(default="Общее", min_length=1, max_length=80)
-    difficulty: Literal["very_easy", "easy", "medium", "hard", "very_hard"] = "medium"
+    difficulty: Literal["very_easy", "easy", "medium", "hard", "very_hard"] | None = None
     rarity: Literal["common", "uncommon", "rare", "epic", "legendary", "mythic"] | None = None
     stage: Literal["Junior", "Middle", "Senior"] | None = None
     topic_id: int | None = None
@@ -56,7 +56,7 @@ class FlashcardOut(BaseModel):
     answer: str
     example: str
     category: str
-    difficulty: Literal["very_easy", "easy", "medium", "hard", "very_hard"]
+    difficulty: Literal["very_easy", "easy", "medium", "hard", "very_hard"] | None
     rarity: Literal["common", "uncommon", "rare", "epic", "legendary", "mythic"]
     stage: str | None
     topic_id: int | None
