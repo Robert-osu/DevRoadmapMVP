@@ -30,12 +30,14 @@ RARITY_WEIGHTS = {
     "very_hard": (18, 20, 22, 18, 14, 8),
 }
 RARITY_LEVELS = ("common", "uncommon", "rare", "epic", "legendary", "mythic")
+# Для карточек без оценки сложности используем усреднённый шанс по всем уровням.
+NEUTRAL_RARITY_WEIGHTS = (45.6, 21.8, 14.4, 9.3, 6.1, 2.8)
 
 
-def roll_rarity(difficulty: str) -> str:
+def roll_rarity(difficulty: str | None) -> str:
     import random
 
-    weights = RARITY_WEIGHTS.get(difficulty, RARITY_WEIGHTS["medium"])
+    weights = RARITY_WEIGHTS.get(difficulty, NEUTRAL_RARITY_WEIGHTS)
     return random.choices(RARITY_LEVELS, weights=weights, k=1)[0]
 
 
@@ -64,7 +66,7 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
         answer=card.answer,
         example=card.example,
         category=card.category,
-        difficulty=card.difficulty or "medium",
+        difficulty=card.difficulty or None,
         rarity=card.rarity or "common",
         stage=card.stage,
         topic_id=card.topic_id,
@@ -143,7 +145,7 @@ def export_anki_cards(db: Session = Depends(get_db)):
         topic = db.get(Topic, card.topic_id) if card.topic_id else None
         tags = [
             "devroadmap",
-            f"difficulty::{card.difficulty or 'medium'}",
+            *([f"difficulty::{card.difficulty}"] if card.difficulty else []),
             f"rarity::{card.rarity or 'common'}",
         ]
         if card.stage:
@@ -154,7 +156,7 @@ def export_anki_cards(db: Session = Depends(get_db)):
             " ".join(tags),
             anki_html(card.example),
             anki_html(card.category),
-            card.difficulty or "medium",
+            card.difficulty or "",
             card.rarity or "common",
             card.stage or "",
             anki_html(topic.title if topic else ""),
@@ -232,7 +234,7 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
         if stage not in {"Junior", "Middle", "Senior"}:
             stage = ""
         if difficulty not in VALID_DIFFICULTIES:
-            difficulty = "medium"
+            difficulty = None
         if rarity not in VALID_RARITIES:
             rarity = ""
         category = field_value(row, "Category") or "Общее"
@@ -275,7 +277,7 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
             existing.answer = answer
             existing.example = example
             existing.category = category
-            existing.difficulty = difficulty
+            existing.difficulty = difficulty or ""
             if rarity:
                 existing.rarity = rarity
             if stage:
@@ -292,7 +294,7 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
                 answer=answer,
                 example=example,
                 category=category,
-                difficulty=difficulty,
+                difficulty=difficulty or "",
                 rarity=rarity or roll_rarity(difficulty),
                 stage=stage or None,
                 topic_id=topic.id if topic else None,
@@ -364,7 +366,7 @@ def create_flashcard(payload: FlashcardCreate, db: Session = Depends(get_db)):
         answer=payload.answer.strip(),
         example=payload.example.strip(),
         category=payload.category.strip(),
-        difficulty=payload.difficulty,
+        difficulty=payload.difficulty or "",
         rarity=payload.rarity or roll_rarity(payload.difficulty),
         stage=payload.stage,
         topic_id=payload.topic_id,
