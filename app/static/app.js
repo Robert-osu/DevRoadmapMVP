@@ -641,7 +641,7 @@ function renderReviewCard() {
   const answer = document.createElement("div");
   answer.id = "review-answer";
   answer.className = "review-answer";
-  const answerText = document.createElement("p");
+  const answerText = document.createElement("div");
   answerText.id = "review-answer-text";
   answerText.innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
   answer.appendChild(answerText);
