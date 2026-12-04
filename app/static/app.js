@@ -330,6 +330,10 @@ $("image-zoom-src").addEventListener("click", () => {
     ? "Нажми, чтобы растянуть на весь экран"
     : "Нажми, чтобы показать исходный размер";
 });
+const imageZoomDialog = $("image-zoom-dialog");
+imageZoomDialog.addEventListener("click", event => {
+  if (event.target === imageZoomDialog) imageZoomDialog.close();
+});
 document.addEventListener("click", event => {
   const image = event.target.closest("#card-zoom-dialog img, #review-card img");
   if (image) {
