@@ -431,62 +431,56 @@ function applyReviewTextScale(element, kind) {
 
 function renderReviewCard() {
   const card = state.currentCard;
+  const cardElement = $("review-card");
+  const sideContent = $("review-side-content");
+
   $("review-ratings").querySelectorAll("[data-rating]").forEach(button => {
     button.disabled = false;
   });
-  $("review-answer").classList.add("hidden");
-  $("review-ratings").classList.add("hidden");
-  $("review-question").classList.toggle("hidden", Boolean(card && state.answerShown));
-  $("review-front-audio").classList.toggle("hidden", Boolean(card && state.answerShown));
-  $("show-review-answer").classList.toggle("hidden",!card || state.answerShown);
-  $("review-answer").classList.toggle("hidden",!card || !state.answerShown);
-  $("review-ratings").classList.toggle("hidden",!card || !state.answerShown);
-  $("review-difficulty").classList.toggle("hidden", !card || !card.difficulty);
+  $("show-review-answer").classList.toggle("hidden", !card || state.answerShown);
+  $("review-ratings").classList.toggle("hidden", !card || !state.answerShown);
   $("review-category").textContent = card?.category || "Общее";
   $("review-rarity").textContent = "";
-  $("review-card").querySelector(".review-card-top").classList.toggle("hidden", !card);
+  cardElement.querySelector(".review-card-top").classList.toggle("hidden", !card);
   $("review-symbol").classList.toggle("hidden", !card);
-  $("review-symbol").textContent = "◇";
-  $("review-card").classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+  $("review-difficulty").classList.toggle("hidden", !card || !card.difficulty);
+
+  cardElement.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
   const panel = $("flashcard-panel");
   panel.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
-  if (card) panel.classList.add("rarity-surface-"+(card.rarity || "common"));
+  sideContent.replaceChildren();
+
   if (!card) {
-    $("review-front-audio").replaceChildren();
-    $("review-front-audio").classList.add("hidden");
-    $("review-audio").replaceChildren();
-    $("review-audio").classList.add("hidden");
-    $("review-question").textContent = state.flashcards.length ? formatTimeUntilNextCard() : "Пока нет карточек";
-    $("review-answer-text").textContent = "";
+    $("review-rarity").textContent = "";
+    $("review-symbol").textContent = "◇";
+    const placeholder = document.createElement("div");
+    placeholder.id = "review-question";
+    placeholder.textContent = state.flashcards.length ? formatTimeUntilNextCard() : "Пока нет карточек";
+    sideContent.appendChild(placeholder);
     return;
   }
-  if (card.question_is_html) $("review-question").innerHTML = card.question;
-  else $("review-question").textContent = card.question;
-  applyReviewTextScale($("review-question"), "question");
+
   const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
   const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
   const difficulty = card.difficulty || "";
   const rarity = card.rarity || "common";
-  $("review-card").classList.add("rarity-surface-"+rarity);
+  cardElement.classList.add("rarity-surface-"+rarity);
+  panel.classList.add("rarity-surface-"+rarity);
   $("review-rarity").className = "rarity-badge rarity-"+rarity;
   $("review-rarity").textContent = rarityLabels[rarity];
   $("review-symbol").textContent = ({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"})[rarity];
+
   if (difficulty) {
     $("review-difficulty").className = "review-difficulty difficulty-"+difficulty;
     $("review-difficulty").textContent = difficultyLabels[difficulty];
   }
-  if (card.answer_is_html) $("review-answer-text").innerHTML = card.answer;
-  else $("review-answer-text").textContent = card.answer;
-  applyReviewTextScale($("review-answer-text"), "answer");
-  const formatAudioTime = (seconds) => {
+
+  const formatAudioTime = seconds => {
     if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
-    const minutes = Math.floor(seconds / 60);
-    const remainder = Math.floor(seconds % 60);
-    return minutes + ":" + String(remainder).padStart(2, "0");
+    return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
   };
-  const renderAudio = (containerId, urls) => {
-    const container = $(containerId);
-    container.replaceChildren();
+
+  const renderAudio = (container, urls) => {
     for (const [index, url] of (urls || []).entries()) {
       const player = document.createElement("div");
       player.className = "review-audio-player";
@@ -500,7 +494,6 @@ function renderReviewCard() {
       playButton.type = "button";
       playButton.className = "audio-play-button";
       playButton.setAttribute("aria-label", "Воспроизвести аудио");
-      playButton.textContent = "";
 
       const timeline = document.createElement("input");
       timeline.type = "range";
@@ -513,7 +506,6 @@ function renderReviewCard() {
       const currentTime = document.createElement("span");
       currentTime.className = "audio-time";
       currentTime.textContent = "0:00";
-
       const duration = document.createElement("span");
       duration.className = "audio-time audio-duration";
       duration.textContent = "0:00";
@@ -521,12 +513,11 @@ function renderReviewCard() {
       const time = document.createElement("div");
       time.className = "audio-time-row";
       time.append(currentTime, duration);
-
       const track = document.createElement("div");
       track.className = "audio-track";
       track.append(timeline, time);
-
       player.append(playButton, track, audio);
+
       if ((urls || []).length > 1) {
         const number = document.createElement("span");
         number.className = "audio-track-number";
@@ -546,18 +537,13 @@ function renderReviewCard() {
       };
       const syncPlayButton = () => {
         const playing = !audio.paused && !audio.ended;
-        playButton.textContent = "";
         playButton.setAttribute("aria-label", playing ? "Приостановить аудио" : "Воспроизвести аудио");
         player.classList.toggle("is-playing", playing);
       };
 
       playButton.addEventListener("click", async () => {
         if (audio.paused) {
-          try {
-            await audio.play();
-          } catch {
-            syncPlayButton();
-          }
+          try { await audio.play(); } catch { syncPlayButton(); }
         } else {
           audio.pause();
         }
@@ -573,21 +559,59 @@ function renderReviewCard() {
       audio.addEventListener("timeupdate", syncProgress);
       audio.addEventListener("play", syncPlayButton);
       audio.addEventListener("pause", syncPlayButton);
-      audio.addEventListener("ended", () => {
-        syncPlayButton();
-        syncProgress();
-      });
+      audio.addEventListener("ended", () => { syncPlayButton(); syncProgress(); });
       audio.addEventListener("error", () => player.classList.add("has-error"));
     }
-    container.classList.toggle("hidden", !(urls || []).length);
   };
-  renderAudio("review-front-audio", card.media_front_urls);
-  renderAudio("review-audio", card.media_back_urls);
-  if (state.answerShown) $("review-front-audio").classList.add("hidden");
-  $("review-example").textContent = card.example;
-  $("review-example").classList.toggle("hidden",!card.example);
-  $("review-github").classList.toggle("hidden",!card.github_url);
-  if (card.github_url) $("review-github").href = card.github_url;
+
+  if (!state.answerShown) {
+    const question = document.createElement("div");
+    question.id = "review-question";
+    question.innerHTML = card.question_is_html ? card.question : esc(card.question);
+    sideContent.appendChild(question);
+    applyReviewTextScale(question, "question");
+
+    const frontAudio = document.createElement("div");
+    frontAudio.id = "review-front-audio";
+    frontAudio.className = "review-audio";
+    sideContent.appendChild(frontAudio);
+    renderAudio(frontAudio, card.media_front_urls);
+    return;
+  }
+
+  const answer = document.createElement("div");
+  answer.id = "review-answer";
+  answer.className = "review-answer";
+  const answerText = document.createElement("p");
+  answerText.id = "review-answer-text";
+  answerText.innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
+  answer.appendChild(answerText);
+  applyReviewTextScale(answerText, "answer");
+
+  const backAudio = document.createElement("div");
+  backAudio.id = "review-audio";
+  backAudio.className = "review-audio";
+  answer.appendChild(backAudio);
+  renderAudio(backAudio, card.media_back_urls);
+
+  if (card.example) {
+    const example = document.createElement("div");
+    example.id = "review-example";
+    example.className = "review-example";
+    example.textContent = card.example;
+    answer.appendChild(example);
+  }
+  if (card.github_url) {
+    const github = document.createElement("a");
+    github.id = "review-github";
+    github.className = "review-github";
+    github.href = card.github_url;
+    github.target = "_blank";
+    github.rel = "noreferrer";
+    github.textContent = "↗ GitHub";
+    answer.appendChild(github);
+  }
+  sideContent.appendChild(answer);
 }
 
 
