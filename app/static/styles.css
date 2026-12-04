@@ -482,3 +482,49 @@
 .card-zoom-body { max-height: calc(94vh - 82px); }
 .card-zoom-content img { max-height: 72vh; }
 .collection-card-question img { max-height: 125px; }
+
+/* Floating review card: no surrounding panel and no scrolling */
+.flashcard-panel{
+  width:min(360px,calc(100vw - 32px));
+  max-height:none;
+  height:auto;
+  padding:0;
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  overflow:visible;
+}
+.flashcard-panel-head{
+  position:absolute;
+  z-index:5;
+  top:7px;
+  right:7px;
+  min-height:0;
+  padding:0;
+  border:0;
+  background:transparent;
+}
+.flashcard-panel-head .icon-button{
+  background:#ffffffd9;
+  box-shadow:0 2px 8px #17213c20;
+}
+.flashcard-pane{
+  min-height:0;
+  max-height:none;
+  padding:0;
+  overflow:visible;
+}
+.review-card{
+  width:100%;
+  max-height:calc(100dvh - 32px);
+  overflow:hidden;
+}
+@media(max-width:560px){
+  .flashcard-panel{
+    right:16px;
+    bottom:68px;
+    width:min(360px,calc(100vw - 32px));
+  }
+}
+
