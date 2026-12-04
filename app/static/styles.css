@@ -41,3 +41,35 @@
 #flashcard-editor{width:min(560px,calc(100vw - 28px))}
 #flashcard-editor .dialog-body{max-height:70vh;overflow:auto}
 @media(max-width:560px){.flashcard-launcher{right:14px;bottom:14px}.flashcard-panel{right:14px;bottom:70px;width:calc(100vw - 28px)}.form-grid{grid-template-columns:1fr}}
+
+
+/* Compact flashcard panel */
+.flashcard-panel{
+  width:min(340px,calc(100vw - 28px));
+  max-height:min(560px,calc(100vh - 100px));
+  border-radius:14px;
+}
+.flashcard-panel-head{padding:13px 15px 10px}
+.flashcard-panel-head h2{font-size:16px}
+.flashcard-summary{padding:8px 15px;font-size:10px}
+.flashcard-tabs{padding:0 12px 9px}
+.flashcard-tab{padding:7px 9px;font-size:10px}
+.flashcard-pane{padding:11px 12px;min-height:120px}
+.review-card{padding:13px;border-radius:10px}
+.review-card-meta{font-size:9px}
+.review-card h3{font-size:15px;line-height:1.4;margin:12px 0 13px}
+.review-answer{font-size:11px;line-height:1.55}
+.review-example{padding:9px 10px;font-size:11px}
+.review-ratings{gap:5px;margin-top:12px}
+.rating-button{padding:8px 3px;border-radius:8px}
+.rating-button b{font-size:10px}
+.rating-button small{font-size:8px;margin-top:3px}
+.flashcard-hint{font-size:9px;margin-top:8px}
+.flashcard-panel-footer{padding:9px 12px 11px}
+.flashcard-panel-footer .primary-button{padding:9px 12px;font-size:11px}
+.flashcard-list{gap:6px}
+.flashcard-list-item{padding:9px 10px}
+.flashcard-list-copy b{font-size:10px}
+@media(max-width:560px){
+  .flashcard-panel{right:14px;bottom:70px;width:min(340px,calc(100vw - 28px))}
+}
