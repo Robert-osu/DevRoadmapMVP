@@ -420,6 +420,15 @@ function formatTimeUntilNextCard() {
   return `Следующие карточки через ${remainingSeconds} сек.`;
 }
 
+function applyReviewTextScale(element, kind) {
+  const length = (element.textContent || "").replace(/\\s+/g, " ").trim().length;
+  const size = kind === "question"
+    ? (length < 55 ? "large" : length < 130 ? "medium" : "small")
+    : (length < 90 ? "large" : length < 280 ? "medium" : "small");
+  element.classList.remove("review-text-large", "review-text-medium", "review-text-small");
+  element.classList.add("review-text-" + size);
+}
+
 function renderReviewCard() {
   const card = state.currentCard;
   $("review-ratings").querySelectorAll("[data-rating]").forEach(button => {
@@ -453,6 +462,7 @@ function renderReviewCard() {
   }
   if (card.question_is_html) $("review-question").innerHTML = card.question;
   else $("review-question").textContent = card.question;
+  applyReviewTextScale($("review-question"), "question");
   const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
   const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
   const difficulty = card.difficulty || "";
@@ -467,6 +477,7 @@ function renderReviewCard() {
   }
   if (card.answer_is_html) $("review-answer-text").innerHTML = card.answer;
   else $("review-answer-text").textContent = card.answer;
+  applyReviewTextScale($("review-answer-text"), "answer");
   const renderAudio = (containerId, urls) => {
     const container = $(containerId);
     container.replaceChildren();
