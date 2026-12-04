@@ -127,6 +127,26 @@ async function refreshFlashcards() {
   }
   renderReviewCard();
 }
+function formatTimeUntilNextCard() {
+  const now = Date.now();
+  const nextDue = state.flashcards
+    .map(card => new Date(card.next_due).getTime())
+    .filter(timestamp => Number.isFinite(timestamp) && timestamp > now)
+    .sort((a, b) => a - b)[0];
+
+  if (!nextDue) return "Следующая карточка появится позже";
+  const seconds = Math.max(1, Math.ceil((nextDue - now) / 1000));
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+
+  if (days > 0) return `Следующие карточки через ${days} дн. ${hours} ч.`;
+  if (hours > 0) return `Следующие карточки через ${hours} ч. ${minutes} мин.`;
+  if (minutes > 0) return `Следующие карточки через ${minutes} мин. ${remainingSeconds} сек.`;
+  return `Следующие карточки через ${remainingSeconds} сек.`;
+}
+
 function renderReviewCard() {
   const card = state.currentCard;
   $("review-ratings").querySelectorAll("[data-rating]").forEach(button => {
@@ -138,7 +158,7 @@ function renderReviewCard() {
   $("review-answer").classList.toggle("hidden",!card || !state.answerShown);
   $("review-ratings").classList.toggle("hidden",!card || !state.answerShown);
   if (!card) {
-    $("review-question").textContent = state.flashcards.length ? "На сегодня всё." : "Пока нет карточек";
+    $("review-question").textContent = state.flashcards.length ? formatTimeUntilNextCard() : "Пока нет карточек";
     $("review-answer-text").textContent = "";
     return;
   }
@@ -189,3 +209,8 @@ refresh().catch(error => {
 });
 refreshFlashcards().catch(error => {
 });
+window.setInterval(() => {
+  if (!state.currentCard && state.flashcards.length) {
+    $("review-question").textContent = formatTimeUntilNextCard();
+  }
+}, 1000);
