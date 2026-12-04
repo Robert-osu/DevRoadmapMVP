@@ -990,3 +990,16 @@
 #flashcard-panel #review-answer-text > :last-child {
   margin-bottom: 0 !important;
 }
+
+
+/* Keep consecutive imported images close together.
+   Anki often wraps each image in its own paragraph, so reduce both
+   the paragraph spacing and the image's own margins. */
+#flashcard-panel #review-question p:has(> img),
+#flashcard-panel #review-answer-text p:has(> img) {
+  margin-block: 2px !important;
+}
+#flashcard-panel #review-question img,
+#flashcard-panel #review-answer-text img {
+  margin: 2px auto !important;
+}
