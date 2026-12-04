@@ -167,6 +167,31 @@ $("export-flashcards").addEventListener("click", async () => {
 $("import-flashcards").addEventListener("click", () => {
   $("import-flashcards-file").click();
 });
+
+$("import-apkg").addEventListener("click", () => $("import-apkg-file").click());
+$("import-apkg-file").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const button = $("import-apkg");
+  const status = $("flashcard-transfer-status");
+  button.disabled = true;
+  status.textContent = "Читаем пакет Anki и извлекаем аудио…";
+  try {
+    const form = new FormData();
+    form.append("file", file);
+    const response = await fetch("/api/flashcards/import/apkg", {method:"POST", body:form});
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || "Не удалось импортировать APKG");
+    await refreshFlashcards();
+    status.textContent = "Импорт завершён: новых "+result.created+", обновлено "+result.updated+", пропущено "+result.skipped+". Аудиофайлов в карточках: "+result.audio_files+".";
+    if (result.errors?.length) status.textContent += " Замечания: "+result.errors.slice(0,3).join("; ");
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    event.target.value = "";
+  }
+});
 $("import-flashcards-file").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   if (!file) return;
@@ -358,6 +383,17 @@ function renderReviewCard() {
     $("review-difficulty").textContent = difficultyLabels[difficulty];
   }
   $("review-answer-text").textContent = card.answer;
+  const audioContainer = $("review-audio");
+  audioContainer.replaceChildren();
+  for (const url of (card.media_urls || [])) {
+    const audio = document.createElement("audio");
+    audio.controls = true;
+    audio.preload = "none";
+    audio.src = url;
+    audio.setAttribute("aria-label", "Аудио из Anki");
+    audioContainer.appendChild(audio);
+  }
+  audioContainer.classList.toggle("hidden", !(card.media_urls || []).length);
   $("review-example").textContent = card.example;
   $("review-example").classList.toggle("hidden",!card.example);
   $("review-github").classList.toggle("hidden",!card.github_url);
