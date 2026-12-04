@@ -110,14 +110,14 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
 def normalize_anki_breaks(value: str) -> str:
     """Remove all imported visual separators; spacing is controlled by our UI."""
     # Strip every HTML line break and horizontal rule, regardless of attributes or casing.
-    value = re.sub(r"<\\s*(?:br|hr)\\b[^>]*?/?>", "", value, flags=re.IGNORECASE)
+    value = re.sub(r"<\s*(?:br|hr)\b[^>]*?/?>", "", value, flags=re.IGNORECASE)
     # Remove empty semantic containers left behind by separator cleanup.
     empty_block = r"(?:p|div|section|article|li|blockquote|h[1-6])"
     previous = None
     while previous != value:
         previous = value
         value = re.sub(
-            rf"<({empty_block})\\b[^>]*>\\s*</\\1\\s*>",
+            rf"<({empty_block})\b[^>]*>\s*</\1\s*>",
             "",
             value,
             flags=re.IGNORECASE,
