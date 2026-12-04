@@ -62,6 +62,7 @@ class FlashcardOut(BaseModel):
     topic_id: int | None
     topic_title: str | None
     github_url: str
+    media_urls: list[str] = []
     next_due: datetime
     review_count: int
     created_at: datetime
