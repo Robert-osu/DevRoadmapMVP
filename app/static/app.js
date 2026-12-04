@@ -383,17 +383,21 @@ function renderReviewCard() {
     $("review-difficulty").textContent = difficultyLabels[difficulty];
   }
   $("review-answer-text").textContent = card.answer;
-  const audioContainer = $("review-audio");
-  audioContainer.replaceChildren();
-  for (const url of (card.media_urls || [])) {
-    const audio = document.createElement("audio");
-    audio.controls = true;
-    audio.preload = "none";
-    audio.src = url;
-    audio.setAttribute("aria-label", "Аудио из Anki");
-    audioContainer.appendChild(audio);
-  }
-  audioContainer.classList.toggle("hidden", !(card.media_urls || []).length);
+  const renderAudio = (containerId, urls) => {
+    const container = $(containerId);
+    container.replaceChildren();
+    for (const url of (urls || [])) {
+      const audio = document.createElement("audio");
+      audio.controls = true;
+      audio.preload = "none";
+      audio.src = url;
+      audio.setAttribute("aria-label", "Аудио из Anki");
+      container.appendChild(audio);
+    }
+    container.classList.toggle("hidden", !(urls || []).length);
+  };
+  renderAudio("review-front-audio", card.media_front_urls);
+  renderAudio("review-audio", card.media_back_urls);
   $("review-example").textContent = card.example;
   $("review-example").classList.toggle("hidden",!card.example);
   $("review-github").classList.toggle("hidden",!card.github_url);
