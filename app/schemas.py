@@ -62,7 +62,8 @@ class FlashcardOut(BaseModel):
     topic_id: int | None
     topic_title: str | None
     github_url: str
-    media_urls: list[str] = Field(default_factory=list)
+    media_front_urls: list[str] = Field(default_factory=list)
+    media_back_urls: list[str] = Field(default_factory=list)
     next_due: datetime
     review_count: int
     created_at: datetime
