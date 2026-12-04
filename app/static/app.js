@@ -1,6 +1,6 @@
 const state = {
   topics: [], selected: null, flashcards: [], dueCards: [],
-  currentCard: null, answerShown: false
+  currentCard: null, answerShown: false, editingCardId: null
 };
 const $ = (id) => document.getElementById(id);
 const stageOrder = ["Junior", "Middle", "Senior"];
@@ -101,9 +101,99 @@ $("stage-filter").addEventListener("change", renderTopics);
 document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click",()=>{
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b===button));
   const view = button.dataset.view;
-  ["roadmap","practice","progress"].forEach(name=>$(name+"-view").classList.toggle("hidden",name!==view));
-  $("page-title").textContent = ({roadmap:"Твой roadmap",practice:"Практика на Mine3d",progress:"Твой прогресс"})[view];
+  ["roadmap","practice","progress","cards"].forEach(name=>$(name+"-view").classList.toggle("hidden",name!==view));
+  $("page-title").textContent = ({roadmap:"Твой roadmap",practice:"Практика на Mine3d",progress:"Твой прогресс",cards:"Карточки"})[view];
+  if (view === "cards") renderFlashcardManager();
 }));
+function renderFlashcardManager() {
+  const list = $("flashcard-manager-list");
+  if (!state.flashcards.length) {
+    list.innerHTML = '<div class="empty">Пока нет карточек. Создай первую — она появится в повторении.</div>';
+  } else {
+    list.innerHTML = state.flashcards.map(card => {
+      const details = [card.category, card.stage, card.topic_title].filter(Boolean).map(esc).join(" · ");
+      return '<article class="flashcard-manager-item"><div class="flashcard-manager-copy"><b>'+esc(card.question)+'</b><p>'+esc(details || "Без категории")+'</p><small>'+esc(card.answer.slice(0,150))+(card.answer.length>150?"…":"")+'</small></div><div class="flashcard-manager-actions"><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить">×</button></div></article>';
+    }).join("");
+  }
+  const topicSelect = $("flashcard-topic");
+  const selectedTopic = topicSelect.value;
+  topicSelect.innerHTML = '<option value="">Без привязки</option>' + state.topics.map(topic =>
+    '<option value="'+topic.id+'">'+esc(topic.stage+" · "+topic.title)+'</option>'
+  ).join("");
+  topicSelect.value = selectedTopic;
+}
+function openFlashcardEditor(card = null) {
+  state.editingCardId = card ? card.id : null;
+  $("flashcard-editor-kicker").textContent = card ? "РЕДАКТИРОВАНИЕ" : "НОВАЯ КАРТОЧКА";
+  $("flashcard-editor-title").textContent = card ? "Изменить карточку" : "Добавить карточку";
+  $("flashcard-question").value = card?.question || "";
+  $("flashcard-answer").value = card?.answer || "";
+  $("flashcard-example").value = card?.example || "";
+  $("flashcard-category").value = card?.category || "Общее";
+  $("flashcard-stage").value = card?.stage || "";
+  $("flashcard-topic").value = card?.topic_id ? String(card.topic_id) : "";
+  $("flashcard-github").value = card?.github_url || "";
+  $("flashcard-editor-message").textContent = "";
+  $("flashcard-editor").showModal();
+}
+$("add-flashcard").addEventListener("click", () => openFlashcardEditor());
+$("save-flashcard").addEventListener("click", async () => {
+  const question = $("flashcard-question").value.trim();
+  const answer = $("flashcard-answer").value.trim();
+  const githubUrl = $("flashcard-github").value.trim();
+  if (!question || !answer) {
+    $("flashcard-editor-message").textContent = "Заполни вопрос и ответ.";
+    return;
+  }
+  if (githubUrl && !/^https:\/\/(github\.com|raw\.githubusercontent\.com)\//.test(githubUrl)) {
+    $("flashcard-editor-message").textContent = "Укажи ссылку GitHub.";
+    return;
+  }
+  const payload = {
+    question, answer,
+    example: $("flashcard-example").value.trim(),
+    category: $("flashcard-category").value.trim() || "Общее",
+    stage: $("flashcard-stage").value || null,
+    topic_id: $("flashcard-topic").value ? Number($("flashcard-topic").value) : null,
+    github_url: githubUrl
+  };
+  const saveButton = $("save-flashcard");
+  saveButton.disabled = true;
+  try {
+    const path = state.editingCardId
+      ? "/api/flashcards/"+state.editingCardId
+      : "/api/flashcards";
+    await api(path, {method: state.editingCardId ? "PATCH" : "POST", body: JSON.stringify(payload)});
+    await refreshFlashcards();
+    renderFlashcardManager();
+    $("flashcard-editor").close();
+  } catch (error) {
+    $("flashcard-editor-message").textContent = error.message;
+  } finally {
+    saveButton.disabled = false;
+  }
+});
+$("flashcard-manager-list").addEventListener("click", async event => {
+  const editButton = event.target.closest("[data-edit-card]");
+  const deleteButton = event.target.closest("[data-delete-card]");
+  if (editButton) {
+    const card = state.flashcards.find(item => item.id === Number(editButton.dataset.editCard));
+    if (card) openFlashcardEditor(card);
+  }
+  if (deleteButton) {
+    const id = Number(deleteButton.dataset.deleteCard);
+    if (!window.confirm("Удалить эту карточку и историю её повторений?")) return;
+    try {
+      await api("/api/flashcards/"+id, {method:"DELETE"});
+      if (state.currentCard?.id === id) state.currentCard = null;
+      await refreshFlashcards();
+      renderFlashcardManager();
+    } catch (error) {
+      $("flashcard-manager-list").insertAdjacentHTML("afterbegin", '<p class="empty">'+esc(error.message)+'</p>');
+    }
+  }
+});
+
 function openFlashcardPanel() {
   $("flashcard-panel").classList.remove("hidden");
 }
