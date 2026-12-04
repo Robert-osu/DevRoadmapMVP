@@ -213,7 +213,7 @@ $("import-flashcards-file").addEventListener("change", async event => {
   }
   button.disabled = true;
   status.textContent = isApkg
-    ? "Читаем пакет Anki и извлекаем аудио…"
+    ? "Читаем карточки Anki, изображения и аудио…"
     : "Импортируем текстовые карточки…";
   try {
     let response;
@@ -235,7 +235,7 @@ $("import-flashcards-file").addEventListener("change", async event => {
     renderFlashcardManager();
     status.textContent = "Импорт завершён: добавлено " + result.created +
       ", обновлено " + result.updated + ", пропущено " + result.skipped + ".";
-    if (isApkg) status.textContent += " Аудиофайлов в карточках: " + (result.audio_files || 0) + ".";
+    if (isApkg) status.textContent += " Аудиофайлов: " + (result.audio_files || 0) + ", изображений: " + (result.image_files || 0) + ".";
     if (result.errors?.length) status.textContent += " " + result.errors.slice(0, 3).join(" · ");
   } catch (error) {
     status.textContent = error.message;
@@ -395,7 +395,8 @@ function renderReviewCard() {
     $("review-answer-text").textContent = "";
     return;
   }
-  $("review-question").textContent = card.question;
+  if (card.question_is_html) $("review-question").innerHTML = card.question;
+  else $("review-question").textContent = card.question;
   const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
   const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
   const difficulty = card.difficulty || "";
@@ -408,7 +409,8 @@ function renderReviewCard() {
     $("review-difficulty").className = "review-difficulty difficulty-"+difficulty;
     $("review-difficulty").textContent = difficultyLabels[difficulty];
   }
-  $("review-answer-text").textContent = card.answer;
+  if (card.answer_is_html) $("review-answer-text").innerHTML = card.answer;
+  else $("review-answer-text").textContent = card.answer;
   const renderAudio = (containerId, urls) => {
     const container = $(containerId);
     container.replaceChildren();
