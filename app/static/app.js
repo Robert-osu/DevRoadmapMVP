@@ -55,6 +55,7 @@ function renderProgress(progress) {
   $("overall-percent").textContent = overallPercent+"%";
   $("overall-bar").style.width = overallPercent+"%";
   document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
+  document.querySelector(".hero-wave")?.classList.toggle("is-visible", overallPercent > 0);
   const previewSlider = $("hero-progress-preview");
   if (previewSlider) previewSlider.value = overallPercent;
 }
@@ -64,6 +65,7 @@ if (heroPreviewSlider) {
     const value = Number(heroPreviewSlider.value);
     $("overall-percent").textContent = value+"%";
     document.querySelector(".hero").style.setProperty("--progress", value+"%");
+    document.querySelector(".hero-wave")?.classList.toggle("is-visible", value > 0);
   });
 }
 async function refresh() {
