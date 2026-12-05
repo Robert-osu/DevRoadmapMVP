@@ -125,7 +125,7 @@ function renderFlashcardStats(summary) {
     '</div>'+
     '<div class="flashcard-stats-grid">'+
       '<div class="flashcard-stat stat-mastered"><span class="stat-dot"></span><div><b>'+mastered+'</b><span>Запомнил</span></div></div>'+
-      '<div class="flashcard-stat stat-due"><span class="stat-dot"></span><div><b>'+due+'</b><span>К повторению</span></div></div>'+
+      '<div class="flashcard-stat stat-due"><span class="stat-dot"></span><div><b>'+due+'</b><span>В очереди</span></div></div>'+
       '<div class="flashcard-stat stat-learning"><span class="stat-dot"></span><div><b>'+learning+'</b><span>В процессе</span></div></div>'+
     '</div>'+
     '<div class="flashcard-stats-foot">Сегодня повторено: <b>'+ (summary.reviewed_today || 0) +'</b></div>';
@@ -450,7 +450,7 @@ async function refreshFlashcards() {
   state.dueCards = due;
   state.cardSummary = summary;
   renderFlashcardStats(summary);
-  $("flashcard-due-count").textContent = due.length;
+  $("flashcard-due-count").textContent = summary.due;
   if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
     state.currentCard = due[0] || null;
     state.answerShown = false;
