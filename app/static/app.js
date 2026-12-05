@@ -120,15 +120,18 @@ if (heroMosaic) {
   }
 }
 function renderProgress(progress) {
-  $("progress-details").innerHTML = stageOrder.map(stage => {
-    const p = progress.stages[stage], percent = p.total ? Math.round(p.verified/p.total*100) : 0;
-    return '<div class="progress-row"><div class="progress-row-head"><span>'+stage+'</span><span>'+p.verified+' из '+p.total+' <small>· '+percent+'%</small></span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div></div>';
-  }).join("");
+  const visibleStages = stageOrder.filter(stage => (progress.stages[stage]?.total || 0) > 0);
+  $("progress-details").innerHTML = visibleStages.length
+    ? visibleStages.map(stage => {
+        const p = progress.stages[stage], percent = Math.round(p.verified/p.total*100);
+        return '<div class="progress-row"><div class="progress-row-head"><span>'+stage+'</span><span>'+p.verified+' из '+p.total+' <small>· '+percent+'%</small></span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div></div>';
+      }).join("")
+    : '<div class="empty subject-empty"><strong>Пока нет этапов</strong><span>Этапы прогресса появятся вместе с первыми темами.</span></div>';
   const currentStage = stageOrder.find(stage => {
     const item = progress.stages[stage];
     return item.total > 0 && item.verified < item.total;
-  }) || [...stageOrder].reverse().find(stage => progress.stages[stage].total > 0) || stageOrder[0];
-  const current = progress.stages[currentStage];
+  }) || [...stageOrder].reverse().find(stage => (progress.stages[stage]?.total || 0) > 0);
+  const current = currentStage ? progress.stages[currentStage] : null;
   const hasTopics = progress.total > 0;
   $("current-stage").textContent = hasTopics ? currentStage : "Пока пусто";
   $("current-stage-count").textContent = hasTopics ? current.verified+" из "+current.total+" проверено" : "Темы ещё не добавлены";
