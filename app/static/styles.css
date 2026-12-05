@@ -1060,6 +1060,15 @@
   width: 100%;
   min-height: 0;
 }
+#flashcard-panel .review-side-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-evenly;
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+}
 #flashcard-panel #review-question,
 #flashcard-panel .review-answer {
   flex: 1 1 auto;
@@ -1087,6 +1096,7 @@
    Front audio is a direct side-content child; back audio is nested in
    .review-answer, so both wrappers must share identical sizing rules. */
 #flashcard-panel .review-side-content,
+#flashcard-panel .review-side-body,
 #flashcard-panel .review-answer {
   width: 100%;
   max-width: 100%;
