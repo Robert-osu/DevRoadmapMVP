@@ -40,8 +40,8 @@ function renderPractice() {
   $("practice-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
 const heroMosaic = $("hero-mosaic");
-const MOSAIC_COLS = 22;
-const MOSAIC_ROWS = 2;
+const MOSAIC_COLS = Math.max(1, Number(getComputedStyle(heroMosaic).getPropertyValue("--mosaic-cols")) || 64);
+const MOSAIC_ROWS = 6;
 const mosaicCells = [];
 const mosaicTimeouts = [];
 let mosaicWaveTimer = null;
