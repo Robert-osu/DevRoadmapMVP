@@ -148,7 +148,8 @@
     body.nextGoalAt = now + random(900, 1900);
   }
 
-  const legAngles = [0.48, 0.98, 1.78, 2.28];
+  // Six legs: front, middle and rear on each side.
+  const legAngles = [0.58, 1.57, 2.56];
   const legs = [];
   for (const side of [1, -1]) {
     legAngles.forEach((angle, index) => {
@@ -157,7 +158,7 @@
         side,
         index,
         rest,
-        length: (index === 0 || index === 3 ? 0.92 : 0.82) * (config.upperLeg + config.lowerLeg),
+        length: (index === 0 || index === 2 ? 0.92 : 0.82) * (config.upperLeg + config.lowerLeg),
         foot: null,
         from: null,
         to: null,
@@ -171,14 +172,12 @@
     });
   }
 
-  // Diagonal pairs: front-left/rear-right, front-right/rear-left,
-  // then the two inner diagonal pairs. Only one pair walks at a time.
+  // Three coordinated pairs: two diagonal pairs and the middle pair.
   const legFor = (side, index) => legs.find(leg => leg.side === side && leg.index === index);
   const diagonalPairs = [
-    [legFor(1, 0), legFor(-1, 3)],
-    [legFor(-1, 0), legFor(1, 3)],
-    [legFor(1, 1), legFor(-1, 2)],
-    [legFor(-1, 1), legFor(1, 2)]
+    [legFor(1, 0), legFor(-1, 2)],
+    [legFor(-1, 0), legFor(1, 2)],
+    [legFor(1, 1), legFor(-1, 1)]
   ];
   let nextPairIndex = 0;
 
@@ -189,7 +188,7 @@
     const forwardY = Math.sin(body.angle);
     const sideX = -forwardY * leg.side;
     const sideY = forwardX * leg.side;
-    const longitudinal = [5, 2, -2, -5][leg.index] || 0;
+    const longitudinal = [4, 0, -4][leg.index] || 0;
 
     return {
       x: body.x + forwardX * longitudinal + sideX * config.bodyRadius * 0.58,
