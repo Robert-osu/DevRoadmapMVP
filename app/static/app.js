@@ -39,6 +39,62 @@ function renderPractice() {
   $("practice-list").innerHTML = topics.map((t,i)=>topicCard(t,i)).join("");
   $("practice-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
+const heroMosaic = $("hero-mosaic");
+const MOSAIC_COLS = 28;
+const MOSAIC_ROWS = 5;
+const mosaicCells = [];
+const mosaicTimeouts = [];
+let mosaicWaveTimer = null;
+if (heroMosaic) {
+  heroMosaic.style.setProperty("--mosaic-cols", MOSAIC_COLS);
+  for (let col = 0; col < MOSAIC_COLS; col++) {
+    for (let row = 0; row < MOSAIC_ROWS; row++) {
+      const cell = document.createElement("span");
+      cell.className = "mosaic-cell";
+      cell.dataset.col = col;
+      cell.dataset.row = row;
+      heroMosaic.appendChild(cell);
+      mosaicCells.push(cell);
+    }
+  }
+}
+function updateHeroMosaic(percent) {
+  const progress = Math.max(0, Math.min(100, Number(percent) || 0));
+  const filledColumns = progress / 100 * MOSAIC_COLS;
+  mosaicCells.forEach(cell => {
+    const col = Number(cell.dataset.col);
+    const amount = Math.max(0, Math.min(1, filledColumns - col));
+    cell.classList.toggle("is-filled", amount > 0);
+    cell.style.opacity = amount > 0 ? String(.35 + amount * .47) : ".45";
+  });
+}
+function triggerHeroMosaicWave() {
+  if (!mosaicCells.length) return;
+  mosaicTimeouts.forEach(clearTimeout);
+  mosaicTimeouts.length = 0;
+  const active = mosaicCells.filter(cell => cell.classList.contains("is-filled"));
+  if (active.length < 4) return;
+  active.forEach(cell => cell.classList.remove("wave-1", "wave-2", "wave-3", "wave-4"));
+  const origin = active[Math.floor(Math.random() * active.length)];
+  const ox = Number(origin.dataset.col), oy = Number(origin.dataset.row);
+  active.forEach(cell => {
+    const dx = Number(cell.dataset.col) - ox;
+    const dy = Number(cell.dataset.row) - oy;
+    const delay = Math.hypot(dx, dy) * 42;
+    const schedule = (wait, add, remove) => mosaicTimeouts.push(setTimeout(() => {
+      if (remove) cell.classList.remove(remove);
+      if (add) cell.classList.add(add);
+    }, delay + wait));
+    schedule(0, "wave-1");
+    schedule(150, "wave-2", "wave-1");
+    schedule(290, "wave-3", "wave-2");
+    schedule(470, "wave-4", "wave-3");
+    schedule(700, null, "wave-4");
+  });
+}
+if (heroMosaic && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  mosaicWaveTimer = setInterval(triggerHeroMosaicWave, 8500);
+}
 function renderProgress(progress) {
   $("progress-details").innerHTML = stageOrder.map(stage => {
     const p = progress.stages[stage], percent = p.total ? Math.round(p.verified/p.total*100) : 0;
@@ -55,6 +111,7 @@ function renderProgress(progress) {
   $("overall-percent").textContent = overallPercent+"%";
   $("overall-bar").style.width = overallPercent+"%";
   document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
+  updateHeroMosaic(overallPercent);
   const previewSlider = $("hero-progress-preview");
   if (previewSlider) previewSlider.value = overallPercent;
 }
@@ -64,6 +121,7 @@ if (heroPreviewSlider) {
     const value = Number(heroPreviewSlider.value);
     $("overall-percent").textContent = value+"%";
     document.querySelector(".hero").style.setProperty("--progress", value+"%");
+    updateHeroMosaic(value);
   });
 }
 async function refresh() {
