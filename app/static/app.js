@@ -249,7 +249,12 @@ $("import-flashcards-file").addEventListener("change", async event => {
         response = await fetch("/api/flashcards/import/apkg/uploads/" + uploadId);
         payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.detail || "Не удалось получить состояние импорта");
-        status.textContent = payload.message || "Импорт выполняется…";
+        if (payload.state === "processing" && payload.total > 0) {
+          const percent = Math.round(payload.processed / payload.total * 100);
+          status.textContent = "Обработка карточек: " + percent + "% (" + payload.processed + " из " + payload.total + "). Добавлено: " + (payload.created || 0) + ", обновлено: " + (payload.updated || 0) + ", пропущено: " + (payload.skipped || 0) + ".";
+        } else {
+          status.textContent = payload.message || "Импорт выполняется…";
+        }
         if (payload.state === "completed") { result = payload.result; break; }
         if (payload.state === "failed") throw new Error(payload.message || "Ошибка импорта");
       }
