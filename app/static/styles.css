@@ -66,9 +66,13 @@
 
 /* Flashcard collection view */
 .cards-heading-actions{display:flex;align-items:center;gap:12px}
-.view-switch{display:flex;gap:3px;padding:3px;background:#eef0f4;border-radius:9px}
-.view-switch-button{border:0;background:transparent;color:#788292;padding:8px 11px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
-.view-switch-button.active{background:#fff;color:#465bd0;box-shadow:0 1px 4px #1c243018}
+.view-switch{position:relative;isolation:isolate;display:flex;align-items:center;gap:0;width:216px;min-width:216px;padding:4px;border:1px solid #e2e6f0;border-radius:12px;background:#edf0f6;box-shadow:inset 0 1px 2px #1c24300a}
+.view-switch:before{content:"";position:absolute;z-index:0;left:4px;top:4px;bottom:4px;width:calc(50% - 4px);border:1px solid #e0e5fa;border-radius:9px;background:linear-gradient(180deg,#fff,#f8f9ff);box-shadow:0 2px 6px #26345a16;transition:transform .22s cubic-bezier(.2,.75,.25,1)}
+.view-switch.list-selected:before{transform:translateX(100%)}
+.view-switch-button{position:relative;z-index:1;flex:1;min-width:0;border:0;background:transparent;color:#7c8798;padding:9px 8px;border-radius:9px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;transition:color .18s}
+.view-switch-button.active{background:transparent;color:#465bd0;box-shadow:none}
+.view-switch-button:focus-visible{outline:2px solid #8493ed;outline-offset:1px}
+@media(prefers-reduced-motion:reduce){.view-switch:before,.view-switch-button{transition:none}}
 .flashcard-manager-list.collection-view{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:15px}
 .collection-card{position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:270px;padding:17px;border:1px solid var(--rarity-border);border-radius:15px;overflow:hidden;background:linear-gradient(145deg,var(--rarity-bg),#fff 78%);box-shadow:0 3px 10px #1c24300c;transition:box-shadow .15s;content-visibility:auto;contain-intrinsic-size:auto 270px}
 .collection-card:before{content:"";position:absolute;inset:7px;border:1px solid var(--rarity-border);border-radius:10px;pointer-events:none;opacity:.7}
