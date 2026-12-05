@@ -38,7 +38,7 @@
     </section>
     <section class="content-section" id="roadmap-view">
       <div class="section-heading"><div><div class="eyebrow">LEARNING PATH</div><h2>Компетенции</h2></div>
-        <div class="roadmap-filters"><select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
+        <div class="roadmap-filters"><div class="subject-picker"><select id="subject-select" aria-label="Область изучения"></select><button id="add-subject" class="add-subject-button" type="button" aria-label="Добавить область изучения" title="Добавить область изучения">+</button></div><select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
       </div>
       <div id="topic-list" class="topic-list"><div class="loading">Загружаем roadmap…</div></div>
     </section>
@@ -68,6 +68,17 @@
       <div class="note-box"><b>Как читать прогресс</b><p>Процент показывает долю тем со статусом «Проверено». Это трекер учебного плана, а не объективная оценка уровня разработчика. Коммуникацию, наставничество и ответственность по одному репозиторию измерить нельзя.</p></div>
     </section>
   </main>
+
+  <dialog id="subject-editor">
+    <form method="dialog" class="dialog-head"><div><div class="eyebrow">НОВАЯ ОБЛАСТЬ</div><h2>Добавить область изучения</h2></div><button class="icon-button" aria-label="Закрыть">×</button></form>
+    <div class="dialog-body">
+      <label class="field-label" for="subject-title">Название</label>
+      <input id="subject-title" class="full-input" maxlength="80" placeholder="Например: Python, системный дизайн">
+      <label class="field-label" for="subject-description">Описание</label>
+      <textarea id="subject-description" class="full-input" rows="3" maxlength="300" placeholder="Чему ты хочешь научиться в этой области?"></textarea>
+      <div class="modal-actions"><span id="subject-editor-message" class="muted" role="status"></span><button id="save-subject" class="primary-button" type="button">Создать область</button></div>
+    </div>
+  </dialog>
 
   <button class="flashcard-launcher" id="flashcard-launcher" type="button">
     <span class="launcher-icon">▤</span><b id="flashcard-due-count">0</b>
