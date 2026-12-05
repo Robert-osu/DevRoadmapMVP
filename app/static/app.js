@@ -377,37 +377,8 @@ $("flashcard-manager-list").addEventListener("click", async event => {
   }
 });
 
-let reviewOverflowFrame = 0;
-
-function updateReviewCardOverflow() {
-  const card = $("review-card");
-  if (!card || $("flashcard-panel").classList.contains("hidden")) return;
-
-  // Measure the card at its natural content height, not while a previous
-  // scroll constraint or flex shrink is affecting its layout.
-  card.classList.remove("is-scrollable");
-  const previousMaxHeight = card.style.maxHeight;
-  const previousOverflowY = card.style.overflowY;
-  card.style.maxHeight = "none";
-  card.style.overflowY = "visible";
-  const naturalHeight = card.scrollHeight;
-  card.style.maxHeight = previousMaxHeight;
-  card.style.overflowY = previousOverflowY;
-
-  const maxHeight = Math.min(500, window.innerHeight - 160);
-  if (maxHeight > 0 && naturalHeight > maxHeight + 1) {
-    card.classList.add("is-scrollable");
-  }
-}
-
-function scheduleReviewCardOverflow() {
-  cancelAnimationFrame(reviewOverflowFrame);
-  reviewOverflowFrame = requestAnimationFrame(updateReviewCardOverflow);
-}
-
 function openFlashcardPanel() {
   $("flashcard-panel").classList.remove("hidden");
-  scheduleReviewCardOverflow();
 }
 function closeFlashcardPanel() {
   $("flashcard-panel").classList.add("hidden");
@@ -461,7 +432,7 @@ function applyReviewTextScale(element, kind) {
 function renderReviewCard() {
   const card = state.currentCard;
   const cardElement = $("review-card");
-  const sideContent = $("review-side-content");
+  const sideContent = $("review-side-content-inner");
 
   $("review-ratings").querySelectorAll("[data-rating]").forEach(button => {
     button.disabled = false;
@@ -483,7 +454,6 @@ function renderReviewCard() {
     audio.load();
   });
   sideContent.replaceChildren();
-  cardElement.classList.remove("is-scrollable");
 
   if (!card) {
     $("review-rarity").textContent = "";
@@ -492,7 +462,6 @@ function renderReviewCard() {
     placeholder.id = "review-question";
     placeholder.textContent = state.flashcards.length ? formatTimeUntilNextCard() : "Пока нет карточек";
     sideContent.appendChild(placeholder);
-    scheduleReviewCardOverflow();
     return;
   }
 
@@ -678,7 +647,6 @@ function renderReviewCard() {
     audio.className = "review-audio";
     sideContent.appendChild(audio);
     renderAudio(audio, card.media_front_urls);
-    scheduleReviewCardOverflow();
     return;
   }
 
@@ -716,13 +684,9 @@ function renderReviewCard() {
   audio.className = "review-audio";
   sideContent.appendChild(audio);
   renderAudio(audio, card.media_back_urls);
-  scheduleReviewCardOverflow();
 }
 
 
-
-window.addEventListener("resize", scheduleReviewCardOverflow);
-$("review-side-content").addEventListener("load", scheduleReviewCardOverflow, true);
 
 $("flashcard-launcher").addEventListener("click",()=> {
   if ($("flashcard-panel").classList.contains("hidden")) openFlashcardPanel();
