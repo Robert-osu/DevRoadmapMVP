@@ -326,7 +326,9 @@ function openFlashcardEditor(card = null) {
 }
 $("add-flashcard").addEventListener("click", () => openFlashcardEditor());
 document.querySelectorAll("[data-card-view]").forEach(button => button.addEventListener("click", () => {
-  state.cardView = button.dataset.cardView;
+  const nextView = button.dataset.cardView;
+  if (nextView === state.cardView) return;
+  state.cardView = nextView;
   renderFlashcardManager();
 }));
 $("save-flashcard").addEventListener("click", async () => {
