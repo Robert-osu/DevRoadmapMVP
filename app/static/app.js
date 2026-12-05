@@ -65,7 +65,7 @@ function updateHeroMosaic(percent) {
     const col = Number(cell.dataset.col);
     const amount = Math.max(0, Math.min(1, filledColumns - col));
     cell.classList.toggle("is-filled", amount > 0);
-    cell.style.opacity = amount > 0 ? String(.35 + amount * .47) : ".45";
+    cell.style.setProperty("--fill-opacity", amount > 0 ? String(.35 + amount * .47) : ".45");
   });
 }
 function triggerHeroMosaicWave() {
