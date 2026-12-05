@@ -420,10 +420,8 @@
 }
 
 
-/* Normalize spacing inside imported/user-authored card HTML.
-   Anki templates often carry large inline margins and padding. */
-#flashcard-panel #review-question :is(p,div,section,article,blockquote,pre,ul,ol,table),
-#flashcard-panel #review-answer-text :is(p,div,section,article,blockquote,pre,ul,ol,table),
+/* Shared imported-content normalization for the collection and zoom views.
+   Review-card spacing is defined once in the dedicated block below. */
 .collection-card-question :is(p,div,section,article,blockquote,pre,ul,ol,table),
 .card-zoom-content :is(p,div,section,article,blockquote,pre,ul,ol,table) {
   margin-block: 0.35em !important;
@@ -434,20 +432,14 @@
 .card-zoom-content :is(p,div,section,article,blockquote,pre) {
   padding-block: 0 !important;
 }
-#flashcard-panel #review-question :is(ul,ol),
-#flashcard-panel #review-answer-text :is(ul,ol),
 .collection-card-question :is(ul,ol),
 .card-zoom-content :is(ul,ol) {
   padding-inline-start: 1.25em !important;
 }
-#flashcard-panel #review-question li,
-#flashcard-panel #review-answer-text li,
 .collection-card-question li,
 .card-zoom-content li {
   margin-block: 0.12em !important;
 }
-#flashcard-panel #review-question :is(h1,h2,h3,h4,h5,h6),
-#flashcard-panel #review-answer-text :is(h1,h2,h3,h4,h5,h6),
 .collection-card-question :is(h1,h2,h3,h4,h5,h6),
 .card-zoom-content :is(h1,h2,h3,h4,h5,h6) {
   margin-block: 0.4em !important;
@@ -467,14 +459,10 @@
   padding: 3px 5px !important;
 }
 .collection-card-question > :first-child,
-#flashcard-panel #review-question > :first-child,
-#flashcard-panel #review-answer-text > :first-child,
 .card-zoom-content > :first-child {
   margin-top: 0 !important;
 }
 .collection-card-question > :last-child,
-#flashcard-panel #review-question > :last-child,
-#flashcard-panel #review-answer-text > :last-child,
 .card-zoom-content > :last-child {
   margin-bottom: 0 !important;
 }
@@ -528,10 +516,6 @@
 #flashcard-panel #review-question table,
 #flashcard-panel #review-answer-text table {
   margin-block: 0.5em !important;
-}
-#flashcard-panel #review-question img,
-#flashcard-panel #review-answer-text img {
-  margin: 0.55em auto !important;
 }
 #flashcard-panel .review-audio {
   gap: 7px;
