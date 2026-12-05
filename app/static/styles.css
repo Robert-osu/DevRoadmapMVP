@@ -787,3 +787,39 @@
 
 
 /* The project link now lives inside the sticky hero header. */
+
+
+/* Lightweight overlapping hero waves: one CSS animation per cell, no per-cell JS timers. */
+.hero-mosaic .mosaic-wave-layer .mosaic-wave-cell {
+  min-width: 0;
+  min-height: 0;
+  border-radius: 3px;
+  pointer-events: none;
+  background: #65718f;
+  opacity: 0;
+  transform: scale(.94);
+  animation: mosaic-wave-empty 720ms ease-out var(--wave-delay, 0ms) both;
+}
+.hero-mosaic .mosaic-wave-layer .mosaic-wave-cell.is-filled {
+  background: #a5b4fc;
+  animation-name: mosaic-wave-filled;
+}
+@keyframes mosaic-wave-filled {
+  0% { opacity: 0; transform: scale(.94); }
+  18% { opacity: .92; transform: scale(.94); }
+  38% { opacity: .78; transform: scale(.98); }
+  60% { opacity: .62; transform: scale(1); }
+  78% { opacity: .3; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@keyframes mosaic-wave-empty {
+  0% { opacity: 0; transform: scale(.98); }
+  18% { opacity: .38; transform: scale(.98); }
+  38% { opacity: .32; transform: scale(.99); }
+  60% { opacity: .25; transform: scale(1); }
+  78% { opacity: .12; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .hero-mosaic .mosaic-wave-layer { display: none; }
+}
