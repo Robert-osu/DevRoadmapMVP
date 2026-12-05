@@ -901,3 +901,20 @@
   .current-subject-control{align-items:flex-start;flex-direction:column;gap:5px}
   .current-subject-control select{width:100%}
 }
+
+
+/* Subject selector and quick-add control. */
+.subject-picker{display:flex;align-items:center;gap:6px}
+.subject-picker select{max-width:220px}
+.add-subject-button{
+  display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;
+  border:1px solid var(--line);border-radius:8px;background:#fff;color:#5369dc;
+  font-size:23px;line-height:1;cursor:pointer;transition:background .15s,border-color .15s,transform .15s;
+}
+.add-subject-button:hover{background:#eef0ff;border-color:#c6cdf8;transform:translateY(-1px)}
+.add-subject-button:focus-visible{outline:2px solid #8796eb;outline-offset:2px}
+@media(max-width:560px){
+  .subject-picker{max-width:100%;min-width:0}
+  .subject-picker select{max-width:calc(100% - 42px);min-width:0}
+  .add-subject-button{width:34px;height:34px;flex-basis:34px}
+}
