@@ -43,7 +43,6 @@ const heroMosaic = $("hero-mosaic");
 const MOSAIC_COLS = Math.max(1, Number(getComputedStyle(heroMosaic).getPropertyValue("--mosaic-cols")) || 64);
 const MOSAIC_ROWS = 6;
 const mosaicCells = [];
-const mosaicWaveTimeouts = [];
 let mosaicWaveTimer = null;
 let lastMosaicWaveAt = 0;
 if (heroMosaic) {
@@ -72,28 +71,42 @@ function updateHeroMosaic(percent) {
 function triggerHeroMosaicWave(originCell = null) {
   if (!mosaicCells.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const now = performance.now();
-  if (now - lastMosaicWaveAt < 450) return;
+  if (now - lastMosaicWaveAt < 300) return;
   lastMosaicWaveAt = now;
 
-  mosaicWaveTimeouts.forEach(clearTimeout);
-  mosaicWaveTimeouts.length = 0;
   const origin = originCell || mosaicCells[Math.floor(Math.random() * mosaicCells.length)];
   const ox = Number(origin.dataset.col), oy = Number(origin.dataset.row);
-  mosaicCells.forEach(cell => {
-    const dx = Number(cell.dataset.col) - ox;
-    const dy = Number(cell.dataset.row) - oy;
-    const delay = Math.hypot(dx, dy) * 34;
-    const schedule = (wait, add, remove) => mosaicWaveTimeouts.push(setTimeout(() => {
+  const layer = document.createElement("div");
+  layer.className = "mosaic-wave-layer";
+  layer.setAttribute("aria-hidden", "true");
+  heroMosaic.appendChild(layer);
+
+  let longestDelay = 0;
+  mosaicCells.forEach(sourceCell => {
+    const col = Number(sourceCell.dataset.col);
+    const row = Number(sourceCell.dataset.row);
+    const delay = Math.hypot(col - ox, row - oy) * 34;
+    longestDelay = Math.max(longestDelay, delay);
+    const cell = document.createElement("span");
+    cell.className = "mosaic-cell";
+    if (sourceCell.classList.contains("is-filled")) cell.classList.add("is-filled");
+    cell.style.setProperty("--fill-opacity", sourceCell.style.getPropertyValue("--fill-opacity") || ".45");
+    cell.style.gridColumn = String(col + 1);
+    cell.style.gridRow = String(row + 1);
+    layer.appendChild(cell);
+
+    const schedule = (wait, add, remove) => setTimeout(() => {
       if (remove) cell.classList.remove(remove);
       if (add) cell.classList.add(add);
-    }, delay + wait));
-    cell.classList.remove("wave-1", "wave-2", "wave-3", "wave-4");
+    }, delay + wait);
     schedule(0, "wave-1");
     schedule(150, "wave-2", "wave-1");
     schedule(290, "wave-3", "wave-2");
     schedule(470, "wave-4", "wave-3");
     schedule(700, null, "wave-4");
   });
+
+  setTimeout(() => layer.remove(), longestDelay + 760);
 }
 if (heroMosaic) {
   heroMosaic.addEventListener("click", event => {
