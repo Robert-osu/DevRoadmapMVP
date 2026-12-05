@@ -918,3 +918,21 @@
   .subject-picker select{max-width:calc(100% - 42px);min-width:0}
   .add-subject-button{width:34px;height:34px;flex-basis:34px}
 }
+
+
+/* Match the add button to the dark subject selector in the hero. */
+.current-subject-control .subject-picker{gap:6px;min-width:0}
+.current-subject-control .subject-picker select{width:auto;max-width:220px;min-height:30px}
+.current-subject-control .add-subject-button{
+  width:30px;height:30px;flex:0 0 30px;padding:0;
+  border:1px solid rgba(220,230,255,.25);border-radius:8px;
+  background:rgba(20,29,49,.58);color:#fff;
+  font:600 19px/1 inherit;
+}
+.current-subject-control .add-subject-button:hover{
+  background:rgba(220,230,255,.16);border-color:rgba(220,230,255,.45);
+}
+@media(max-width:560px){
+  .current-subject-control .subject-picker{width:100%}
+  .current-subject-control .subject-picker select{width:auto;max-width:calc(100% - 36px)}
+}
