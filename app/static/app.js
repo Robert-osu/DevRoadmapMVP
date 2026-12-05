@@ -128,7 +128,7 @@ function renderFlashcardStats(summary) {
       '<div class="flashcard-stat stat-due"><span class="stat-dot"></span><div><b>'+due+'</b><span>В очереди</span></div></div>'+
       '<div class="flashcard-stat stat-learning"><span class="stat-dot"></span><div><b>'+learning+'</b><span>В процессе</span></div></div>'+
     '</div>'+
-    '<div class="flashcard-stats-foot">Сегодня повторено: <b>'+ (summary.reviewed_today || 0) +'</b></div>';
+    '<div class="flashcard-stats-foot">Новых: <b>'+ (summary.new || 0) +'</b> · Сегодня повторено: <b>'+ (summary.reviewed_today || 0) +'</b></div>';
 }
 function renderFlashcardManager() {
   renderFlashcardStats(state.cardSummary);
