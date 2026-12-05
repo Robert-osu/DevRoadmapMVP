@@ -1,3 +1,4 @@
+import asyncio
 import csv
 import html
 import io
@@ -13,12 +14,12 @@ from pathlib import Path
 from pathlib import PurePosixPath
 from datetime import datetime, timezone
 from html.parser import HTMLParser
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fsrs import Card, Rating, Scheduler
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .database import get_db
+from .database import SessionLocal, get_db
 from .models import Flashcard, FlashcardReview, Topic
 from .schemas import (
     FlashcardCreate,
@@ -32,7 +33,11 @@ router = APIRouter(prefix="/api/flashcards", tags=["flashcards"])
 ANKI_MEDIA_DIR = Path(__file__).resolve().parent.parent / "data" / "anki_media"
 ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 AUDIO_EXTENSIONS = {".mp3", ".ogg", ".oga", ".opus", ".wav", ".m4a", ".aac", ".flac"}
-MAX_APKG_SIZE = 50 * 1024 * 1024
+MAX_APKG_SIZE = 500 * 1024 * 1024
+APKG_UPLOAD_CHUNK_SIZE = 5 * 1024 * 1024
+APKG_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "data" / "apkg_uploads"
+APKG_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+APKG_UPLOADS: dict[str, dict] = {}
 MAX_MEDIA_TOTAL = 100 * 1024 * 1024
 scheduler = Scheduler()
 RARITY_WEIGHTS = {
@@ -607,13 +612,99 @@ def render_anki_template(template: str, fields: dict[str, str], front_html: str 
     return normalize_anki_breaks("".join(parser.parts))
 
 
+def run_apkg_import(upload_id: str) -> None:
+    upload = APKG_UPLOADS.get(upload_id)
+    if not upload:
+        return
+    upload["state"] = "processing"
+    upload["message"] = "Импортируем карточки, изображения и аудио…"
+    try:
+        with SessionLocal() as db, upload["path"].open("rb") as source:
+            anki_file = UploadFile(file=source, filename=upload["filename"])
+            result = asyncio.run(import_apkg(anki_file, db))
+        upload["state"] = "completed"
+        upload["result"] = result
+        upload["message"] = "Импорт завершён"
+    except HTTPException as error:
+        upload["state"] = "failed"
+        upload["message"] = str(error.detail)
+    except Exception:
+        upload["state"] = "failed"
+        upload["message"] = "Не удалось импортировать архив. Проверь файл и журнал сервера."
+    finally:
+        upload["path"].unlink(missing_ok=True)
+
+
+@router.post("/import/apkg/uploads")
+def create_apkg_upload(filename: str, size: int):
+    if not filename.lower().endswith(".apkg"):
+        raise HTTPException(status_code=400, detail="Выбери файл Anki с расширением .apkg")
+    if size <= 0 or size > MAX_APKG_SIZE:
+        raise HTTPException(status_code=413, detail="Размер APKG должен быть не более 500 МБ")
+    upload_id = str(uuid.uuid4())
+    path = APKG_UPLOAD_DIR / (upload_id + ".upload")
+    path.touch()
+    APKG_UPLOADS[upload_id] = {
+        "path": path,
+        "filename": Path(filename).name,
+        "expected_size": size,
+        "received_size": 0,
+        "state": "uploading",
+        "message": "Ожидаем загрузку архива",
+    }
+    return {"upload_id": upload_id, "chunk_size": APKG_UPLOAD_CHUNK_SIZE}
+
+
+@router.post("/import/apkg/uploads/{upload_id}/chunks")
+async def append_apkg_upload_chunk(upload_id: str, request: Request):
+    upload = APKG_UPLOADS.get(upload_id)
+    if not upload or upload["state"] != "uploading":
+        raise HTTPException(status_code=404, detail="Загрузка не найдена или уже завершена")
+    chunk = await request.body()
+    if not chunk or len(chunk) > APKG_UPLOAD_CHUNK_SIZE:
+        raise HTTPException(status_code=400, detail="Некорректный размер части файла")
+    if upload["received_size"] + len(chunk) > upload["expected_size"]:
+        raise HTTPException(status_code=413, detail="Получено больше данных, чем размер исходного файла")
+    with upload["path"].open("ab") as destination:
+        destination.write(chunk)
+    upload["received_size"] += len(chunk)
+    return {"received_size": upload["received_size"], "expected_size": upload["expected_size"]}
+
+
+@router.post("/import/apkg/uploads/{upload_id}/complete")
+def complete_apkg_upload(upload_id: str, background_tasks: BackgroundTasks):
+    upload = APKG_UPLOADS.get(upload_id)
+    if not upload or upload["state"] != "uploading":
+        raise HTTPException(status_code=404, detail="Загрузка не найдена или уже завершена")
+    if upload["received_size"] != upload["expected_size"]:
+        raise HTTPException(status_code=400, detail="Файл загружен не полностью")
+    upload["state"] = "queued"
+    upload["message"] = "Архив загружен. Подготавливаем импорт…"
+    background_tasks.add_task(run_apkg_import, upload_id)
+    return {"upload_id": upload_id, "state": upload["state"]}
+
+
+@router.get("/import/apkg/uploads/{upload_id}")
+def get_apkg_upload_status(upload_id: str):
+    upload = APKG_UPLOADS.get(upload_id)
+    if not upload:
+        raise HTTPException(status_code=404, detail="Задача импорта не найдена")
+    return {
+        "state": upload["state"],
+        "message": upload["message"],
+        "received_size": upload["received_size"],
+        "expected_size": upload["expected_size"],
+        "result": upload.get("result"),
+    }
+
+
 @router.post("/import/apkg")
 async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db)):
     if not file.filename or not file.filename.lower().endswith(".apkg"):
         raise HTTPException(status_code=400, detail="Выбери файл Anki с расширением .apkg")
     raw = await file.read(MAX_APKG_SIZE + 1)
     if len(raw) > MAX_APKG_SIZE:
-        raise HTTPException(status_code=413, detail="Пакет слишком большой (максимум 50 МБ)")
+        raise HTTPException(status_code=413, detail="Пакет слишком большой (максимум 500 МБ)")
     try:
         archive = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
