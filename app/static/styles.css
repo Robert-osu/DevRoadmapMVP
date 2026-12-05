@@ -405,11 +405,6 @@
 }
 
 
-/* Keep the floating review UI transparent outside the actual collectible card. */
-
-  background: transparent !important;
-  background-color: transparent !important;
-}
 /* Consistent vertical rhythm inside imported study-card content.
    Wrapper elements must not add their own margins on top of child spacing. */
 #flashcard-panel #review-question :is(div,section,article),
