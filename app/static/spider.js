@@ -313,10 +313,22 @@
     // diagonal partner moves with it so the gait remains paired.
     let pairIndex = metrics.findIndex(pair => pair.some(item => item.overextended || item.urgent));
     let urgent = pairIndex !== -1;
+
+    // Keep the diagonal sequence, but skip pairs that have not reached
+    // their stride threshold yet. This prevents the whole gait from pausing
+    // just because the next pair happens to be less stretched.
     if (!urgent) {
-      pairIndex = nextPairIndex;
-      const pairNeedsStep = metrics[pairIndex].some(item => item.drift > item.leg.length * 0.3);
-      if (!pairNeedsStep) return;
+      for (let offset = 0; offset < diagonalPairs.length; offset++) {
+        const candidateIndex = (nextPairIndex + offset) % diagonalPairs.length;
+        const pairNeedsStep = metrics[candidateIndex].some(
+          item => item.drift > item.leg.length * 0.3
+        );
+        if (pairNeedsStep) {
+          pairIndex = candidateIndex;
+          break;
+        }
+      }
+      if (pairIndex === -1) return;
     }
 
     const pair = diagonalPairs[pairIndex];
