@@ -170,10 +170,17 @@
   }
 
   function hipFor(leg) {
-    const angle = body.angle + leg.rest * 0.34;
+    // Attach legs to the left/right sides of the cephalothorax,
+    // not radially around the face/front of the body.
+    const forwardX = Math.cos(body.angle);
+    const forwardY = Math.sin(body.angle);
+    const sideX = -forwardY * leg.side;
+    const sideY = forwardX * leg.side;
+    const longitudinal = [5, 2, -2, -5][leg.index] || 0;
+
     return {
-      x: body.x + Math.cos(angle) * config.bodyRadius * 0.72,
-      y: body.y + Math.sin(angle) * config.bodyRadius * 0.72
+      x: body.x + forwardX * longitudinal + sideX * config.bodyRadius * 0.58,
+      y: body.y + forwardY * longitudinal + sideY * config.bodyRadius * 0.58
     };
   }
 
