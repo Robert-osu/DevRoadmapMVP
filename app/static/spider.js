@@ -152,6 +152,7 @@
       const rest = side * angle;
       const leg = {
         side,
+        index,
         rest,
         length: (index === 0 || index === 3 ? 0.92 : 0.82) * (config.upperLeg + config.lowerLeg),
         group: (index + (side < 0 ? 1 : 0)) % 2,
@@ -160,8 +161,7 @@
         to: null,
         anchor: null,
         lastAnchor: null,
-        plantedAt: 0,
-        anchorDuration: random(1100, 1900),
+        duration: config.stepDuration,
         step: 1,
         lift: 0
       };
@@ -190,14 +190,22 @@
     leg.foot = { ...foot };
   });
 
-  function startStep(leg, target) {
+  function startStep(leg, target, urgent = false) {
     leg.from = { ...leg.foot };
     if (leg.anchor) leg.lastAnchor = leg.anchor;
     leg.anchor = target && target.range ? target : null;
-    leg.anchorDuration = random(1100, 1900);
-    leg.plantedAt = 0;
     leg.to = target ? { x: target.x, y: target.y } : { ...idealFoot(leg) };
+    leg.duration = urgent ? random(0.07, 0.11) : random(0.1, 0.17);
     leg.step = 0;
+  }
+
+  function isNeighbourStepping(leg) {
+    return legs.some(other =>
+      other !== leg &&
+      other.side === leg.side &&
+      Math.abs(other.index - leg.index) === 1 &&
+      other.step < 1
+    );
   }
 
   function updateBody(dt, now) {
@@ -224,31 +232,23 @@
   }
 
   function updateLegs(dt, now) {
-    const activeGroups = [0, 0];
-    for (const leg of legs) if (leg.step < 1) activeGroups[leg.group]++;
+    const speed = Math.hypot(body.vx, body.vy);
+    const maxStepping = speed > 70 ? 6 : 4;
+    let steppingCount = legs.filter(leg => leg.step < 1).length;
 
     for (const leg of legs) {
       if (leg.step < 1) {
-        leg.step = Math.min(1, leg.step + dt / config.stepDuration);
+        leg.step = Math.min(1, leg.step + dt / leg.duration);
         const t = smooth(leg.step);
         leg.foot.x = mix(leg.from.x, leg.to.x, t);
         leg.foot.y = mix(leg.from.y, leg.to.y, t) - Math.sin(leg.step * Math.PI) * 10;
         leg.lift = Math.sin(leg.step * Math.PI);
-        if (leg.step === 1) {
-          leg.lift = 0;
-          leg.plantedAt = now;
-        }
+        if (leg.step === 1) leg.lift = 0;
         continue;
       }
 
-      let anchorExpired = false;
       if (leg.anchor) {
-        if (leg.plantedAt && now - leg.plantedAt > leg.anchorDuration) {
-          leg.lastAnchor = leg.anchor;
-          leg.anchor = null;
-          anchorExpired = true;
-        }
-        const updated = leg.anchor ? refreshAnchor(leg.anchor) : null;
+        const updated = refreshAnchor(leg.anchor);
         if (updated) {
           if (distance(updated, leg.foot) < 42) {
             leg.anchor = updated;
@@ -266,16 +266,22 @@
       const hip = hipFor(leg);
       const drift = distance(leg.foot, ideal);
       const stretch = distance(leg.foot, hip);
-      const shouldStep = anchorExpired || drift > config.stepDistance || stretch > leg.length * 0.94;
-      if (!shouldStep || activeGroups[leg.group] > 0 || activeGroups[1 - leg.group] > 1) continue;
+      const overextended = stretch > (config.upperLeg + config.lowerLeg) * 0.92;
+      const urgent = drift > leg.length * 0.5;
 
-      // Do not let a stepping foot re-plant on the exact same word.
-      // Otherwise a nearby anchor can be selected repeatedly and look glued.
+      // Match the reference gait: ordinary steps are coordinated, but a
+      // stretched/overextended leg must retract immediately regardless of gait.
+      const threshold = leg.length * 0.3;
+      const ordinaryStep = drift > threshold &&
+        steppingCount < maxStepping &&
+        !isNeighbourStepping(leg);
+      if (!overextended && !urgent && !ordinaryStep) continue;
+
       const exclude = leg.anchor || leg.lastAnchor;
-      const candidate = nearestWord(ideal, leg.length * 0.9, exclude);
+      const candidate = nearestWord(ideal, leg.length * 0.55, exclude);
       const target = candidate && distance(candidate, leg.foot) > 14 ? candidate : ideal;
-      startStep(leg, target);
-      activeGroups[leg.group]++;
+      startStep(leg, target, overextended || urgent);
+      steppingCount++;
     }
   }
 
