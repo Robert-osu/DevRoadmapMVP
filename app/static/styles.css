@@ -158,7 +158,7 @@
 }
 .review-card>*{position:relative;z-index:1}
 .review-card-top{display:flex;align-items:center;justify-content:space-between;gap:7px;margin:0 0 9px}
-.review-card-category{font-size:9px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#687282;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.review-card-category{font-size:10px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;color:#687282;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .review-card-symbol{font-size:25px;line-height:1;color:var(--rarity-ink,#947315);margin:2px 0 7px;text-shadow:0 2px 10px var(--rarity-glow,#f7df75)}
 .review-card .review-difficulty{margin:0 auto 8px}
  .review-card .review-rarity{flex-shrink:0}
@@ -722,10 +722,6 @@
 #flashcard-panel .rating-button b {
   font-size: 12px;
 }
-#flashcard-panel .review-card-category,
-#flashcard-panel .review-card .review-rarity {
-  font-size: 10px;
-}
 #flashcard-panel #review-question.review-text-large { font-size: 26px; line-height: 1.35; }
 #flashcard-panel #review-question.review-text-medium { font-size: 24px; line-height: 1.38; }
 #flashcard-panel #review-question.review-text-small { font-size: 22px; line-height: 1.4; }
@@ -746,7 +742,6 @@
   font-size: 14px;
   line-height: 1.6;
 }
-#flashcard-panel .review-answer p { margin: 7px 0; }
 #flashcard-panel .review-example {
   margin-top: 9px;
   background: #ffffffa8;
