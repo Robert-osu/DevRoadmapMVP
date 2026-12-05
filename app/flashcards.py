@@ -264,19 +264,19 @@ def _anki_export_field(value: str | None) -> str:
     normalized, is_html = normalize_anki_content(value or "", False)
     if is_html:
         return normalized
-    return html.escape(value or "").replace("\\r\\n", "\\n").replace("\\r", "\\n").replace("\\n", "<br>")
+    return html.escape(value or "").replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
 
 
 def _anki_export_images(value: str, media_files: dict[str, str], total_size: list[int]) -> str:
     def replace_image(match):
         tag = match.group(0)
-        src_match = re.search(r"""\\bsrc\\s*=\\s*(['"])(.*?)\\1""", tag, flags=re.IGNORECASE)
+        src_match = re.search(r"""\bsrc\s*=\s*(['"])(.*?)\1""", tag, flags=re.IGNORECASE)
         if not src_match:
             return ""
         filename = _anki_export_media(src_match.group(2), media_files, total_size)
         return tag[:src_match.start()] + f'src="{html.escape(filename, quote=True)}"' + tag[src_match.end():]
 
-    return re.sub(r"<img\\b[^>]*>", replace_image, value or "", flags=re.IGNORECASE)
+    return re.sub(r"<img\b[^>]*>", replace_image, value or "", flags=re.IGNORECASE)
 
 
 def _anki_export_audio(urls: list[str], media_files: dict[str, str], total_size: list[int]) -> str:
@@ -288,7 +288,7 @@ def _anki_export_audio(urls: list[str], media_files: dict[str, str], total_size:
 
 
 def _anki_export_tag(value: str) -> str:
-    return re.sub(r"[^\\w:-]+", "_", str(value or "").strip(), flags=re.UNICODE).strip("_")
+    return re.sub(r"[^\w:-]+", "_", str(value or "").strip(), flags=re.UNICODE).strip("_")
 
 
 @router.get("/export/anki")
