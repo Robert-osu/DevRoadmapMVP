@@ -18,9 +18,7 @@
 .flashcard-tab.active{background:#eef0ff;color:#5369dc}
 .flashcard-pane{padding:15px 16px;overflow:auto;min-height:150px}
 .answer-divider{height:1px;background:var(--line);margin:4px 0 13px}
-.review-example{margin-top:10px;padding:11px 12px;background:#f3f5ff;border-radius:8px;color:#43517e;white-space:pre-wrap}
 .review-github{display:inline-block;margin-top:11px;color:#5369dc;font-weight:700;text-decoration:none;font-size:11px}
-.review-ratings{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:16px}
 .rating-button{border:1px solid var(--line);border-radius:9px;padding:10px 5px;background:#fff;cursor:pointer;color:#3c4655}
 .rating-button b,.rating-button small{display:block}.rating-button b{font-size:11px}.rating-button small{font-size:9px;color:var(--muted);margin-top:4px}
 .rating-again{background:#fff8f4;border-color:#f2ded3}.rating-good{background:#f5f7ff;border-color:#dfe4f7}.rating-easy{background:#f0faf5;border-color:#d7eee1}
@@ -41,8 +39,6 @@
 .flashcard-summary{padding:8px 15px;font-size:10px}
 .flashcard-tabs{padding:0 12px 9px}
 .flashcard-tab{padding:7px 9px;font-size:10px}
-.review-example{padding:9px 10px;font-size:11px}
-.review-ratings{gap:5px;margin-top:12px}
 .rating-button{padding:8px 3px;border-radius:8px}
 .rating-button b{font-size:10px}
 .rating-button small{font-size:8px;margin-top:3px}
@@ -191,7 +187,7 @@
 .review-card.rarity-surface-mythic{--rarity-bg:#fff0f0;--rarity-border:#e5a0a4;--rarity-glow:#ff9da5;--rarity-ink:#c43d46}
 
 
-.review-audio{display:grid;gap:8px;margin:12px 0}
+.review-audio{display:grid;gap:7px;margin:.65em auto}
 .review-audio-player{
   display:flex;align-items:center;gap:11px;width:min(100%,390px);
   padding:10px 12px;border:1px solid color-mix(in srgb,var(--rarity-border,#d8deea) 62%,transparent);
@@ -369,24 +365,6 @@
 .collection-card-question img { max-height: 125px; }
 
 /* Keep the flashcard surface fully opaque above the roadmap */
-#flashcard-panel .review-card{
-  isolation:isolate;
-  background-color:var(--rarity-bg,#fffbed);
-  background-image:linear-gradient(145deg,var(--rarity-bg,#fffbed),#fff 82%);
-  opacity:1;
-}
-
-
-/* Keep the popup backing in sync with the active card during content swaps */
-#flashcard-panel.rarity-surface-common{--rarity-bg:#fffbed}
-#flashcard-panel.rarity-surface-uncommon{--rarity-bg:#effaf1}
-#flashcard-panel.rarity-surface-rare{--rarity-bg:#eff5ff}
-#flashcard-panel.rarity-surface-epic{--rarity-bg:#f7f0ff}
-#flashcard-panel.rarity-surface-legendary{--rarity-bg:#fff4e8}
-#flashcard-panel.rarity-surface-mythic{--rarity-bg:#fff0f0}
-#flashcard-panel[class*="rarity-surface-"]{background-color:var(--rarity-bg)}
-
-
 /* Balanced Cyrillic and Latin typography in floating study cards */
 #flashcard-panel .review-card,
 #flashcard-panel .review-card *{
@@ -478,17 +456,6 @@
   padding: 0 !important;
   background: transparent !important;
 }
-#flashcard-panel .review-ratings {
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-  padding: 0 !important;
-}
-#flashcard-panel .review-show,
-#flashcard-panel .review-ratings {
-  bottom: 7px;
-}
-
 /* Consistent vertical rhythm inside imported study-card content.
    Wrapper elements must not add their own margins on top of child spacing. */
 #flashcard-panel #review-question :is(div,section,article),
@@ -516,19 +483,6 @@
 #flashcard-panel #review-question table,
 #flashcard-panel #review-answer-text table {
   margin-block: 0.5em !important;
-}
-#flashcard-panel .review-audio {
-  gap: 7px;
-  margin: 0.65em auto !important;
-}
-#flashcard-panel .review-answer {
-  padding-top: 0 !important;
-}
-#flashcard-panel .review-example {
-  margin-top: 0.6em !important;
-}
-#flashcard-panel .review-github {
-  margin-top: 0.55em !important;
 }
 #flashcard-panel #review-question > :first-child,
 #flashcard-panel #review-answer-text > :first-child {
@@ -736,6 +690,8 @@
 #flashcard-panel .review-audio {
   display: grid;
   flex: 0 0 auto;
+  gap: 7px;
+  margin: .65em auto;
   width: 100%;
   max-width: 390px;
   min-width: 0;
@@ -795,6 +751,7 @@
 #flashcard-panel #review-answer-text.review-text-medium { font-size: 19px; line-height: 1.58; }
 #flashcard-panel #review-answer-text.review-text-small { font-size: 18px; line-height: 1.55; }
 #flashcard-panel .review-answer {
+  padding: 0 5px;
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -805,11 +762,20 @@
 #flashcard-panel .review-answer p { margin: 7px 0; }
 #flashcard-panel .review-example {
   margin-top: 9px;
+  background: #ffffffa8;
+  border: 1px solid var(--rarity-border);
+  border-radius: 8px;
+  text-align: center;
   padding: 10px 11px;
   font-size: 13px;
   line-height: 1.5;
 }
-#flashcard-panel .review-github { margin-top: 9px; font-size: 12px; }
+#flashcard-panel .review-github {
+  display: block;
+  margin-top: 9px;
+  font-size: 12px;
+  text-align: center;
+}
 @media(max-width:560px) {
   #flashcard-panel { right: 12px; bottom: 65px; width: min(300px, calc(100vw - 24px)); }
   #flashcard-panel #review-question.review-text-large { font-size: 23px; }
