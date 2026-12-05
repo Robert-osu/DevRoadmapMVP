@@ -126,11 +126,10 @@ function renderFlashcardManager() {
       const badges = (difficulty ? '<span class="difficulty-badge difficulty-'+difficulty+'">'+difficultyLabels[difficulty]+'</span>' : '') + '<span class="rarity-badge rarity-'+rarity+'">'+rarityLabels[rarity]+'</span>';
       const actions = '<div class="flashcard-manager-actions"><button type="button" data-zoom-card="'+card.id+'" aria-label="Увеличить карточку" title="Увеличить карточку">⤢</button><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать" title="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить" title="Удалить">×</button></div>';
       const questionMarkup = card.question_is_html ? card.question : esc(card.question);
-      const answerMarkup = card.answer_is_html ? card.answer : esc(card.answer);
       if (state.cardView === "collection") {
         return '<article class="collection-card rarity-surface-'+rarity+'" data-open-card="'+card.id+'" tabindex="0" role="button" aria-label="Открыть карточку"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span><span class="collection-card-rarity">'+rarityLabels[rarity]+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">'+({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"}[rarity])+'</div><div class="collection-card-question">'+questionMarkup+'</div><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></article>';
       }
-      return '<article class="flashcard-manager-item '+(difficulty ? "difficulty-card-"+difficulty : "")+'" data-open-card="'+card.id+'"><div class="flashcard-manager-copy"><div class="flashcard-manager-title"><b>'+questionMarkup+'</b>'+badges+'</div><p>'+esc(details || "Без категории")+'</p><small>'+answerMarkup.slice(0,150)+(answerMarkup.length>150?"…":"")+'</small></div>'+actions+'</article>';
+      return '<article class="flashcard-manager-item" data-open-card="'+card.id+'"><div class="flashcard-manager-copy"><b>'+questionMarkup+'</b></div>'+actions+'</article>';
     }).join("");
   }
   const topicSelect = $("flashcard-topic");
