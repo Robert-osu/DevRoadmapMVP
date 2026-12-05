@@ -1,0 +1,385 @@
+/*
+ * DevRoadmap decorative DOM spider.
+ * Original implementation based on general techniques observed in:
+ * - https://github.com/cyohei9907/web-crawlers
+ * - https://github.com/fredfokan/web-crawler
+ * No source code copied; both reference repositories currently expose no
+ * declared license. This prototype only reads visible text geometry.
+ */
+(() => {
+  if (window.__devRoadmapSpider) return;
+
+  const canvas = document.createElement("canvas");
+  canvas.className = "dom-spider-overlay";
+  canvas.setAttribute("aria-hidden", "true");
+  document.body.appendChild(canvas);
+
+  const ctx = canvas.getContext("2d", { alpha: true });
+  const random = (min, max) => min + Math.random() * (max - min);
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const mix = (a, b, t) => a + (b - a) * t;
+  const smooth = t => t * t * (3 - 2 * t);
+
+  const config = {
+    bodySpeed: 82,
+    bodyRadius: 10,
+    upperLeg: 31,
+    lowerLeg: 39,
+    stepDistance: 25,
+    stepDuration: 0.19,
+    scanInterval: 850,
+    maxWords: 900
+  };
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let words = [];
+  let lastScan = 0;
+  let lastFrame = performance.now();
+  let frameId = 0;
+  let paused = false;
+
+  const body = {
+    x: innerWidth * 0.52,
+    y: innerHeight * 0.36,
+    vx: 0,
+    vy: 0,
+    angle: Math.PI / 2,
+    goal: { x: innerWidth * 0.62, y: innerHeight * 0.44 },
+    nextGoalAt: 0
+  };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function isUsableTextNode(node) {
+    const parent = node.parentElement;
+    if (!parent || !parent.isConnected) return false;
+    if (parent.closest("script,style,noscript,textarea,input,select,option,svg,canvas,[aria-hidden='true'],.dom-spider-overlay")) return false;
+    const style = getComputedStyle(parent);
+    return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0.05;
+  }
+
+  function scanWords() {
+    const next = [];
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode()) && next.length < config.maxWords) {
+      if (!isUsableTextNode(node)) continue;
+      const text = node.nodeValue || "";
+      const matcher = /\S+/g;
+      let match;
+      while ((match = matcher.exec(text)) && next.length < config.maxWords) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const rect = range.getBoundingClientRect();
+        if (rect.width < 2 || rect.height < 4 || rect.bottom < 0 || rect.top > height || rect.right < 0 || rect.left > width) continue;
+        next.push({
+          range,
+          x: rect.left + rect.width * 0.5,
+          y: rect.top + rect.height * 0.55
+        });
+      }
+    }
+    words = next;
+  }
+
+  function refreshAnchor(anchor) {
+    if (!anchor || !anchor.range) return anchor;
+    try {
+      const rect = anchor.range.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.bottom < -80 || rect.top > height + 80) return null;
+      return { ...anchor, x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.55 };
+    } catch {
+      return null;
+    }
+  }
+
+  function nearestWord(point, maxDistance) {
+    let best = null;
+    let bestDistance = maxDistance;
+    for (const word of words) {
+      const d = distance(point, word);
+      if (d < bestDistance) {
+        best = word;
+        bestDistance = d;
+      }
+    }
+    return best;
+  }
+
+  function chooseGoal(now) {
+    const visible = words.filter(word =>
+      word.x > 32 && word.x < width - 32 && word.y > 48 && word.y < height - 48
+    );
+    if (visible.length) {
+      const nearby = visible.filter(word => distance(word, body) < Math.min(width, height) * 0.42);
+      const pool = nearby.length ? nearby : visible;
+      const target = pool[(Math.random() * pool.length) | 0];
+      body.goal = { x: target.x + random(-12, 12), y: target.y + random(-12, 12) };
+    } else {
+      body.goal = { x: random(60, Math.max(61, width - 60)), y: random(90, Math.max(91, height - 90)) };
+    }
+    body.nextGoalAt = now + random(900, 1900);
+  }
+
+  const legAngles = [0.48, 0.98, 1.78, 2.28];
+  const legs = [];
+  for (const side of [1, -1]) {
+    legAngles.forEach((angle, index) => {
+      const rest = side * angle;
+      const leg = {
+        side,
+        rest,
+        length: (index === 0 || index === 3 ? 0.92 : 0.82) * (config.upperLeg + config.lowerLeg),
+        group: (index + (side < 0 ? 1 : 0)) % 2,
+        foot: null,
+        from: null,
+        to: null,
+        anchor: null,
+        step: 1,
+        lift: 0
+      };
+      legs.push(leg);
+    });
+  }
+
+  function hipFor(leg) {
+    const angle = body.angle + leg.rest * 0.34;
+    return {
+      x: body.x + Math.cos(angle) * config.bodyRadius * 0.72,
+      y: body.y + Math.sin(angle) * config.bodyRadius * 0.72
+    };
+  }
+
+  function idealFoot(leg) {
+    const angle = body.angle + leg.rest;
+    return {
+      x: body.x + Math.cos(angle) * leg.length,
+      y: body.y + Math.sin(angle) * leg.length
+    };
+  }
+
+  legs.forEach(leg => {
+    const foot = idealFoot(leg);
+    leg.foot = { ...foot };
+  });
+
+  function startStep(leg, target) {
+    leg.from = { ...leg.foot };
+    leg.anchor = target && target.range ? target : null;
+    leg.to = target ? { x: target.x, y: target.y } : { ...idealFoot(leg) };
+    leg.step = 0;
+  }
+
+  function updateBody(dt, now) {
+    if (now > body.nextGoalAt || distance(body, body.goal) < 20) chooseGoal(now);
+    const dx = body.goal.x - body.x;
+    const dy = body.goal.y - body.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const speed = config.bodySpeed * clamp(d / 90, 0.35, 1);
+    const blend = 1 - Math.exp(-dt * 2.8);
+    body.vx = mix(body.vx, dx / d * speed, blend);
+    body.vy = mix(body.vy, dy / d * speed, blend);
+    body.x += body.vx * dt;
+    body.y += body.vy * dt;
+
+    const margin = 36;
+    if (body.x < margin || body.x > width - margin) body.goal.x = clamp(body.goal.x, margin, width - margin);
+    if (body.y < margin || body.y > height - margin) body.goal.y = clamp(body.goal.y, margin, height - margin);
+
+    if (Math.hypot(body.vx, body.vy) > 4) {
+      const targetAngle = Math.atan2(body.vy, body.vx);
+      let delta = Math.atan2(Math.sin(targetAngle - body.angle), Math.cos(targetAngle - body.angle));
+      body.angle += delta * (1 - Math.exp(-dt * 4));
+    }
+  }
+
+  function updateLegs(dt) {
+    const activeGroups = [0, 0];
+    for (const leg of legs) if (leg.step < 1) activeGroups[leg.group]++;
+
+    for (const leg of legs) {
+      if (leg.step < 1) {
+        leg.step = Math.min(1, leg.step + dt / config.stepDuration);
+        const t = smooth(leg.step);
+        leg.foot.x = mix(leg.from.x, leg.to.x, t);
+        leg.foot.y = mix(leg.from.y, leg.to.y, t) - Math.sin(leg.step * Math.PI) * 10;
+        leg.lift = Math.sin(leg.step * Math.PI);
+        if (leg.step === 1) leg.lift = 0;
+        continue;
+      }
+
+      if (leg.anchor) {
+        const updated = refreshAnchor(leg.anchor);
+        if (updated) {
+          if (distance(updated, leg.foot) < 42) {
+            leg.anchor = updated;
+            leg.foot.x = updated.x;
+            leg.foot.y = updated.y;
+          } else {
+            leg.anchor = null;
+          }
+        } else {
+          leg.anchor = null;
+        }
+      }
+
+      const ideal = idealFoot(leg);
+      const hip = hipFor(leg);
+      const drift = distance(leg.foot, ideal);
+      const stretch = distance(leg.foot, hip);
+      const shouldStep = drift > config.stepDistance || stretch > leg.length * 0.94;
+      if (!shouldStep || activeGroups[leg.group] > 0 || activeGroups[1 - leg.group] > 1) continue;
+
+      const candidate = nearestWord(ideal, leg.length * 0.9);
+      startStep(leg, candidate || ideal);
+      activeGroups[leg.group]++;
+    }
+  }
+
+  function kneePoint(hip, foot, side) {
+    const dx = foot.x - hip.x;
+    const dy = foot.y - hip.y;
+    const d = Math.max(1, Math.hypot(dx, dy));
+    const maxReach = config.upperLeg + config.lowerLeg - 1;
+    const reach = Math.min(d, maxReach);
+    const base = Math.atan2(dy, dx);
+    const cosine = clamp(
+      (config.upperLeg ** 2 + reach ** 2 - config.lowerLeg ** 2) / (2 * config.upperLeg * reach),
+      -1, 1
+    );
+    const angle = base - side * Math.acos(cosine);
+    return {
+      x: hip.x + Math.cos(angle) * config.upperLeg,
+      y: hip.y + Math.sin(angle) * config.upperLeg
+    };
+  }
+
+  function drawLeg(leg) {
+    const hip = hipFor(leg);
+    const foot = { ...leg.foot };
+    if (leg.lift) foot.y -= leg.lift * 5;
+    const knee = kneePoint(hip, foot, leg.side);
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(49, 63, 103, .78)";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(hip.x, hip.y);
+    ctx.lineTo(knee.x, knee.y);
+    ctx.lineTo(foot.x, foot.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(112, 135, 205, .9)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(hip.x, hip.y);
+    ctx.lineTo(knee.x, knee.y);
+    ctx.lineTo(foot.x, foot.y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#e46b83";
+    ctx.beginPath();
+    ctx.arc(knee.x, knee.y, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#5669c9";
+    ctx.beginPath();
+    ctx.arc(foot.x, foot.y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawSpider() {
+    ctx.clearRect(0, 0, width, height);
+    legs.forEach(drawLeg);
+
+    ctx.save();
+    ctx.translate(body.x, body.y);
+    ctx.rotate(body.angle + Math.PI / 2);
+
+    ctx.fillStyle = "rgba(35, 45, 77, .96)";
+    ctx.strokeStyle = "#8b9bd4";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 7.5, 10.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#5368cf";
+    ctx.strokeStyle = "#aab6ed";
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 6.5, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f08a9a";
+    ctx.beginPath();
+    ctx.arc(-2.6, -2, 1.2, 0, Math.PI * 2);
+    ctx.arc(2.6, -2, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#8b9bd4";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-3, -8);
+    ctx.quadraticCurveTo(-8, -14, -10, -13);
+    ctx.moveTo(3, -8);
+    ctx.quadraticCurveTo(8, -14, 10, -13);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function frame(now) {
+    if (paused) return;
+    const dt = Math.min(0.04, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+
+    if (now - lastScan > config.scanInterval) {
+      scanWords();
+      lastScan = now;
+    }
+    updateBody(dt, now);
+    updateLegs(dt);
+    drawSpider();
+    frameId = requestAnimationFrame(frame);
+  }
+
+  function onVisibilityChange() {
+    paused = document.hidden;
+    lastFrame = performance.now();
+    if (!paused && !frameId) frameId = requestAnimationFrame(frame);
+    if (paused && frameId) {
+      cancelAnimationFrame(frameId);
+      frameId = 0;
+    }
+  }
+
+  function cleanup() {
+    cancelAnimationFrame(frameId);
+    window.removeEventListener("resize", resize);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    canvas.remove();
+    delete window.__devRoadmapSpider;
+  }
+
+  resize();
+  scanWords();
+  chooseGoal(performance.now());
+  window.addEventListener("resize", resize, { passive: true });
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  frameId = requestAnimationFrame(frame);
+
+  window.__devRoadmapSpider = { stop: cleanup };
+})();
