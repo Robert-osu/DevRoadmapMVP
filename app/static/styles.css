@@ -948,7 +948,7 @@
 }
 
 
-/* Review popup: natural height for short cards, internal scroll only at the height cap. */
+/* Review popup: natural card height; scrolling is enabled only for real vertical overflow. */
 #flashcard-panel {
   height: auto;
   max-height: min(360px, calc(100dvh - 80px));
@@ -968,6 +968,7 @@
 }
 #flashcard-panel .review-card {
   flex: 0 0 auto;
+  min-width: 0;
   min-height: 0;
   max-height: none;
   overflow: hidden;
@@ -979,6 +980,38 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+/* Keep imported answer markup inside the card instead of letting wide
+   inline elements, tables or long tokens escape its content box. */
+#flashcard-panel .review-answer,
+#flashcard-panel #review-answer-text {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#flashcard-panel #review-answer-text * {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#flashcard-panel #review-answer-text :is(pre, code) {
+  white-space: pre-wrap !important;
+  overflow-wrap: anywhere;
+}
+#flashcard-panel #review-answer-text table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+}
+#flashcard-panel #review-answer-text img,
+#flashcard-panel #review-answer-text video,
+#flashcard-panel #review-answer-text iframe {
+  max-width: 100% !important;
 }
 #flashcard-panel .review-show,
 #flashcard-panel .review-ratings {
