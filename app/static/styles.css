@@ -511,11 +511,6 @@
 /* Flashcard layout: one fixed card shell, one scroll viewport, fixed actions. */
 #flashcard-panel {
   width: min(300px, calc(100vw - 24px));
-  padding: 0;
-  overflow: visible;
-  background: transparent !important;
-  border: 0;
-  box-shadow: none;
 }
 #flashcard-panel .flashcard-panel-head {
   position: absolute;
@@ -550,7 +545,6 @@
   display: flex;
   flex: 0 0 auto;
   flex-direction: column;
-  align-self: center;
   width: 100%;
   height: min(500px, max(220px, calc(100dvh - 170px)));
   min-height: 0;
@@ -631,10 +625,7 @@
   width: 100%;
   padding: 0;
   gap: 6px;
-  background: transparent !important;
-  border: 0 !important;
-  box-shadow: none !important;
-}
+ }
 #flashcard-panel .rating-button {
   min-width: 0;
   min-height: 38px;
@@ -658,7 +649,6 @@
   padding: 0 5px;
   width: 100%;
   min-width: 0;
-  max-width: 100%;
   font-size: 14px;
   line-height: 1.6;
 }
