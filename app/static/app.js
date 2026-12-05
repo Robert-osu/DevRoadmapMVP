@@ -1,6 +1,6 @@
 const state = {
   topics: [], selected: null, flashcards: [], dueCards: [],
-  currentCard: null, answerShown: false, editingCardId: null, cardView: "collection"
+  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection"
 };
 const $ = (id) => document.getElementById(id);
 const stageOrder = ["Junior", "Middle", "Senior"];
@@ -695,11 +695,20 @@ $("flashcard-launcher").addEventListener("click",()=> {
 $("close-flashcards").addEventListener("click",closeFlashcardPanel);
 $("show-review-answer").addEventListener("click",()=>{
   state.answerShown = true;
+  state.ratingLockedUntil = Date.now() + 700;
+  const revealedCardId = state.currentCard?.id;
   renderReviewCard();
+
+  const ratingButtons = $("review-ratings").querySelectorAll("[data-rating]");
+  ratingButtons.forEach(button => button.disabled = true);
+  window.setTimeout(() => {
+    if (!state.answerShown || state.currentCard?.id !== revealedCardId) return;
+    ratingButtons.forEach(button => button.disabled = false);
+  }, 700);
 });
 $("review-ratings").addEventListener("click",async event=>{
   const button = event.target.closest("[data-rating]");
-  if (!button || button.disabled || !state.currentCard) return;
+  if (!button || button.disabled || !state.currentCard || Date.now() < state.ratingLockedUntil) return;
 
   const cardId = state.currentCard.id;
   const rating = button.dataset.rating;
