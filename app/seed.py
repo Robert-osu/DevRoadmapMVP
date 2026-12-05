@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 
 from .models import Topic
@@ -20,13 +21,65 @@ STAGE_NAMES = {
 }
 
 
+def load_curriculum(path: Path = CURRICULUM_PATH) -> dict:
+    with path.open("r", encoding="utf-8") as curriculum_file:
+        return json.load(curriculum_file)
+
+
+def migrate_topic_identity(db: Session) -> None:
+    """Add stable subject/topic keys and backfill existing topic rows safely."""
+    columns = {column["name"] for column in inspect(db.bind).get_columns("topics")}
+
+    if "subject_id" not in columns:
+        db.execute(text(
+            "ALTER TABLE topics ADD COLUMN subject_id VARCHAR(80) NOT NULL DEFAULT 'backend'"
+        ))
+    if "topic_key" not in columns:
+        db.execute(text(
+            "ALTER TABLE topics ADD COLUMN topic_key VARCHAR(120) NOT NULL DEFAULT ''"
+        ))
+
+    curriculum = load_curriculum()
+    topic_keys = {}
+    for stage_data in curriculum["stages"]:
+        stage_name = STAGE_NAMES.get(stage_data["id"])
+        if stage_name is None:
+            raise ValueError(f"Неизвестный этап обучения: {stage_data['id']}")
+        for topic_data in stage_data["topics"]:
+            lookup = (stage_name, topic_data["category"], topic_data["title"])
+            topic_keys[lookup] = topic_data["id"]
+
+    rows = db.execute(text(
+        "SELECT id, stage, category, title FROM topics"
+    )).mappings().all()
+
+    for row in rows:
+        lookup = (row["stage"], row["category"], row["title"])
+        topic_key = topic_keys.get(lookup, f"legacy-{row['id']}")
+        db.execute(
+            text(
+                "UPDATE topics SET subject_id = :subject_id, topic_key = :topic_key "
+                "WHERE id = :topic_id"
+            ),
+            {
+                "subject_id": curriculum["id"],
+                "topic_key": topic_key,
+                "topic_id": row["id"],
+            },
+        )
+
+    db.execute(text(
+        "CREATE UNIQUE INDEX IF NOT EXISTS uq_topics_subject_topic_key "
+        "ON topics (subject_id, topic_key)"
+    ))
+    db.commit()
+
+
 def seed_topics(db: Session):
     if db.query(Topic).count() > 0:
         return
 
-    with CURRICULUM_PATH.open("r", encoding="utf-8") as curriculum_file:
-        curriculum = json.load(curriculum_file)
-
+    curriculum = load_curriculum()
     for stage_data in curriculum["stages"]:
         stage = STAGE_NAMES.get(stage_data["id"])
         if stage is None:
@@ -35,6 +88,8 @@ def seed_topics(db: Session):
         for topic_data in stage_data["topics"]:
             db.add(
                 Topic(
+                    subject_id=curriculum["id"],
+                    topic_key=topic_data["id"],
                     stage=stage,
                     category=topic_data["category"],
                     title=topic_data["title"],
