@@ -125,6 +125,8 @@
 .secondary-button:hover{background:#f5f6ff;border-color:#d9defb;color:#5369dc}
 .secondary-button:disabled{opacity:.55;cursor:wait}
 .transfer-status{min-height:18px;margin:8px 0 0;color:#657181;font-size:11px;line-height:1.5}
+.transfer-progress{display:block;width:min(420px,100%);height:8px;margin:6px 0 10px;accent-color:#586bd6}
+.transfer-progress[hidden]{display:none}
 @media(max-width:700px){.card-transfer-actions{flex-wrap:wrap;justify-content:flex-end}}
 @media(max-width:480px){.card-transfer-actions{width:100%}.secondary-button{flex:1;padding:9px 7px;font-size:10px}}
 
