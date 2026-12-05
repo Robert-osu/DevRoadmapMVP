@@ -413,7 +413,7 @@ function formatTimeUntilNextCard() {
 }
 
 function applyReviewTextScale(element, kind) {
-  const length = (element.textContent || "").replace(/\\s+/g, " ").trim().length;
+  const length = (element.textContent || "").replace(/\s+/g, " ").trim().length;
   const size = kind === "question"
     ? (length < 55 ? "large" : length < 130 ? "medium" : "small")
     : (length < 90 ? "large" : length < 280 ? "medium" : "small");
