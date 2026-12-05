@@ -65,7 +65,7 @@
 
 
 /* Flashcard collection view */
-.cards-heading-actions{display:flex;align-items:center;gap:12px}
+.cards-heading-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}.cards-heading-actions .card-transfer-actions{margin-left:auto}
 .view-switch{display:flex;gap:3px;padding:3px;background:#eef0f4;border-radius:9px}
 .view-switch-button{border:0;background:transparent;color:#788292;padding:8px 11px;border-radius:7px;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
 .view-switch-button.active{background:#fff;color:#465bd0;box-shadow:0 1px 4px #1c243018}
