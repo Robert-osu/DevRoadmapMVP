@@ -50,10 +50,12 @@ def migrate_topic_identity(db: Session) -> None:
             topic_keys[lookup] = topic_data["id"]
 
     rows = db.execute(text(
-        "SELECT id, stage, category, title FROM topics"
+        "SELECT id, stage, category, title, topic_key FROM topics"
     )).mappings().all()
 
     for row in rows:
+        if row["topic_key"]:
+            continue
         lookup = (row["stage"], row["category"], row["title"])
         topic_key = topic_keys.get(lookup, f"legacy-{row['id']}")
         db.execute(
