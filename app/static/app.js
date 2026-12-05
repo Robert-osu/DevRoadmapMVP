@@ -1,5 +1,5 @@
 const state = {
-  topics: [], subjects: [], currentSubject: null, subjectId: "backend", selected: null, flashcards: [], dueCards: [], cardSummary: null,
+  topics: [], subjects: [], currentSubject: null, subjectId: "blank", selected: null, flashcards: [], dueCards: [], cardSummary: null,
   currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection"
 };
 const $ = (id) => document.getElementById(id);
@@ -199,7 +199,7 @@ async function loadSubjects() {
   const select = $("subject-select");
   select.innerHTML = state.subjects.map(subject => '<option value="'+esc(subject.id)+'">' + esc(subject.title) + '</option>').join("");
   if (!state.subjects.some(subject => subject.id === state.subjectId)) {
-    state.subjectId = state.subjects[0]?.id || "backend";
+    state.subjectId = state.subjects[0]?.id || "blank";
   }
   select.value = state.subjectId;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
