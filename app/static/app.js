@@ -43,8 +43,8 @@ const heroMosaic = $("hero-mosaic");
 const MOSAIC_COLS = Math.max(1, Number(getComputedStyle(heroMosaic).getPropertyValue("--mosaic-cols")) || 64);
 const MOSAIC_ROWS = 6;
 const mosaicCells = [];
-const mosaicTimeouts = [];
-let mosaicWaveTimer = null;
+let mosaicWaveCleanup = null;
+let lastMosaicWaveAt = 0;
 if (heroMosaic) {
   heroMosaic.style.setProperty("--mosaic-cols", MOSAIC_COLS);
   for (let col = 0; col < MOSAIC_COLS; col++) {
@@ -69,31 +69,38 @@ function updateHeroMosaic(percent) {
   });
 }
 function triggerHeroMosaicWave() {
-  if (!mosaicCells.length) return;
-  mosaicTimeouts.forEach(clearTimeout);
-  mosaicTimeouts.length = 0;
-  const active = mosaicCells.filter(cell => cell.classList.contains("is-filled"));
-  if (active.length < 4) return;
-  active.forEach(cell => cell.classList.remove("wave-1", "wave-2", "wave-3", "wave-4"));
-  const origin = active[Math.floor(Math.random() * active.length)];
+  if (!mosaicCells.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const now = performance.now();
+  if (now - lastMosaicWaveAt < 900) return;
+  lastMosaicWaveAt = now;
+  if (mosaicWaveCleanup) clearTimeout(mosaicWaveCleanup);
+
+  const origin = mosaicCells[Math.floor(Math.random() * mosaicCells.length)];
   const ox = Number(origin.dataset.col), oy = Number(origin.dataset.row);
-  active.forEach(cell => {
+  mosaicCells.forEach(cell => {
     const dx = Number(cell.dataset.col) - ox;
     const dy = Number(cell.dataset.row) - oy;
-    const delay = Math.hypot(dx, dy) * 42;
-    const schedule = (wait, add, remove) => mosaicTimeouts.push(setTimeout(() => {
-      if (remove) cell.classList.remove(remove);
-      if (add) cell.classList.add(add);
-    }, delay + wait));
-    schedule(0, "wave-1");
-    schedule(150, "wave-2", "wave-1");
-    schedule(290, "wave-3", "wave-2");
-    schedule(470, "wave-4", "wave-3");
-    schedule(700, null, "wave-4");
+    cell.style.setProperty("--wave-delay", `${Math.hypot(dx, dy) * 18}ms`);
+    cell.classList.remove("wave-active");
   });
+  void heroMosaic.offsetWidth;
+  mosaicCells.forEach(cell => cell.classList.add("wave-active"));
+  mosaicWaveCleanup = setTimeout(() => {
+    mosaicCells.forEach(cell => {
+      cell.classList.remove("wave-active");
+      cell.style.removeProperty("--wave-delay");
+    });
+    mosaicWaveCleanup = null;
+  }, 2400);
 }
-if (heroMosaic && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  mosaicWaveTimer = setInterval(triggerHeroMosaicWave, 8500);
+if (heroMosaic) {
+  heroMosaic.addEventListener("click", triggerHeroMosaicWave);
+  heroMosaic.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      triggerHeroMosaicWave();
+    }
+  });
 }
 function renderProgress(progress) {
   $("progress-details").innerHTML = stageOrder.map(stage => {
