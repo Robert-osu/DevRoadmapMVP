@@ -27,10 +27,13 @@
           <div class="hero-topline"><div class="eyebrow light">BACKEND DEVELOPER · ПУТЬ ДО SENIOR</div></div>
           <div class="hero-level-row"><h2 id="current-stage">Junior</h2><span id="current-stage-count">0 из 5 проверено</span></div>
           <p>Закрепляй инженерные концепции на реальном проекте Mine3d.</p>
-          <label class="current-subject-control" for="subject-select">
+          <div class="current-subject-control">
             <span>Область изучения</span>
-            <select id="subject-select" aria-label="Выбрать область изучения"></select>
-          </label>
+            <div class="subject-picker">
+              <select id="subject-select" aria-label="Выбрать область изучения"></select>
+              <button id="add-subject" class="add-subject-button" type="button" aria-label="Добавить область изучения" title="Добавить область изучения">+</button>
+            </div>
+          </div>
         </div>
         <div class="hero-current-progress"><strong id="overall-percent">0%</strong><span>общий прогресс</span></div>
       </div>
@@ -38,7 +41,7 @@
     </section>
     <section class="content-section" id="roadmap-view">
       <div class="section-heading"><div><div class="eyebrow">LEARNING PATH</div><h2>Компетенции</h2></div>
-        <div class="roadmap-filters"><div class="subject-picker"><select id="subject-select" aria-label="Область изучения"></select><button id="add-subject" class="add-subject-button" type="button" aria-label="Добавить область изучения" title="Добавить область изучения">+</button></div><select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
+        <div class="roadmap-filters"><select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
       </div>
       <div id="topic-list" class="topic-list"><div class="loading">Загружаем roadmap…</div></div>
     </section>
