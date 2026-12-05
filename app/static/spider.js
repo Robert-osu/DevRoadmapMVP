@@ -361,11 +361,21 @@
       (config.upperLeg ** 2 + reach ** 2 - config.lowerLeg ** 2) / (2 * config.upperLeg * reach),
       -1, 1
     );
-    const angle = base + side * Math.acos(cosine);
-    const knee = {
+    const bend = Math.acos(cosine);
+    const lateralX = -Math.sin(body.angle) * side;
+    const lateralY = Math.cos(body.angle) * side;
+    const candidates = [base + bend, base - bend].map(angle => ({
       x: hip.x + Math.cos(angle) * config.upperLeg,
       y: hip.y + Math.sin(angle) * config.upperLeg
-    };
+    }));
+    const midpoint = { x: (hip.x + foot.x) * 0.5, y: (hip.y + foot.y) * 0.5 };
+    // Choose the knee on this leg's outer side, independent of whether
+    // the leg points forward or backward.
+    const knee = candidates.reduce((best, candidate) => {
+      const score = (candidate.x - midpoint.x) * lateralX +
+        (candidate.y - midpoint.y) * lateralY;
+      return !best || score > best.score ? { point: candidate, score } : best;
+    }, null).point;
 
     // Give the joints a raised, toward-the-viewer silhouette instead of
     // letting the knees fan sideways in the flat canvas projection.
