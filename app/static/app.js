@@ -381,11 +381,21 @@ let reviewOverflowFrame = 0;
 
 function updateReviewCardOverflow() {
   const card = $("review-card");
-  if (!card) return;
+  if (!card || $("flashcard-panel").classList.contains("hidden")) return;
 
+  // Measure the card at its natural content height, not while a previous
+  // scroll constraint or flex shrink is affecting its layout.
   card.classList.remove("is-scrollable");
+  const previousMaxHeight = card.style.maxHeight;
+  const previousOverflowY = card.style.overflowY;
+  card.style.maxHeight = "none";
+  card.style.overflowY = "visible";
+  const naturalHeight = card.scrollHeight;
+  card.style.maxHeight = previousMaxHeight;
+  card.style.overflowY = previousOverflowY;
+
   const maxHeight = Math.min(260, window.innerHeight - 180);
-  if (maxHeight > 0 && card.scrollHeight > maxHeight + 1) {
+  if (maxHeight > 0 && naturalHeight > maxHeight + 1) {
     card.classList.add("is-scrollable");
   }
 }
