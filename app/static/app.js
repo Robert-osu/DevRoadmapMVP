@@ -1,5 +1,5 @@
 const state = {
-  topics: [], selected: null, flashcards: [], dueCards: [],
+  topics: [], selected: null, flashcards: [], dueCards: [], cardSummary: null,
   currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection"
 };
 const $ = (id) => document.getElementById(id);
@@ -105,7 +105,33 @@ document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEv
   $("page-title").textContent = ({roadmap:"Твой roadmap",practice:"Практика на Mine3d",progress:"Твой прогресс",cards:"Карточки"})[view];
   if (view === "cards") renderFlashcardManager();
 }));
+function renderFlashcardStats(summary) {
+  const container = $("flashcard-stats");
+  if (!summary) {
+    container.innerHTML = '<div class="flashcard-stats-loading">Статистика пока недоступна</div>';
+    return;
+  }
+  const total = summary.total || 0;
+  const mastered = summary.mastered || 0;
+  const due = summary.due || 0;
+  const learning = summary.learning || 0;
+  const percent = total ? Math.round(mastered / total * 100) : 0;
+  container.innerHTML =
+    '<div class="flashcard-stats-head"><div><span class="eyebrow">ТВОЯ КОЛОДА</span><div class="flashcard-stats-total">'+total+' <span>карточек всего</span></div></div><div class="flashcard-stats-percent"><b>'+percent+'%</b><span>освоено</span></div></div>'+
+    '<div class="flashcard-stats-track" role="img" aria-label="Освоено '+percent+' процентов">'+
+      '<i class="stats-mastered" style="width:'+(total ? mastered/total*100 : 0)+'%"></i>'+
+      '<i class="stats-due" style="width:'+(total ? due/total*100 : 0)+'%"></i>'+
+      '<i class="stats-learning" style="width:'+(total ? learning/total*100 : 0)+'%"></i>'+
+    '</div>'+
+    '<div class="flashcard-stats-grid">'+
+      '<div class="flashcard-stat stat-mastered"><span class="stat-dot"></span><div><b>'+mastered+'</b><span>Запомнил</span></div></div>'+
+      '<div class="flashcard-stat stat-due"><span class="stat-dot"></span><div><b>'+due+'</b><span>К повторению</span></div></div>'+
+      '<div class="flashcard-stat stat-learning"><span class="stat-dot"></span><div><b>'+learning+'</b><span>В процессе</span></div></div>'+
+    '</div>'+
+    '<div class="flashcard-stats-foot">Сегодня повторено: <b>'+ (summary.reviewed_today || 0) +'</b></div>';
+}
 function renderFlashcardManager() {
+  renderFlashcardStats(state.cardSummary);
   const list = $("flashcard-manager-list");
   list.classList.toggle("collection-view", state.cardView === "collection");
   list.classList.toggle("list-view", state.cardView === "list");
@@ -415,12 +441,15 @@ function closeFlashcardPanel() {
 }
 
 async function refreshFlashcards() {
-  const [cards, due] = await Promise.all([
+  const [cards, due, summary] = await Promise.all([
     api("/api/flashcards"),
-    api("/api/flashcards/due")
+    api("/api/flashcards/due"),
+    api("/api/flashcards/summary")
   ]);
   state.flashcards = cards;
   state.dueCards = due;
+  state.cardSummary = summary;
+  renderFlashcardStats(summary);
   $("flashcard-due-count").textContent = due.length;
   if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
     state.currentCard = due[0] || null;
