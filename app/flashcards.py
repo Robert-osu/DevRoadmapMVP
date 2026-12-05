@@ -66,14 +66,8 @@ def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def to_output(card: Flashcard, db: Session) -> FlashcardOut:
-    topic = db.get(Topic, card.topic_id) if card.topic_id else None
+def _to_output(card: Flashcard, topic: Topic | None, review_count: int) -> FlashcardOut:
     fsrs_card = Card.from_json(card.fsrs_data)
-    review_count = (
-        db.query(func.count(FlashcardReview.id))
-        .filter(FlashcardReview.flashcard_id == card.id)
-        .scalar()
-    )
     media_data = json.loads(card.media_json or "[]")
     if isinstance(media_data, list):
         media_front_urls, media_back_urls = [], media_data
@@ -106,6 +100,50 @@ def to_output(card: Flashcard, db: Session) -> FlashcardOut:
         created_at=datetime.fromisoformat(card.created_at),
     )
 
+
+def to_output(card: Flashcard, db: Session) -> FlashcardOut:
+    topic = db.get(Topic, card.topic_id) if card.topic_id else None
+    review_count = (
+        db.query(func.count(FlashcardReview.id))
+        .filter(FlashcardReview.flashcard_id == card.id)
+        .scalar()
+    )
+    return _to_output(card, topic, review_count or 0)
+
+
+def to_output_many(cards: list[Flashcard], db: Session) -> list[FlashcardOut]:
+    if not cards:
+        return []
+
+    topic_ids = {card.topic_id for card in cards if card.topic_id is not None}
+    topics = (
+        db.query(Topic)
+        .filter(Topic.id.in_(topic_ids))
+        .all()
+        if topic_ids else []
+    )
+    topics_by_id = {topic.id: topic for topic in topics}
+
+    card_ids = [card.id for card in cards]
+    review_rows = (
+        db.query(
+            FlashcardReview.flashcard_id,
+            func.count(FlashcardReview.id).label("review_count"),
+        )
+        .filter(FlashcardReview.flashcard_id.in_(card_ids))
+        .group_by(FlashcardReview.flashcard_id)
+        .all()
+    )
+    review_counts = {card_id: count for card_id, count in review_rows}
+
+    return [
+        _to_output(
+            card,
+            topics_by_id.get(card.topic_id),
+            review_counts.get(card.id, 0),
+        )
+        for card in cards
+    ]
 
 def normalize_anki_breaks(value: str) -> str:
     """Remove all imported visual separators; spacing is controlled by our UI."""
@@ -802,7 +840,7 @@ def due_flashcards(
         .limit(limit)
         .all()
     )
-    return [to_output(card, db) for card in cards]
+    return to_output_many(cards, db)
 
 
 @router.get("", response_model=list[FlashcardOut])
