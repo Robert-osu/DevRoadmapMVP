@@ -51,8 +51,10 @@ function renderProgress(progress) {
   const current = progress.stages[currentStage];
   $("current-stage").textContent = currentStage;
   $("current-stage-count").textContent = current.verified+" из "+current.total+" проверено";
-  $("overall-percent").textContent = progress.percent+"%";
-  $("overall-bar").style.width = progress.percent+"%";
+  const overallPercent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
+  $("overall-percent").textContent = overallPercent+"%";
+  $("overall-bar").style.width = overallPercent+"%";
+  document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
 }
 async function refresh() {
   const [topics, progress] = await Promise.all([api("/api/topics"), api("/api/progress")]);
