@@ -323,7 +323,6 @@
 .card-zoom-content img { max-height: 72vh; }
 .collection-card-question img { max-height: 125px; }
 
-/* Keep the flashcard surface fully opaque above the roadmap */
 /* Balanced Cyrillic and Latin typography in floating study cards */
 #flashcard-panel .review-card,
 #flashcard-panel .review-card *{
