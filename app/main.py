@@ -6,6 +6,7 @@ from sqlalchemy import inspect, text
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
+from pydantic import BaseModel, Field, field_validator
 
 from .database import Base, SessionLocal, engine, get_db
 from . import models
@@ -42,6 +43,24 @@ app.mount("/anki-media", StaticFiles(directory=ANKI_MEDIA_DIR), name="anki-media
 app.include_router(flashcards_router)
 
 
+class SubjectCreate(BaseModel):
+    title: str = Field(min_length=2, max_length=80)
+    description: str = Field(default="", max_length=300)
+
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("Название должно содержать минимум 2 символа")
+        return value
+
+    @field_validator("description")
+    @classmethod
+    def clean_description(cls, value: str) -> str:
+        return value.strip()
+
+
 @app.get("/", include_in_schema=False)
 def index():
     return FileResponse(BASE_DIR / "static" / "index.html")
@@ -68,6 +87,45 @@ def list_subjects():
             "version": curriculum.get("version", 1),
         })
     return subjects
+
+
+@app.post("/api/subjects", status_code=201)
+def create_subject(payload: SubjectCreate):
+    subjects_dir = BASE_DIR.parent / "data" / "subjects"
+    subjects_dir.mkdir(parents=True, exist_ok=True)
+
+    existing_titles = set()
+    for curriculum_path in subjects_dir.glob("*.json"):
+        if curriculum_path.name.startswith("_"):
+            continue
+        try:
+            with curriculum_path.open("r", encoding="utf-8") as curriculum_file:
+                existing_titles.add(json.load(curriculum_file).get("title", "").casefold())
+        except (OSError, json.JSONDecodeError):
+            continue
+
+    if payload.title.casefold() in existing_titles:
+        raise HTTPException(status_code=409, detail="Область с таким названием уже существует")
+
+    subject_id = f"subject-{uuid.uuid4().hex[:10]}"
+    curriculum = {
+        "id": subject_id,
+        "title": payload.title,
+        "description": payload.description,
+        "version": 1,
+        "stages": [],
+    }
+    curriculum_path = subjects_dir / f"{subject_id}.json"
+    with curriculum_path.open("x", encoding="utf-8") as curriculum_file:
+        json.dump(curriculum, curriculum_file, ensure_ascii=False, indent=2)
+        curriculum_file.write("\n")
+
+    return {
+        "id": subject_id,
+        "title": payload.title,
+        "description": payload.description,
+        "version": 1,
+    }
 
 
 @app.get("/api/topics", response_model=list[TopicOut])
