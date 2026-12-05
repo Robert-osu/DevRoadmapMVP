@@ -23,6 +23,7 @@
 
   const config = {
     bodySpeed: 82,
+    maxTurnSpeed: 1.45,
     bodyRadius: 10,
     upperLeg: 31,
     lowerLeg: 39,
@@ -265,7 +266,9 @@
     if (Math.hypot(body.vx, body.vy) > 4) {
       const targetAngle = Math.atan2(body.vy, body.vx);
       let delta = Math.atan2(Math.sin(targetAngle - body.angle), Math.cos(targetAngle - body.angle));
-      body.angle += delta * (1 - Math.exp(-dt * 4));
+      // Limit angular velocity so the body cannot snap toward a new heading.
+      const turnAmount = clamp(delta * (1 - Math.exp(-dt * 3)), -config.maxTurnSpeed * dt, config.maxTurnSpeed * dt);
+      body.angle += turnAmount;
     }
   }
 
