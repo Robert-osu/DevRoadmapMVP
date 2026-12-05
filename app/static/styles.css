@@ -825,35 +825,58 @@
 }
 
 
-/* Overall progress stays pinned where the project link used to be. */
-.overall-progress-fixed {
+/* Keep the Mine3d project link pinned to the viewport. */
+.github-link--fixed {
   position: fixed;
   top: 14px;
   right: 18px;
   z-index: 100;
+  font-size: 11px;
+  padding: 8px 11px;
+  box-shadow: 0 3px 12px rgba(28,36,48,.12);
+}
+@media(max-width:560px) {
+  .github-link--fixed {
+    top: 10px;
+    right: 10px;
+    font-size: 10px;
+    padding: 7px 9px;
+  }
+}
+
+/* Overall progress sits inside the hero text panel. */
+.hero-current {
   display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.hero-current-copy { min-width: 0; }
+.hero-current-progress {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   min-width: 58px;
-  min-height: 38px;
-  padding: 5px 11px;
-  border: 1px solid rgba(83,105,220,.22);
-  border-radius: 9px;
-  background: rgba(255,255,255,.94);
-  color: #5369dc;
-  box-shadow: 0 3px 12px rgba(28,36,48,.12);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  font: 800 17px Manrope, sans-serif;
+  padding-left: 15px;
+  border-left: 1px solid rgba(220,230,255,.2);
+  text-align: center;
+}
+.hero-current-progress strong {
+  font: 800 25px Manrope, sans-serif;
+  line-height: 1.1;
+  color: #fff;
   font-variant-numeric: tabular-nums;
 }
+.hero-current-progress span {
+  margin-top: 4px;
+  color: #c3cce1;
+  font-size: 9px;
+  white-space: nowrap;
+}
 @media(max-width:560px) {
-  .overall-progress-fixed {
-    top: 10px;
-    right: 10px;
-    min-width: 48px;
-    min-height: 32px;
-    padding: 4px 8px;
-    font-size: 14px;
-  }
+  .hero-current { gap: 8px; }
+  .hero-current-progress { min-width: 42px; padding-left: 8px; }
+  .hero-current-progress strong { font-size: 17px; }
+  .hero-current-progress span { font-size: 8px; }
 }
