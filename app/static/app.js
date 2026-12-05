@@ -250,17 +250,20 @@ $("export-flashcards").addEventListener("click", async () => {
   status.textContent = "Подготавливаем экспорт…";
   try {
     const response = await fetch("/api/flashcards/export/anki");
-    if (!response.ok) throw new Error("Не удалось экспортировать карточки");
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.detail || "Не удалось экспортировать колоду Anki");
+    }
     const blob = await response.blob();
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "devroadmap-anki.txt";
+    link.download = "devroadmap-anki.apkg";
     document.body.appendChild(link);
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    status.textContent = "Экспорт готов. Файл совместим с импортом Anki.";
+    status.textContent = "Колода Anki (.apkg) готова. Импортируй её в Anki.";
   } catch (error) {
     status.textContent = error.message;
   } finally {
