@@ -28,6 +28,9 @@
     lowerLeg: 39,
     stepDistance: 25,
     stepDuration: 0.19,
+    stepLeadSeconds: 0.3,
+    stepLeadFraction: 0.3,
+    stepPlacementFraction: 0.85,
     scanInterval: 850,
     maxWords: 900
   };
@@ -192,6 +195,34 @@
     };
   }
 
+  function stepTarget(leg) {
+    const hip = hipFor(leg);
+    const ideal = idealFoot(leg);
+    const lead = {
+      x: body.vx * config.stepLeadSeconds,
+      y: body.vy * config.stepLeadSeconds
+    };
+    const leadLength = Math.hypot(lead.x, lead.y);
+    const maxLead = leg.length * config.stepLeadFraction;
+    if (leadLength > maxLead && leadLength > 0) {
+      const scale = maxLead / leadLength;
+      lead.x *= scale;
+      lead.y *= scale;
+    }
+
+    const target = { x: ideal.x + lead.x, y: ideal.y + lead.y };
+    const dx = target.x - hip.x;
+    const dy = target.y - hip.y;
+    const reach = Math.hypot(dx, dy);
+    const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
+    if (reach > maxReach && reach > 0) {
+      const scale = maxReach / reach;
+      target.x = hip.x + dx * scale;
+      target.y = hip.y + dy * scale;
+    }
+    return target;
+  }
+
   legs.forEach(leg => {
     const foot = idealFoot(leg);
     leg.foot = { ...foot };
@@ -285,8 +316,13 @@
       if (!overextended && !urgent && !ordinaryStep) continue;
 
       const exclude = leg.anchor || leg.lastAnchor;
-      const candidate = nearestWord(ideal, leg.length * 0.55, exclude);
-      const target = candidate && distance(candidate, leg.foot) > 14 ? candidate : ideal;
+      const desired = stepTarget(leg);
+      const candidate = nearestWord(desired, leg.length * 0.55, exclude);
+      const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
+      const candidateReachable = candidate && distance(candidate, hip) <= maxReach;
+      const target = candidateReachable && distance(candidate, leg.foot) > 14
+        ? candidate
+        : desired;
       startStep(leg, target, overextended || urgent);
       steppingCount++;
     }
