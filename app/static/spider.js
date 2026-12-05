@@ -106,10 +106,21 @@
     }
   }
 
-  function nearestWord(point, maxDistance) {
+  function sameWord(a, b) {
+    if (!a || !b || !a.range || !b.range) return false;
+    const x = a.range;
+    const y = b.range;
+    return x.startContainer === y.startContainer &&
+      x.startOffset === y.startOffset &&
+      x.endContainer === y.endContainer &&
+      x.endOffset === y.endOffset;
+  }
+
+  function nearestWord(point, maxDistance, exclude) {
     let best = null;
     let bestDistance = maxDistance;
     for (const word of words) {
+      if (exclude && sameWord(word, exclude)) continue;
       const d = distance(point, word);
       if (d < bestDistance) {
         best = word;
@@ -243,8 +254,11 @@
       const shouldStep = drift > config.stepDistance || stretch > leg.length * 0.94;
       if (!shouldStep || activeGroups[leg.group] > 0 || activeGroups[1 - leg.group] > 1) continue;
 
-      const candidate = nearestWord(ideal, leg.length * 0.9);
-      startStep(leg, candidate || ideal);
+      // Do not let a stepping foot re-plant on the exact same word.
+      // Otherwise a nearby anchor can be selected repeatedly and look glued.
+      const candidate = nearestWord(ideal, leg.length * 0.9, leg.anchor);
+      const target = candidate && distance(candidate, leg.foot) > 14 ? candidate : ideal;
+      startStep(leg, target);
       activeGroups[leg.group]++;
     }
   }
