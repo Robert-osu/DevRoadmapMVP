@@ -951,7 +951,7 @@
 /* Review popup: natural card height; scrolling is enabled only for real vertical overflow. */
 #flashcard-panel {
   height: auto;
-  max-height: min(360px, calc(100dvh - 80px));
+  max-height: min(500px, calc(100dvh - 48px));
   min-height: 0;
   overflow: hidden;
 }
@@ -968,9 +968,11 @@
 }
 #flashcard-panel .review-card {
   flex: 0 0 auto;
-  align-self: stretch;
+  align-self: center;
+  width: min(300px, 100%);
   min-width: 0;
-  min-height: 190px !important;
+  min-height: 380px !important;
+  aspect-ratio: 3 / 4;
   box-sizing: border-box;
   max-height: none;
   overflow: hidden;
@@ -978,7 +980,7 @@
 }
 #flashcard-panel .review-card.is-scrollable {
   flex-shrink: 1;
-  max-height: min(260px, calc(100dvh - 180px));
+  max-height: min(380px, calc(100dvh - 160px));
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
