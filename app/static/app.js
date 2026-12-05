@@ -394,7 +394,7 @@ function updateReviewCardOverflow() {
   card.style.maxHeight = previousMaxHeight;
   card.style.overflowY = previousOverflowY;
 
-  const maxHeight = Math.min(260, window.innerHeight - 180);
+  const maxHeight = Math.min(380, window.innerHeight - 160);
   if (maxHeight > 0 && naturalHeight > maxHeight + 1) {
     card.classList.add("is-scrollable");
   }
