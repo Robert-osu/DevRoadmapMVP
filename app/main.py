@@ -1,21 +1,43 @@
 from pathlib import Path
+import uuid
 from fastapi import Depends, FastAPI, HTTPException
+from sqlalchemy import inspect, text
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
-from .database import Base, engine, get_db
+from .database import Base, SessionLocal, engine, get_db
+from . import models
+from .flashcards import router as flashcards_router
 from .models import Topic
 from .schemas import TopicOut, TopicUpdate
 from .seed import seed_topics
 
 BASE_DIR = Path(__file__).resolve().parent
+ANKI_MEDIA_DIR = BASE_DIR.parent / "data" / "anki_media"
+ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 Base.metadata.create_all(bind=engine)
-with next(get_db()) as db:
+flashcard_columns = {column["name"] for column in inspect(engine).get_columns("flashcards")}
+with engine.begin() as connection:
+    if "difficulty" not in flashcard_columns:
+        connection.execute(text("ALTER TABLE flashcards ADD COLUMN difficulty VARCHAR(20) NOT NULL DEFAULT 'medium'"))
+    if "rarity" not in flashcard_columns:
+        connection.execute(text("ALTER TABLE flashcards ADD COLUMN rarity VARCHAR(20) NOT NULL DEFAULT 'common'"))
+    if "external_id" not in flashcard_columns:
+        connection.execute(text("ALTER TABLE flashcards ADD COLUMN external_id VARCHAR(36)"))
+    if "media_json" not in flashcard_columns:
+        connection.execute(text("ALTER TABLE flashcards ADD COLUMN media_json TEXT NOT NULL DEFAULT '[]'"))
+    missing_external_ids = connection.execute(text("SELECT id FROM flashcards WHERE external_id IS NULL OR external_id = ''")).scalars().all()
+    for card_id in missing_external_ids:
+        connection.execute(text("UPDATE flashcards SET external_id = :external_id WHERE id = :card_id"), {"external_id": str(uuid.uuid4()), "card_id": card_id})
+    connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_flashcards_external_id ON flashcards (external_id)"))
+with SessionLocal() as db:
     seed_topics(db)
 
-app = FastAPI(title="DevRoadmap API", version="0.1.0", description="Персональный backend roadmap с практикой на Mine3d")
+app = FastAPI(title="DevRoadmap API", version="0.2.0", description="Персональный backend roadmap с практикой на Mine3d")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+app.mount("/anki-media", StaticFiles(directory=ANKI_MEDIA_DIR), name="anki-media")
+app.include_router(flashcards_router)
 
 
 @app.get("/", include_in_schema=False)

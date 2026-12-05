@@ -1,4 +1,7 @@
-const state = { topics: [], selected: null };
+const state = {
+  topics: [], selected: null, flashcards: [], dueCards: [], cardSummary: null,
+  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection"
+};
 const $ = (id) => document.getElementById(id);
 const stageOrder = ["Junior", "Middle", "Senior"];
 const statusLabels = {not_started:"Не начато", learning:"Изучаю", practice:"Практикую", verified:"Проверено"};
@@ -12,17 +15,11 @@ async function api(path, options={}) {
     const detail = await response.json().catch(()=>({detail:"Ошибка запроса"}));
     throw new Error(detail.detail || "Ошибка запроса");
   }
+  if (response.status === 204) return null;
   return response.json();
 }
 function esc(value="") {
   return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-function renderStageCards(progress) {
-  $("stage-cards").innerHTML = stageOrder.map(stage => {
-    const item = progress.stages[stage];
-    const percent = item.total ? Math.round(item.verified/item.total*100) : 0;
-    return '<article class="stage-card"><div class="stage-top"><h3>'+stage+'</h3><span class="count">'+item.verified+'/'+item.total+' проверено</span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div><p>'+percent+'% подтверждено практикой</p></article>';
-  }).join("");
 }
 function topicCard(t, index) {
   return '<article class="topic-card" data-id="'+t.id+'"><div class="topic-number">'+String(index+1).padStart(2,"0")+'</div><div class="topic-main"><h3>'+esc(t.title)+'</h3><p>'+esc(t.description)+'</p></div><div class="topic-meta"><span class="category">'+esc(t.category)+'</span><span class="status '+t.status+'">'+statusLabels[t.status]+'</span></div></article>';
@@ -42,18 +39,103 @@ function renderPractice() {
   $("practice-list").innerHTML = topics.map((t,i)=>topicCard(t,i)).join("");
   $("practice-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
+const heroMosaic = $("hero-mosaic");
+const MOSAIC_COLS = Math.max(1, Number(getComputedStyle(heroMosaic).getPropertyValue("--mosaic-cols")) || 64);
+const MOSAIC_ROWS = 6;
+const mosaicCells = [];
+let mosaicWaveTimer = null;
+let lastMosaicWaveAt = 0;
+if (heroMosaic) {
+  heroMosaic.style.setProperty("--mosaic-cols", MOSAIC_COLS);
+  for (let col = 0; col < MOSAIC_COLS; col++) {
+    for (let row = 0; row < MOSAIC_ROWS; row++) {
+      const cell = document.createElement("span");
+      cell.className = "mosaic-cell";
+      cell.dataset.col = col;
+      cell.dataset.row = row;
+      heroMosaic.appendChild(cell);
+      mosaicCells.push(cell);
+    }
+  }
+}
+function updateHeroMosaic(percent) {
+  const progress = Math.max(0, Math.min(100, Number(percent) || 0));
+  const filledColumns = progress / 100 * MOSAIC_COLS;
+  mosaicCells.forEach(cell => {
+    const col = Number(cell.dataset.col);
+    const amount = Math.max(0, Math.min(1, filledColumns - col));
+    cell.classList.toggle("is-filled", amount > 0);
+    cell.style.setProperty("--fill-opacity", amount > 0 ? String(.35 + amount * .47) : ".45");
+  });
+}
+function triggerHeroMosaicWave(originCell = null) {
+  if (!mosaicCells.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const now = performance.now();
+  if (now - lastMosaicWaveAt < 300) return;
+  lastMosaicWaveAt = now;
+
+  const origin = originCell || mosaicCells[Math.floor(Math.random() * mosaicCells.length)];
+  const ox = Number(origin.dataset.col), oy = Number(origin.dataset.row);
+  const layer = document.createElement("div");
+  layer.className = "mosaic-wave-layer";
+  layer.setAttribute("aria-hidden", "true");
+  const fragment = document.createDocumentFragment();
+  let longestDelay = 0;
+
+  mosaicCells.forEach(sourceCell => {
+    const col = Number(sourceCell.dataset.col);
+    const row = Number(sourceCell.dataset.row);
+    const delay = Math.hypot(col - ox, row - oy) * 34;
+    longestDelay = Math.max(longestDelay, delay);
+
+    const cell = document.createElement("span");
+    cell.className = "mosaic-wave-cell";
+    if (sourceCell.classList.contains("is-filled")) cell.classList.add("is-filled");
+    cell.style.setProperty("--wave-delay", delay + "ms");
+    cell.style.gridColumn = String(col + 1);
+    cell.style.gridRow = String(row + 1);
+    fragment.appendChild(cell);
+  });
+
+  layer.appendChild(fragment);
+  heroMosaic.appendChild(layer);
+  window.setTimeout(() => layer.remove(), longestDelay + 760);
+}
+if (heroMosaic) {
+  heroMosaic.addEventListener("click", event => {
+    const cell = event.target.closest(".mosaic-cell");
+    triggerHeroMosaicWave(cell && heroMosaic.contains(cell) ? cell : null);
+  });
+  heroMosaic.addEventListener("keydown", event => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      triggerHeroMosaicWave();
+    }
+  });
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    mosaicWaveTimer = setInterval(() => triggerHeroMosaicWave(), 8500);
+  }
+}
 function renderProgress(progress) {
   $("progress-details").innerHTML = stageOrder.map(stage => {
     const p = progress.stages[stage], percent = p.total ? Math.round(p.verified/p.total*100) : 0;
     return '<div class="progress-row"><div class="progress-row-head"><span>'+stage+'</span><span>'+p.verified+' из '+p.total+' <small>· '+percent+'%</small></span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div></div>';
   }).join("");
-  $("overall-percent").textContent = progress.percent+"%";
-  $("overall-bar").style.width = progress.percent+"%";
+  const currentStage = stageOrder.find(stage => {
+    const item = progress.stages[stage];
+    return item.total > 0 && item.verified < item.total;
+  }) || [...stageOrder].reverse().find(stage => progress.stages[stage].total > 0) || stageOrder[0];
+  const current = progress.stages[currentStage];
+  $("current-stage").textContent = currentStage;
+  $("current-stage-count").textContent = current.verified+" из "+current.total+" проверено";
+  const overallPercent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
+  $("overall-percent").textContent = overallPercent+"%";
+  document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
+  updateHeroMosaic(overallPercent);
 }
 async function refresh() {
   const [topics, progress] = await Promise.all([api("/api/topics"), api("/api/progress")]);
   state.topics = topics;
-  renderStageCards(progress);
   renderTopics();
   renderPractice();
   renderProgress(progress);
@@ -94,12 +176,725 @@ $("save-topic").addEventListener("click", async () => {
   }
 });
 $("stage-filter").addEventListener("change", renderTopics);
-document.querySelectorAll(".nav-item").forEach(button => button.addEventListener("click",()=>{
+document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click",()=>{
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b===button));
   const view = button.dataset.view;
-  ["roadmap","practice","progress"].forEach(name=>$(name+"-view").classList.toggle("hidden",name!==view));
-  $("page-title").textContent = ({roadmap:"Твой roadmap",practice:"Практика на Mine3d",progress:"Твой прогресс"})[view];
+  ["roadmap","practice","progress","cards"].forEach(name=>$(name+"-view").classList.toggle("hidden",name!==view));
+  if (view === "cards") renderFlashcardManager();
 }));
+function renderFlashcardStats(summary) {
+  const container = $("flashcard-stats");
+  if (!summary) {
+    container.innerHTML = '<div class="flashcard-stats-loading">Статистика пока недоступна</div>';
+    return;
+  }
+  const total = summary.total || 0;
+  const mastered = summary.mastered || 0;
+  const due = summary.due || 0;
+  const learning = summary.learning || 0;
+  const percent = total ? Math.round(mastered / total * 100) : 0;
+  container.innerHTML =
+    '<div class="flashcard-stats-head"><div><span class="eyebrow">ТВОЯ КОЛОДА</span><div class="flashcard-stats-total">'+total+' <span>карточек всего</span></div></div><div class="flashcard-stats-percent"><b>'+percent+'%</b><span>освоено</span></div></div>'+
+    '<div class="flashcard-stats-track" role="img" aria-label="Освоено '+percent+' процентов">'+
+      '<i class="stats-mastered" style="width:'+(total ? mastered/total*100 : 0)+'%"></i>'+
+      '<i class="stats-due" style="width:'+(total ? due/total*100 : 0)+'%"></i>'+
+      '<i class="stats-learning" style="width:'+(total ? learning/total*100 : 0)+'%"></i>'+
+    '</div>'+
+    '<div class="flashcard-stats-grid">'+
+      '<div class="flashcard-stat stat-mastered"><span class="stat-dot"></span><div><b>'+mastered+'</b><span>Запомнил</span></div></div>'+
+      '<div class="flashcard-stat stat-due"><span class="stat-dot"></span><div><b>'+due+'</b><span>В очереди</span></div></div>'+
+      '<div class="flashcard-stat stat-learning"><span class="stat-dot"></span><div><b>'+learning+'</b><span>В процессе</span></div></div>'+
+    '</div>'+
+    '<div class="flashcard-stats-foot">Новых: <b>'+ (summary.new || 0) +'</b> · Сегодня повторено: <b>'+ (summary.reviewed_today || 0) +'</b></div>';
+}
+function renderFlashcardManager() {
+  renderFlashcardStats(state.cardSummary);
+  const list = $("flashcard-manager-list");
+  list.classList.toggle("collection-view", state.cardView === "collection");
+  list.classList.toggle("list-view", state.cardView === "list");
+  document.querySelectorAll("[data-card-view]").forEach(button => {
+    const active = button.dataset.cardView === state.cardView;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  if (!state.flashcards.length) {
+    list.innerHTML = '<div class="empty">Пока нет карточек. Создай первую — она появится в повторении.</div>';
+  } else {
+    const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
+    const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
+    list.innerHTML = state.flashcards.map(card => {
+      const details = [card.category, card.stage, card.topic_title].filter(Boolean).map(esc).join(" · ");
+      const difficulty = card.difficulty || "";
+      const rarity = card.rarity || "common";
+      const badges = (difficulty ? '<span class="difficulty-badge difficulty-'+difficulty+'">'+difficultyLabels[difficulty]+'</span>' : '') + '<span class="rarity-badge rarity-'+rarity+'">'+rarityLabels[rarity]+'</span>';
+      const actions = '<div class="flashcard-manager-actions"><button type="button" data-zoom-card="'+card.id+'" aria-label="Увеличить карточку" title="Увеличить карточку">⤢</button><button type="button" data-edit-card="'+card.id+'" aria-label="Редактировать" title="Редактировать">✎</button><button type="button" data-delete-card="'+card.id+'" aria-label="Удалить" title="Удалить">×</button></div>';
+      const questionMarkup = card.question_is_html ? card.question : esc(card.question);
+      if (state.cardView === "collection") {
+        return '<article class="collection-card rarity-surface-'+rarity+'" data-open-card="'+card.id+'" tabindex="0" role="button" aria-label="Открыть карточку"><div class="collection-card-top"><span class="collection-card-category">'+esc(card.category || "Общее")+'</span><span class="collection-card-rarity">'+rarityLabels[rarity]+'</span></div><div class="collection-card-content"><div class="collection-card-symbol">'+({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"}[rarity])+'</div><div class="collection-card-question">'+questionMarkup+'</div><p>'+esc(details || "Без категории")+'</p></div><div class="collection-card-bottom"><div class="collection-card-badges">'+badges+'</div>'+actions+'</div></article>';
+      }
+      return '<article class="flashcard-manager-item" data-open-card="'+card.id+'"><div class="flashcard-manager-copy"><b>'+questionMarkup+'</b></div>'+actions+'</article>';
+    }).join("");
+  }
+  const topicSelect = $("flashcard-topic");
+  const selectedTopic = topicSelect.value;
+  topicSelect.innerHTML = '<option value="">Без привязки</option>' + state.topics.map(topic =>
+    '<option value="'+topic.id+'">'+esc(topic.stage+" · "+topic.title)+'</option>'
+  ).join("");
+  topicSelect.value = selectedTopic;
+}
+
+$("export-flashcards").addEventListener("click", async () => {
+  const button = $("export-flashcards");
+  const status = $("flashcard-transfer-status");
+  button.disabled = true;
+  status.textContent = "Подготавливаем экспорт…";
+  try {
+    const response = await fetch("/api/flashcards/export/anki");
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.detail || "Не удалось экспортировать колоду Anki");
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "devroadmap-anki.apkg";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    status.textContent = "Колода Anki (.apkg) готова. Импортируй её в Anki.";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("clear-flashcards").addEventListener("click", async () => {
+  if (!state.flashcards.length) {
+    $("flashcard-transfer-status").textContent = "Коллекция уже пуста.";
+    return;
+  }
+  const firstConfirmation = window.confirm(
+    "Ты собираешься удалить ВСЕ карточки (" + state.flashcards.length + "). Это действие нельзя отменить. Продолжить?"
+  );
+  if (!firstConfirmation) return;
+  const secondConfirmation = window.confirm(
+    "Последнее предупреждение! Удалить все карточки и историю их повторений без возможности восстановления?"
+  );
+  if (!secondConfirmation) return;
+
+  const button = $("clear-flashcards");
+  const status = $("flashcard-transfer-status");
+  button.disabled = true;
+  status.textContent = "Удаляем карточки…";
+  try {
+    const response = await fetch("/api/flashcards/all", {method:"DELETE"});
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || "Не удалось очистить коллекцию");
+    await refreshFlashcards();
+    renderFlashcardManager();
+    status.textContent = "Коллекция очищена. Удалено карточек: " + result.deleted + ".";
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("import-flashcards").addEventListener("click", () => {
+  $("import-flashcards-file").click();
+});
+$("import-flashcards-file").addEventListener("change", async event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const extension = file.name.split(".").pop().toLowerCase();
+  const isApkg = extension === "apkg";
+  const button = $("import-flashcards");
+  const status = $("flashcard-transfer-status");
+  const progress = $("flashcard-upload-progress");
+  if (!isApkg && !["txt", "tsv"].includes(extension)) {
+    status.textContent = "Неподдерживаемый формат. Выбери .apkg, .tsv или .txt.";
+    event.target.value = "";
+    return;
+  }
+  button.disabled = true;
+  progress.hidden = !isApkg;
+  progress.value = 0;
+  try {
+    let result;
+    if (isApkg) {
+      if (file.size > 200 * 1024 * 1024) throw new Error("Размер APKG не должен превышать 200 МБ.");
+      status.textContent = "Подготавливаем загрузку…";
+      let response = await fetch("/api/flashcards/import/apkg/uploads?filename=" +
+        encodeURIComponent(file.name) + "&size=" + file.size, {method:"POST"});
+      let payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Не удалось начать загрузку");
+      const uploadId = payload.upload_id;
+      const chunkSize = payload.chunk_size || 5 * 1024 * 1024;
+      for (let offset = 0; offset < file.size; offset += chunkSize) {
+        const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size));
+        response = await fetch("/api/flashcards/import/apkg/uploads/" + uploadId + "/chunks", {
+          method: "POST",
+          headers: {"Content-Type": "application/octet-stream"},
+          body: chunk
+        });
+        payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || "Ошибка загрузки части файла");
+        progress.value = Math.round(payload.received_size / file.size * 100);
+        status.textContent = "Загружаем архив Anki… " + progress.value + "%";
+      }
+      response = await fetch("/api/flashcards/import/apkg/uploads/" + uploadId + "/complete", {method:"POST"});
+      payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Не удалось запустить импорт");
+      progress.hidden = true;
+      status.textContent = "Архив загружен. Импорт выполняется в фоне…";
+      while (true) {
+        await new Promise(resolve => window.setTimeout(resolve, 1000));
+        response = await fetch("/api/flashcards/import/apkg/uploads/" + uploadId);
+        payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || "Не удалось получить состояние импорта");
+        if (payload.state === "processing" && payload.total > 0) {
+          const percent = Math.round(payload.processed / payload.total * 100);
+          status.textContent = "Обработка карточек: " + percent + "% (" + payload.processed + " из " + payload.total + "). Добавлено: " + (payload.created || 0) + ", обновлено: " + (payload.updated || 0) + ", пропущено: " + (payload.skipped || 0) + ".";
+        } else {
+          status.textContent = payload.message || "Импорт выполняется…";
+        }
+        if (payload.state === "completed") { result = payload.result; break; }
+        if (payload.state === "failed") throw new Error(payload.message || "Ошибка импорта");
+      }
+    } else {
+      status.textContent = "Импортируем текстовые карточки…";
+      const content = await file.text();
+      response = await fetch("/api/flashcards/import/anki", {
+        method: "POST",
+        headers: {"Content-Type": "text/plain; charset=utf-8"},
+        body: content
+      });
+      result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.detail || "Не удалось импортировать файл");
+    }
+    await refreshFlashcards();
+    renderFlashcardManager();
+    status.textContent = "Импорт завершён: добавлено " + result.created +
+      ", обновлено " + result.updated + ", пропущено " + result.skipped + ".";
+    if (isApkg) status.textContent += " Аудиофайлов: " + (result.audio_files || 0) + ", изображений: " + (result.image_files || 0) + ".";
+    if (result.errors?.length) status.textContent += " " + result.errors.slice(0, 3).join(" · ");
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+    progress.hidden = true;
+    event.target.value = "";
+  }
+});
+
+function openFlashcardEditor(card = null) {
+  state.editingCardId = card ? card.id : null;
+  $("flashcard-editor-kicker").textContent = card ? "РЕДАКТИРОВАНИЕ" : "НОВАЯ КАРТОЧКА";
+  $("flashcard-editor-title").textContent = card ? "Изменить карточку" : "Добавить карточку";
+  $("flashcard-question").value = card?.question || "";
+  $("flashcard-answer").value = card?.answer || "";
+  $("flashcard-example").value = card?.example || "";
+  $("flashcard-category").value = card?.category || "Общее";
+  $("flashcard-difficulty").value = card?.difficulty || "";
+  $("flashcard-rarity").value = card?.rarity || "";
+  $("flashcard-stage").value = card?.stage || "";
+  $("flashcard-topic").value = card?.topic_id ? String(card.topic_id) : "";
+  $("flashcard-editor-message").textContent = "";
+  $("flashcard-editor").showModal();
+}
+$("add-flashcard").addEventListener("click", () => openFlashcardEditor());
+document.querySelectorAll("[data-card-view]").forEach(button => button.addEventListener("click", () => {
+  const nextView = button.dataset.cardView;
+  if (nextView === state.cardView) return;
+  state.cardView = nextView;
+  renderFlashcardManager();
+}));
+$("save-flashcard").addEventListener("click", async () => {
+  const question = $("flashcard-question").value.trim();
+  const answer = $("flashcard-answer").value.trim();
+  if (!question || !answer) {
+    $("flashcard-editor-message").textContent = "Заполни вопрос и ответ.";
+    return;
+  }
+  const payload = {
+    question, answer,
+    example: $("flashcard-example").value.trim(),
+    category: $("flashcard-category").value.trim() || "Общее",
+    difficulty: $("flashcard-difficulty").value || null,
+    rarity: $("flashcard-rarity").value || null,
+    stage: $("flashcard-stage").value || null,
+    topic_id: $("flashcard-topic").value ? Number($("flashcard-topic").value) : null
+  };
+  const saveButton = $("save-flashcard");
+  saveButton.disabled = true;
+  try {
+    const path = state.editingCardId
+      ? "/api/flashcards/"+state.editingCardId
+      : "/api/flashcards";
+    await api(path, {method: state.editingCardId ? "PATCH" : "POST", body: JSON.stringify(payload)});
+    await refreshFlashcards();
+    renderFlashcardManager();
+    $("flashcard-editor").close();
+  } catch (error) {
+    $("flashcard-editor-message").textContent = error.message;
+  } finally {
+    saveButton.disabled = false;
+  }
+});
+function openCardZoom(card) {
+  const dialog = $("card-zoom-dialog");
+  $("card-zoom-title").textContent = card.category || "Карточка";
+  $("card-zoom-question").innerHTML = card.question_is_html ? card.question : esc(card.question);
+  $("card-zoom-answer").innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
+  dialog.showModal();
+}
+function openImageZoom(src, alt = "") {
+  if (!src || !src.startsWith("/anki-media/")) return;
+  const preview = $("image-zoom-src");
+  preview.src = src;
+  preview.alt = alt;
+  preview.classList.remove("image-zoom-natural");
+  preview.title = "Нажми, чтобы закрыть";
+  $("image-zoom-dialog").showModal();
+}
+$("image-zoom-src").addEventListener("click", () => {
+  $("image-zoom-dialog").close();
+});
+const imageZoomDialog = $("image-zoom-dialog");
+imageZoomDialog.addEventListener("click", event => {
+  if (event.target === imageZoomDialog) imageZoomDialog.close();
+});
+document.addEventListener("click", event => {
+  const image = event.target.closest("#card-zoom-dialog img, #review-card img");
+  if (image) {
+    event.preventDefault();
+    event.stopPropagation();
+    openImageZoom(image.getAttribute("src"), image.getAttribute("alt") || "");
+  }
+});
+$("flashcard-manager-list").addEventListener("keydown", event => {
+  if ((event.key === "Enter" || event.key === " ") && event.target.matches("[data-open-card]")) {
+    event.preventDefault();
+    const card = state.flashcards.find(item => item.id === Number(event.target.dataset.openCard));
+    if (card) openCardZoom(card);
+  }
+});
+$("flashcard-manager-list").addEventListener("click", async event => {
+  const editButton = event.target.closest("[data-edit-card]");
+  const deleteButton = event.target.closest("[data-delete-card]");
+  const zoomButton = event.target.closest("[data-zoom-card]");
+  const openButton = event.target.closest("[data-open-card]");
+  if (zoomButton) {
+    const card = state.flashcards.find(item => item.id === Number(zoomButton.dataset.zoomCard));
+    if (card) openCardZoom(card);
+    return;
+  }
+  if (openButton && !editButton && !deleteButton && !zoomButton) {
+    const card = state.flashcards.find(item => item.id === Number(openButton.dataset.openCard));
+    if (card) openCardZoom(card);
+    return;
+  }
+  if (editButton) {
+    const card = state.flashcards.find(item => item.id === Number(editButton.dataset.editCard));
+    if (card) openFlashcardEditor(card);
+  }
+  if (deleteButton) {
+    const id = Number(deleteButton.dataset.deleteCard);
+    if (!window.confirm("Удалить эту карточку и историю её повторений?")) return;
+    try {
+      await api("/api/flashcards/"+id, {method:"DELETE"});
+      if (state.currentCard?.id === id) state.currentCard = null;
+      await refreshFlashcards();
+      renderFlashcardManager();
+    } catch (error) {
+      $("flashcard-manager-list").insertAdjacentHTML("afterbegin", '<p class="empty">'+esc(error.message)+'</p>');
+    }
+  }
+});
+
+function openFlashcardPanel() {
+  $("flashcard-panel").classList.remove("hidden");
+}
+function closeFlashcardPanel() {
+  $("flashcard-panel").classList.add("hidden");
+}
+
+async function refreshFlashcards() {
+  const [cards, due, summary] = await Promise.all([
+    api("/api/flashcards"),
+    api("/api/flashcards/due"),
+    api("/api/flashcards/summary")
+  ]);
+  state.flashcards = cards;
+  state.dueCards = due;
+  state.cardSummary = summary;
+  renderFlashcardStats(summary);
+  $("flashcard-due-count").textContent = summary.due;
+  if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
+    state.currentCard = due[0] || null;
+    state.answerShown = false;
+  } else {
+    state.currentCard = due.find(card=>card.id===state.currentCard.id);
+  }
+  renderReviewCard();
+}
+function formatTimeUntilNextCard() {
+  const now = Date.now();
+  const nextDue = state.flashcards
+    .map(card => new Date(card.next_due).getTime())
+    .filter(timestamp => Number.isFinite(timestamp) && timestamp > now)
+    .sort((a, b) => a - b)[0];
+
+  if (!nextDue) return "Следующая карточка появится позже";
+  const seconds = Math.max(1, Math.ceil((nextDue - now) / 1000));
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const remainingSeconds = seconds % 60;
+
+  if (days > 0) return `Следующие карточки через ${days} дн. ${hours} ч.`;
+  if (hours > 0) return `Следующие карточки через ${hours} ч. ${minutes} мин.`;
+  if (minutes > 0) return `Следующие карточки через ${minutes} мин. ${remainingSeconds} сек.`;
+  return `Следующие карточки через ${remainingSeconds} сек.`;
+}
+
+function applyReviewTextScale(element, kind) {
+  const length = (element.textContent || "").replace(/\s+/g, " ").trim().length;
+  const size = kind === "question"
+    ? (length < 55 ? "large" : length < 130 ? "medium" : "small")
+    : (length < 90 ? "large" : length < 280 ? "medium" : "small");
+  element.classList.remove("review-text-large", "review-text-medium", "review-text-small");
+  element.classList.add("review-text-" + size);
+}
+
+function renderReviewCard() {
+  const card = state.currentCard;
+  const cardElement = $("review-card");
+  const sideContent = $("review-side-content-inner");
+
+  $("review-ratings").querySelectorAll("[data-rating]").forEach(button => {
+    button.disabled = false;
+  });
+  $("show-review-answer").classList.toggle("hidden", !card || state.answerShown);
+  $("review-ratings").classList.toggle("hidden", !card || !state.answerShown);
+  $("review-category").textContent = card?.category || "Общее";
+  $("review-rarity").textContent = "";
+  cardElement.querySelector(".review-card-top").classList.toggle("hidden", !card);
+  $("review-symbol").classList.toggle("hidden", !card);
+  $("review-difficulty").classList.toggle("hidden", !card || !card.difficulty);
+
+  cardElement.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+  const panel = $("flashcard-panel");
+  panel.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+  sideContent.querySelectorAll("audio").forEach(audio => {
+    audio.pause();
+    audio.removeAttribute("src");
+    audio.load();
+  });
+  sideContent.replaceChildren();
+
+  if (!card) {
+    $("review-rarity").textContent = "";
+    $("review-symbol").textContent = "◇";
+    const placeholder = document.createElement("div");
+    placeholder.id = "review-question";
+    placeholder.textContent = state.flashcards.length ? formatTimeUntilNextCard() : "Пока нет карточек";
+    sideContent.appendChild(placeholder);
+    return;
+  }
+
+  const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
+  const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
+  const difficulty = card.difficulty || "";
+  const rarity = card.rarity || "common";
+  cardElement.classList.add("rarity-surface-"+rarity);
+  panel.classList.add("rarity-surface-"+rarity);
+  $("review-rarity").className = "rarity-badge rarity-"+rarity;
+  $("review-rarity").textContent = rarityLabels[rarity];
+  $("review-symbol").textContent = ({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"})[rarity];
+
+  if (difficulty) {
+    $("review-difficulty").className = "review-difficulty difficulty-"+difficulty;
+    $("review-difficulty").textContent = difficultyLabels[difficulty];
+  }
+
+  const formatAudioTime = seconds => {
+    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+    return Math.floor(seconds / 60) + ":" + String(Math.floor(seconds % 60)).padStart(2, "0");
+  };
+
+  const renderAudio = (container, urls) => {
+    container.classList.toggle("hidden", !(urls || []).length);
+    for (const [index, url] of (urls || []).entries()) {
+      const player = document.createElement("div");
+      player.className = "review-audio-player";
+
+      const audio = document.createElement("audio");
+      audio.preload = "metadata";
+      audio.src = url;
+      audio.setAttribute("aria-label", "Аудио из Anki");
+
+      const playButton = document.createElement("button");
+      playButton.type = "button";
+      playButton.className = "audio-play-button";
+      playButton.setAttribute("aria-label", "Воспроизвести аудио");
+
+      const timeline = document.createElement("input");
+      timeline.type = "range";
+      timeline.className = "audio-timeline";
+      timeline.min = "0";
+      timeline.max = "1000";
+      timeline.value = "0";
+      timeline.setAttribute("aria-label", "Позиция аудио");
+
+      const currentTime = document.createElement("span");
+      currentTime.className = "audio-time";
+      currentTime.textContent = "0:00";
+      const duration = document.createElement("span");
+      duration.className = "audio-time audio-duration";
+      duration.textContent = "0:00";
+
+      const time = document.createElement("div");
+      time.className = "audio-time-row";
+      time.append(currentTime, duration);
+      const track = document.createElement("div");
+      track.className = "audio-track";
+      track.append(timeline, time);
+      player.append(playButton, track, audio);
+
+      if ((urls || []).length > 1) {
+        const number = document.createElement("span");
+        number.className = "audio-track-number";
+        number.textContent = String(index + 1);
+        player.prepend(number);
+      }
+      container.appendChild(player);
+
+      const syncProgress = () => {
+        const total = audio.duration;
+        const progress = Number.isFinite(total) && total > 0 ? audio.currentTime / total : 0;
+        timeline.value = String(Math.round(progress * 1000));
+        const percent = (progress * 100).toFixed(2) + "%";
+        timeline.style.background = `linear-gradient(to right,var(--rarity-ink,#586bd6) 0%,var(--rarity-ink,#586bd6) ${percent},#dfe3ec ${percent},#dfe3ec 100%)`;
+        currentTime.textContent = formatAudioTime(audio.currentTime);
+        duration.textContent = formatAudioTime(total);
+      };
+      const syncPlayButton = () => {
+        const playing = !audio.paused && !audio.ended;
+        playButton.setAttribute("aria-label", playing ? "Приостановить аудио" : "Воспроизвести аудио");
+        player.classList.toggle("is-playing", playing);
+      };
+
+      playButton.addEventListener("click", async () => {
+        if (audio.paused) {
+          try { await audio.play(); } catch { syncPlayButton(); }
+        } else {
+          audio.pause();
+        }
+      });
+      timeline.addEventListener("input", () => {
+        if (Number.isFinite(audio.duration) && audio.duration > 0) {
+          audio.currentTime = (Number(timeline.value) / 1000) * audio.duration;
+          syncProgress();
+        }
+      });
+      audio.addEventListener("loadedmetadata", syncProgress);
+      audio.addEventListener("durationchange", syncProgress);
+      audio.addEventListener("timeupdate", syncProgress);
+      audio.addEventListener("play", syncPlayButton);
+      audio.addEventListener("pause", syncPlayButton);
+      audio.addEventListener("ended", () => { syncPlayButton(); syncProgress(); });
+      audio.addEventListener("error", () => player.classList.add("has-error"));
+    }
+  };
+
+  const renderImageCarousel = source => {
+    const images = [...source.querySelectorAll("img")];
+    if (!images.length) return;
+
+    const gallery = document.createElement("div");
+    gallery.className = "review-image-gallery";
+    const viewport = document.createElement("div");
+    viewport.className = "review-image-viewport";
+    const controls = document.createElement("div");
+    controls.className = "review-image-controls";
+    const previous = document.createElement("button");
+    previous.type = "button";
+    previous.className = "review-image-arrow";
+    previous.textContent = "‹";
+    previous.setAttribute("aria-label", "Предыдущее изображение");
+    const counter = document.createElement("span");
+    counter.className = "review-image-counter";
+    const next = document.createElement("button");
+    next.type = "button";
+    next.className = "review-image-arrow";
+    next.textContent = "›";
+    next.setAttribute("aria-label", "Следующее изображение");
+
+    // Anki templates often leave indentation/newline-only text nodes around images.
+    // The question uses pre-wrap, so those nodes otherwise become visible blank space.
+    const walker = document.createTreeWalker(source, NodeFilter.SHOW_TEXT);
+    const whitespaceNodes = [];
+    while (walker.nextNode()) {
+      if (!walker.currentNode.nodeValue.trim()) whitespaceNodes.push(walker.currentNode);
+    }
+    whitespaceNodes.forEach(node => node.remove());
+
+    images.forEach(image => {
+      image.removeAttribute("loading");
+      viewport.appendChild(image);
+    });
+    // Remove empty wrappers left where images were embedded in the text.
+    source.querySelectorAll("p, div, span").forEach(node => {
+      if (!node.textContent.trim() && !node.querySelector("img, audio, video")) node.remove();
+    });
+
+    let activeIndex = 0;
+    const showImage = index => {
+      activeIndex = (index + images.length) % images.length;
+      images.forEach((image, imageIndex) => {
+        image.classList.toggle("is-active", imageIndex === activeIndex);
+        image.setAttribute("aria-hidden", imageIndex === activeIndex ? "false" : "true");
+      });
+      counter.textContent = `${activeIndex + 1} / ${images.length}`;
+      previous.disabled = images.length < 2;
+      next.disabled = images.length < 2;
+      controls.classList.toggle("hidden", images.length < 2);
+    };
+    previous.addEventListener("click", () => showImage(activeIndex - 1));
+    next.addEventListener("click", () => showImage(activeIndex + 1));
+    controls.append(previous, counter, next);
+    gallery.append(viewport, controls);
+    source.appendChild(gallery);
+    showImage(0);
+  };
+
+  if (!state.answerShown) {
+    const body = document.createElement("div");
+    body.className = "review-side-body";
+    const question = document.createElement("div");
+    question.id = "review-question";
+    question.innerHTML = card.question_is_html ? card.question : esc(card.question);
+    body.appendChild(question);
+    applyReviewTextScale(question, "question");
+    renderImageCarousel(question);
+    sideContent.appendChild(body);
+
+    const audio = document.createElement("div");
+    audio.id = "review-audio";
+    audio.className = "review-audio";
+    sideContent.appendChild(audio);
+    renderAudio(audio, card.media_front_urls);
+    return;
+  }
+
+  const answer = document.createElement("div");
+  answer.id = "review-answer";
+  answer.className = "review-side-body review-answer";
+  const answerText = document.createElement("div");
+  answerText.id = "review-answer-text";
+  answerText.innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
+  answer.appendChild(answerText);
+  applyReviewTextScale(answerText, "answer");
+  renderImageCarousel(answerText);
+
+  if (card.example) {
+    const example = document.createElement("div");
+    example.id = "review-example";
+    example.className = "review-example";
+    example.textContent = card.example;
+    answer.appendChild(example);
+  }
+  sideContent.appendChild(answer);
+
+  const audio = document.createElement("div");
+  audio.id = "review-audio";
+  audio.className = "review-audio";
+  sideContent.appendChild(audio);
+  renderAudio(audio, card.media_back_urls);
+}
+
+
+
+$("flashcard-launcher").addEventListener("click",()=> {
+  if ($("flashcard-panel").classList.contains("hidden")) openFlashcardPanel();
+  else closeFlashcardPanel();
+});
+$("close-flashcards").addEventListener("click",closeFlashcardPanel);
+$("show-review-answer").addEventListener("click",()=>{
+  state.answerShown = true;
+  state.ratingLockedUntil = Date.now() + 700;
+  const revealedCardId = state.currentCard?.id;
+  renderReviewCard();
+
+  const ratingButtons = $("review-ratings").querySelectorAll("[data-rating]");
+  ratingButtons.forEach(button => button.disabled = true);
+  window.setTimeout(() => {
+    if (!state.answerShown || state.currentCard?.id !== revealedCardId) return;
+    ratingButtons.forEach(button => button.disabled = false);
+  }, 700);
+});
+$("review-ratings").addEventListener("click",async event=>{
+  const button = event.target.closest("[data-rating]");
+  if (!button || button.disabled || !state.currentCard || Date.now() < state.ratingLockedUntil) return;
+
+  const cardId = state.currentCard.id;
+  const rating = button.dataset.rating;
+  const ratingButtons = $("review-ratings").querySelectorAll("[data-rating]");
+  ratingButtons.forEach(item => item.disabled = true);
+
+  try {
+    const reviewedCard = await api("/api/flashcards/"+cardId+"/review", {
+      method:"POST",
+      body:JSON.stringify({rating})
+    });
+    const existingCard = state.flashcards.find(card => card.id === reviewedCard.id);
+    if (existingCard) existingCard.next_due = reviewedCard.next_due;
+
+    // Сначала используем уже загруженную очередь: следующая карточка
+    // появляется сразу, без промежуточного пустого состояния и запроса.
+    let due = state.dueCards.filter(card => card.id !== cardId);
+    if (!due.length) {
+      due = await api("/api/flashcards/due");
+    }
+    state.dueCards = due;
+    $("flashcard-due-count").textContent = due.length;
+    state.currentCard = due[0] || null;
+    state.answerShown = false;
+    const nextCardId = state.currentCard?.id;
+    const answerButton = $("show-review-answer");
+    answerButton.disabled = true;
+    renderReviewCard();
+    window.setTimeout(() => {
+      if (!state.answerShown && state.currentCard?.id === nextCardId) {
+        answerButton.disabled = false;
+      }
+    }, 700);
+  } catch (error) {
+    ratingButtons.forEach(item => item.disabled = false);
+    console.error("Не удалось сохранить оценку карточки:", error);
+  }
+});
+
 refresh().catch(error => {
   $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
 });
+refreshFlashcards().catch(error => {
+});
+window.setInterval(() => {
+  if (state.currentCard || !state.flashcards.length) return;
+  const nextDue = Math.min(...state.flashcards
+    .map(card => new Date(card.next_due).getTime())
+    .filter(timestamp => Number.isFinite(timestamp)));
+  if (Number.isFinite(nextDue) && nextDue <= Date.now()) {
+    if (!state.checkingDue) {
+      state.checkingDue = true;
+      refreshFlashcards().finally(() => { state.checkingDue = false; });
+    }
+    return;
+  }
+  $("review-question").textContent = formatTimeUntilNextCard();
+}, 1000);

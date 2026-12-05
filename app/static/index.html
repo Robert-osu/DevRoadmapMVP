@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DevRoadmap</title>
-  <link rel="stylesheet" href="/static/styles.css">
+  <link rel="stylesheet" href="/static/styles.css?v=flashcard-layout-1">
 </head>
 <body>
   <aside class="sidebar">
@@ -13,20 +13,24 @@
       <button class="nav-item active" data-view="roadmap"><span>▦</span> Roadmap</button>
       <button class="nav-item" data-view="practice"><span>⌘</span> Практика</button>
       <button class="nav-item" data-view="progress"><span>◷</span> Прогресс</button>
+      <button class="nav-item" data-view="cards"><span>▤</span> Карточки</button>
     </nav>
     <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small></div>
   </aside>
+  <a class="github-link github-link--fixed" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a>
   <main class="main">
-    <header class="topbar">
-      <div><div class="eyebrow">PERSONAL DEVELOPMENT PLAN</div><h1 id="page-title">Твой roadmap</h1></div>
-      <a class="github-link" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a>
-    </header>
     <section class="hero">
-      <div><div class="eyebrow light">BACKEND DEVELOPER</div><h2>Путь до Senior<br><span>через практику</span></h2>
-      <p>Изучай инженерные концепции и закрепляй каждую из них на реальном проекте Mine3d.</p></div>
-      <div class="hero-stat"><strong id="overall-percent">0%</strong><span>подтверждено практикой</span><div class="hero-track"><i id="overall-bar"></i></div></div>
+      <div class="hero-mosaic" id="hero-mosaic" role="button" tabindex="0" aria-label="Запустить волну на мозаике" title="Нажми, чтобы запустить волну"></div>
+      <div class="hero-current">
+        <div class="hero-current-copy">
+          <div class="hero-topline"><div class="eyebrow light">BACKEND DEVELOPER · ПУТЬ ДО SENIOR</div></div>
+          <div class="hero-level-row"><h2 id="current-stage">Junior</h2><span id="current-stage-count">0 из 5 проверено</span></div>
+          <p>Закрепляй инженерные концепции на реальном проекте Mine3d.</p>
+        </div>
+        <div class="hero-current-progress"><strong id="overall-percent">0%</strong><span>общий прогресс</span></div>
+      </div>
+      
     </section>
-    <section class="stage-grid" id="stage-cards"></section>
     <section class="content-section" id="roadmap-view">
       <div class="section-heading"><div><div class="eyebrow">LEARNING PATH</div><h2>Компетенции</h2></div>
         <select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select>
@@ -38,12 +42,91 @@
       <p class="muted">Каждая тема содержит практическое задание. Добавляй ссылку на файл или коммит, когда применишь знания в проекте.</p>
       <div id="practice-list" class="topic-list"></div>
     </section>
+    <section class="content-section hidden" id="cards-view">
+      <div class="section-heading cards-heading"><div><div class="eyebrow">SPACED REPETITION</div><h2>Карточки</h2></div></div>
+      <p class="muted">Создавай вопросы и ответы для повторения. Расписание повторений управляется автоматически. Импортируй и экспортируй колоды Anki в формате .apkg вместе с изображениями и аудио или используй TSV для текстовых карточек.</p>
+      <div id="flashcard-stats" class="flashcard-stats" aria-live="polite">
+        <div class="flashcard-stats-loading">Загружаем статистику…</div>
+      </div>
+      <div class="cards-heading-actions">
+        <div class="view-switch" role="group" aria-label="Вид карточек"><button type="button" class="view-switch-button active" data-card-view="collection" aria-pressed="true">▦ Коллекция</button><button type="button" class="view-switch-button" data-card-view="list" aria-pressed="false">☷ Список</button></div>
+        <div class="card-transfer-actions"><button class="secondary-button" id="export-flashcards" type="button">↓ Экспорт Anki (.apkg)</button><button class="secondary-button" id="import-flashcards" type="button">↑ Импорт карточек</button><input id="import-flashcards-file" type="file" accept=".apkg,.txt,.tsv,application/zip,text/plain,text/tab-separated-values" hidden><button class="secondary-button danger-button" id="clear-flashcards" type="button">Очистить всё</button></div>
+        <button class="primary-button" id="add-flashcard" type="button">＋ Добавить карточку</button>
+      </div>
+      <p id="flashcard-transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
+      <progress id="flashcard-upload-progress" class="transfer-progress" max="100" value="0" hidden></progress>
+      <div id="flashcard-manager-list" class="flashcard-manager-list"><div class="loading">Загружаем карточки…</div></div>
+    </section>
     <section class="content-section hidden" id="progress-view">
       <div class="section-heading"><div><div class="eyebrow">YOUR DEVELOPMENT</div><h2>Прогресс обучения</h2></div></div>
       <div id="progress-details" class="progress-details"></div>
       <div class="note-box"><b>Как читать прогресс</b><p>Процент показывает долю тем со статусом «Проверено». Это трекер учебного плана, а не объективная оценка уровня разработчика. Коммуникацию, наставничество и ответственность по одному репозиторию измерить нельзя.</p></div>
     </section>
   </main>
+
+  <button class="flashcard-launcher" id="flashcard-launcher" type="button">
+    <span class="launcher-icon">▤</span><b id="flashcard-due-count">0</b>
+  </button>
+
+  <section class="flashcard-panel hidden" id="flashcard-panel" aria-label="Повторение">
+    <header class="flashcard-panel-head">
+      <button class="icon-button" id="close-flashcards" type="button" aria-label="Закрыть">×</button>
+    </header>
+    <div class="flashcard-pane" id="flashcard-study-pane">
+      <div class="review-card" id="review-card">
+        <div class="review-card-top"><span class="review-card-category" id="review-category"></span><span class="rarity-badge" id="review-rarity"></span></div>
+        <div class="review-card-symbol" id="review-symbol">◇</div>
+        <div class="review-difficulty hidden" id="review-difficulty"></div>
+        <div id="review-side-content" class="review-side-content">
+          <div id="review-side-content-inner" class="review-side-content-inner">
+            <div id="review-question">Пока нет карточек</div>
+          </div>
+        </div>
+      </div>
+      <button class="primary-button review-show" id="show-review-answer" type="button">Ответ</button>
+      <div class="review-ratings hidden" id="review-ratings">
+        <button class="rating-button rating-again" data-rating="again" type="button"><b>Забыл</b></button>
+        <button class="rating-button rating-good" data-rating="good" type="button"><b>Помню</b></button>
+        <button class="rating-button rating-easy" data-rating="easy" type="button"><b>Легко</b></button>
+      </div>
+    </div>
+  </section>
+
+  <dialog id="card-zoom-dialog" class="card-zoom-dialog">
+    <form method="dialog" class="dialog-head"><div><div class="eyebrow">ПРОСМОТР КАРТОЧКИ</div><h2 id="card-zoom-title">Карточка</h2></div><button class="icon-button" aria-label="Закрыть">×</button></form>
+    <div class="card-zoom-body">
+      <section><div class="eyebrow">ВОПРОС</div><div id="card-zoom-question" class="card-zoom-content"></div></section>
+      <section class="card-zoom-answer"><div class="eyebrow">ОТВЕТ</div><div id="card-zoom-answer" class="card-zoom-content"></div></section>
+      <p class="muted">Нажми на изображение, чтобы увеличить его отдельно.</p>
+    </div>
+  </dialog>
+  <dialog id="image-zoom-dialog" class="image-zoom-dialog">
+    <form method="dialog" class="image-zoom-close"><button class="icon-button" aria-label="Закрыть">×</button></form>
+    <img id="image-zoom-src" alt="">
+  </dialog>
+
+  <dialog id="flashcard-editor">
+    <form method="dialog" class="dialog-head"><div><div class="eyebrow" id="flashcard-editor-kicker">НОВАЯ КАРТОЧКА</div><h2 id="flashcard-editor-title">Добавить карточку</h2></div><button class="icon-button" aria-label="Закрыть">×</button></form>
+    <div class="dialog-body">
+      <label class="field-label" for="flashcard-question">Вопрос</label>
+      <textarea id="flashcard-question" class="full-input" rows="2" maxlength="500" placeholder="Например: Что такое REST?"></textarea>
+      <label class="field-label" for="flashcard-answer">Ответ</label>
+      <textarea id="flashcard-answer" class="full-input" rows="4" placeholder="Краткий и точный ответ…"></textarea>
+      <label class="field-label" for="flashcard-example">Пример / пояснение</label>
+      <textarea id="flashcard-example" class="full-input" rows="3" maxlength="5000" placeholder="Необязательно"></textarea>
+      <div class="form-grid">
+        <div><label class="field-label" for="flashcard-category">Категория</label><input id="flashcard-category" class="full-input" maxlength="80" value="Общее"></div>
+        <div><label class="field-label" for="flashcard-stage">Уровень roadmap</label><select id="flashcard-stage" class="full-input"><option value="">Не указан</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
+      </div>
+      <label class="field-label" for="flashcard-difficulty">Сложность карточки</label>
+      <select id="flashcard-difficulty" class="full-input"><option value="">Без сложности</option><option value="very_easy">Очень лёгкая</option><option value="easy">Лёгкая</option><option value="medium" selected>Средняя</option><option value="hard">Сложная</option><option value="very_hard">Очень сложная</option></select>
+      <label class="field-label" for="flashcard-rarity">Редкость карточки</label>
+      <select id="flashcard-rarity" class="full-input"><option value="">Случайная по сложности</option><option value="common">Обычная</option><option value="uncommon">Необычная</option><option value="rare">Редкая</option><option value="epic">Эпическая</option><option value="legendary">Легендарная</option><option value="mythic">Мифическая</option></select>
+      <label class="field-label" for="flashcard-topic">Тема roadmap</label><select id="flashcard-topic" class="full-input"><option value="">Без привязки</option></select>
+      <div class="modal-actions"><span id="flashcard-editor-message" class="muted"></span><button id="save-flashcard" class="primary-button" type="button">Сохранить</button></div>
+    </div>
+  </dialog>
+
   <dialog id="topic-dialog">
     <form method="dialog" class="dialog-head"><div><div class="eyebrow" id="modal-category"></div><h2 id="modal-title"></h2></div><button class="icon-button" aria-label="Закрыть">×</button></form>
     <div class="dialog-body">
@@ -60,6 +143,8 @@
       <div class="modal-actions"><span id="save-message" class="muted"></span><button id="save-topic" class="primary-button" type="button">Сохранить</button></div>
     </div>
   </dialog>
-  <script src="/static/app.js"></script>
+
+
+  <script src="/static/app.js?v=flashcard-layout-1"></script>
 </body>
 </html>
