@@ -698,6 +698,11 @@ def get_apkg_upload_status(upload_id: str):
         "message": upload["message"],
         "received_size": upload["received_size"],
         "expected_size": upload["expected_size"],
+        "processed": upload.get("processed", 0),
+        "total": upload.get("total", 0),
+        "created": upload.get("created", 0),
+        "updated": upload.get("updated", 0),
+        "skipped": upload.get("skipped", 0),
         "result": upload.get("result"),
     }
 
