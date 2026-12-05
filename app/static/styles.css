@@ -164,9 +164,8 @@
  .review-card .review-rarity{flex-shrink:0}
 
 
-.review-audio{display:grid;gap:7px;margin:.65em auto}
 .review-audio-player{
-  display:flex;align-items:center;gap:11px;
+  display:flex;align-items:center;gap:11px;width:100%;min-width:0;
   padding:10px 12px;border:1px solid color-mix(in srgb,var(--rarity-border,#d8deea) 62%,transparent);
   border-radius:14px;background:color-mix(in srgb,#fff 78%,var(--rarity-bg,#f5f6fa));
   box-shadow:0 3px 12px #18243a0b;transition:border-color .18s,background .18s;
@@ -278,7 +277,6 @@
 }
 .card-zoom-answer { border-top: 1px solid var(--line); padding-top: 20px; }
 .image-zoom-dialog {
-  box-sizing: border-box;
   position: fixed;
   inset: 0;
   width: 100vw;
@@ -408,8 +406,7 @@
 
 
 /* Keep the floating review UI transparent outside the actual collectible card. */
-#flashcard-panel,
-#flashcard-panel[class*="rarity-surface-"] {
+
   background: transparent !important;
   background-color: transparent !important;
 }
@@ -454,16 +451,6 @@
 /* Keep consecutive imported images close together.
    Anki often wraps each image in its own paragraph, so reduce both
    the paragraph spacing and the image's own margins. */
-#flashcard-panel #review-question p:has(> img),
-#flashcard-panel #review-answer-text p:has(> img) {
-  margin-block: 2px !important;
-}
-#flashcard-panel #review-question img,
-#flashcard-panel #review-answer-text img {
-  margin: 2px auto !important;
-}
-
-
 /* Review-card image carousel */
 #flashcard-panel .review-image-gallery {
   width: 100%;
@@ -585,7 +572,6 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scrollbar-gutter: auto;
 }
 #flashcard-panel .review-side-content-inner {
   display: flex;
@@ -594,7 +580,6 @@
   width: 100%;
   min-width: 0;
   min-height: 100%;
-  box-sizing: border-box;
 }
 #flashcard-panel .review-side-body {
   display: flex;
@@ -603,22 +588,17 @@
   justify-content: center;
   width: 100%;
   min-width: 0;
-  box-sizing: border-box;
 }
 #flashcard-panel #review-question,
 #flashcard-panel #review-answer-text {
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  box-sizing: border-box;
   overflow-wrap: anywhere;
 }
-#flashcard-panel #review-answer-text {
- }
 #flashcard-panel #review-answer-text * {
   max-width: 100%;
   min-width: 0;
-  box-sizing: border-box;
 }
 #flashcard-panel #review-answer-text :is(pre, code) {
   white-space: pre-wrap !important;
@@ -629,31 +609,19 @@
   width: 100%;
   overflow-x: auto;
 }
-#flashcard-panel #review-answer-text img,
-#flashcard-panel #review-answer-text video,
-#flashcard-panel #review-answer-text iframe {
+#flashcard-panel #review-question :is(video, iframe),
+#flashcard-panel #review-answer-text :is(video, iframe) {
   max-width: 100% !important;
 }
 #flashcard-panel .review-audio {
+  display: grid;
   flex: 0 0 auto;
+  gap: 7px;
   width: 100%;
   max-width: 390px;
   min-width: 0;
   align-self: center;
- }
-#flashcard-panel .review-audio-player {
-  width: 100%;
-  min-width: 0;
-}
-#flashcard-panel .review-show,
-#flashcard-panel .review-ratings {
-  position: static !important;
-  inset: auto !important;
-  transform: none !important;
-  flex: 0 0 auto;
-  margin: 0 auto !important;
-  z-index: auto;
-  box-shadow: none;
+  margin: .65em auto;
 }
 #flashcard-panel .review-show {
   display: block;
@@ -696,7 +664,6 @@
   width: 100%;
   min-width: 0;
   max-width: 100%;
-  box-sizing: border-box;
   font-size: 14px;
   line-height: 1.6;
 }
