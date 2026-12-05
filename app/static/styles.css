@@ -9,7 +9,7 @@
 .flashcard-launcher{position:fixed;z-index:20;right:26px;bottom:24px;display:flex;align-items:center;gap:10px;border:1px solid #dfe3f2;background:#fff;color:#34405b;border-radius:999px;padding:11px 15px;box-shadow:0 8px 28px #1c24301c;font-size:12px;font-weight:700;cursor:pointer;transition:transform .15s,box-shadow .15s}
 .flashcard-launcher:hover{transform:translateY(-2px);box-shadow:0 12px 32px #1c243028}
 .launcher-icon{color:var(--accent);font-size:17px}.flashcard-launcher>b{display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:20px;background:#eef0ff;color:#5369dc;font-size:11px}
-.flashcard-panel{position:fixed;z-index:19;right:26px;bottom:82px;width:min(410px,calc(100vw - 28px));max-height:min(690px,calc(100vh - 115px));display:flex;flex-direction:column;background:#fff;border:1px solid var(--line);border-radius:17px;box-shadow:0 18px 65px #17213c30;overflow:hidden}
+.flashcard-panel{position:fixed;z-index:19;right:26px;bottom:82px;display:flex;flex-direction:column}
 .flashcard-panel-head{display:flex;justify-content:space-between;align-items:center;padding:17px 19px 12px;border-bottom:1px solid var(--line)}
 .flashcard-panel-head h2{font-size:18px;margin:4px 0 0}
 .flashcard-summary{padding:10px 19px;color:var(--muted);font-size:11px;background:#fafbfc}
@@ -34,21 +34,13 @@
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 #flashcard-editor{width:min(560px,calc(100vw - 28px))}
 #flashcard-editor .dialog-body{max-height:70vh;overflow:auto}
-@media(max-width:560px){.flashcard-launcher{right:14px;bottom:14px}.flashcard-panel{right:14px;bottom:70px;width:calc(100vw - 28px)}.form-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.flashcard-launcher{right:14px;bottom:14px}.form-grid{grid-template-columns:1fr}}
 
 
-/* Compact flashcard panel */
-.flashcard-panel{
-  width:min(340px,calc(100vw - 28px));
-  max-height:min(560px,calc(100vh - 100px));
-  border-radius:14px;
-}
-.flashcard-panel-head{padding:13px 15px 10px}
-.flashcard-panel-head h2{font-size:16px}
+/* Compact controls used by the flashcard manager. */
 .flashcard-summary{padding:8px 15px;font-size:10px}
 .flashcard-tabs{padding:0 12px 9px}
 .flashcard-tab{padding:7px 9px;font-size:10px}
-.flashcard-pane{padding:11px 12px;min-height:120px}
 .review-example{padding:9px 10px;font-size:11px}
 .review-ratings{gap:5px;margin-top:12px}
 .rating-button{padding:8px 3px;border-radius:8px}
@@ -60,9 +52,6 @@
 .flashcard-list{gap:6px}
 .flashcard-list-item{padding:9px 10px}
 .flashcard-list-copy b{font-size:10px}
-@media(max-width:560px){
-  .flashcard-panel{right:14px;bottom:70px;width:min(340px,calc(100vw - 28px))}
-}
 
 
 /* Flashcard manager */
@@ -645,6 +634,7 @@
 /* Flashcard layout: one fixed card shell, one scroll viewport, fixed actions. */
 #flashcard-panel {
   width: min(300px, calc(100vw - 24px));
+  border-radius: 14px;
   height: auto;
   max-height: none;
   min-height: 0;
