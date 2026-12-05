@@ -21,13 +21,6 @@ async function api(path, options={}) {
 function esc(value="") {
   return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-function renderStageCards(progress) {
-  $("stage-cards").innerHTML = stageOrder.map(stage => {
-    const item = progress.stages[stage];
-    const percent = item.total ? Math.round(item.verified/item.total*100) : 0;
-    return '<article class="stage-card"><div class="stage-top"><h3>'+stage+'</h3><span class="count">'+item.verified+'/'+item.total+' проверено</span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div><p>'+percent+'% подтверждено практикой</p></article>';
-  }).join("");
-}
 function topicCard(t, index) {
   return '<article class="topic-card" data-id="'+t.id+'"><div class="topic-number">'+String(index+1).padStart(2,"0")+'</div><div class="topic-main"><h3>'+esc(t.title)+'</h3><p>'+esc(t.description)+'</p></div><div class="topic-meta"><span class="category">'+esc(t.category)+'</span><span class="status '+t.status+'">'+statusLabels[t.status]+'</span></div></article>';
 }
@@ -51,13 +44,19 @@ function renderProgress(progress) {
     const p = progress.stages[stage], percent = p.total ? Math.round(p.verified/p.total*100) : 0;
     return '<div class="progress-row"><div class="progress-row-head"><span>'+stage+'</span><span>'+p.verified+' из '+p.total+' <small>· '+percent+'%</small></span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div></div>';
   }).join("");
+  const currentStage = stageOrder.find(stage => {
+    const item = progress.stages[stage];
+    return item.total > 0 && item.verified < item.total;
+  }) || [...stageOrder].reverse().find(stage => progress.stages[stage].total > 0) || stageOrder[0];
+  const current = progress.stages[currentStage];
+  $("current-stage").textContent = currentStage;
+  $("current-stage-count").textContent = current.verified+" из "+current.total+" проверено";
   $("overall-percent").textContent = progress.percent+"%";
   $("overall-bar").style.width = progress.percent+"%";
 }
 async function refresh() {
   const [topics, progress] = await Promise.all([api("/api/topics"), api("/api/progress")]);
   state.topics = topics;
-  renderStageCards(progress);
   renderTopics();
   renderPractice();
   renderProgress(progress);
