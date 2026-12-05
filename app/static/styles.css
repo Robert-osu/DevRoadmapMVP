@@ -733,3 +733,55 @@
   }
 }
 
+/* Flashcard learning overview */
+.flashcard-stats{
+  position:relative;
+  overflow:hidden;
+  margin:16px 0 20px;
+  padding:19px 21px 15px;
+  border:1px solid #e4e8f2;
+  border-radius:15px;
+  background:linear-gradient(120deg,#fff 0%,#f8f9ff 100%);
+  box-shadow:0 5px 18px #25345b08;
+}
+.flashcard-stats:after{
+  content:"";
+  position:absolute;
+  width:190px;height:190px;
+  right:-95px;top:-125px;
+  border-radius:50%;
+  background:#e9edff;
+  opacity:.65;
+  pointer-events:none;
+}
+.flashcard-stats-head{position:relative;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.flashcard-stats-total{margin-top:5px;font:800 27px Manrope;color:#26324a;line-height:1.15}
+.flashcard-stats-total span{font:500 11px 'DM Sans',sans-serif;color:#8992a2}
+.flashcard-stats-percent{display:grid;justify-items:end;gap:1px}
+.flashcard-stats-percent b{font:800 23px Manrope;color:#5369dc}
+.flashcard-stats-percent span{font-size:10px;color:#8992a2}
+.flashcard-stats-track{display:flex;overflow:hidden;height:9px;margin:16px 0 14px;border-radius:20px;background:#edf0f5;gap:2px}
+.flashcard-stats-track i{display:block;min-width:0;transition:width .25s ease}
+.flashcard-stats-track .stats-mastered{background:#39a879}
+.flashcard-stats-track .stats-due{background:#e5a34b}
+.flashcard-stats-track .stats-learning{background:#8190df}
+.flashcard-stats-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.flashcard-stat{display:flex;align-items:center;gap:8px;min-width:0}
+.flashcard-stat .stat-dot{width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#8190df}
+.flashcard-stat>div{display:grid;gap:1px;min-width:0}
+.flashcard-stat b{font:700 16px Manrope;color:#303b50}
+.flashcard-stat span:not(.stat-dot){font-size:10px;color:#7e8999;white-space:nowrap}
+.stat-mastered .stat-dot{background:#39a879}
+.stat-due .stat-dot{background:#e5a34b}
+.stat-learning .stat-dot{background:#8190df}
+.flashcard-stats-foot{margin-top:13px;padding-top:10px;border-top:1px solid #e9ecf3;color:#8791a0;font-size:10px}
+.flashcard-stats-foot b{color:#536176}
+.flashcard-stats-loading{padding:14px;color:#8992a2;font-size:11px}
+@media(max-width:560px){
+  .flashcard-stats{padding:16px 14px 13px;margin:13px 0 16px}
+  .flashcard-stats-grid{gap:5px}
+  .flashcard-stat{gap:5px}
+  .flashcard-stat b{font-size:14px}
+  .flashcard-stat span:not(.stat-dot){font-size:9px}
+}
+
