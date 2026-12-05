@@ -786,4 +786,5 @@
 }
 
 
-.hero-copy{flex:1;min-width:0}.hero-heading-row{display:flex;align-items:center;justify-content:space-between;gap:18px;}
+.github-link{position:fixed;top:18px;right:22px;z-index:1000}
+@media(max-width:560px){.github-link{top:12px;right:12px}}
