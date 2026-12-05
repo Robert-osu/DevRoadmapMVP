@@ -951,7 +951,8 @@
 /* Review popup: natural card height; scrolling is enabled only for real vertical overflow. */
 #flashcard-panel {
   height: auto;
-  max-height: min(500px, calc(100dvh - 48px));
+  /* Leave room for the answer/rating controls below the 500px card. */
+  max-height: min(570px, calc(100dvh - 48px));
   min-height: 0;
   overflow: hidden;
 }
