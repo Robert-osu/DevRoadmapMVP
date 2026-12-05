@@ -134,7 +134,6 @@ function renderFlashcardManager() {
   const list = $("flashcard-manager-list");
   list.classList.toggle("collection-view", state.cardView === "collection");
   list.classList.toggle("list-view", state.cardView === "list");
-  $("card-view-switch").classList.toggle("list-selected", state.cardView === "list");
   document.querySelectorAll("[data-card-view]").forEach(button => {
     const active = button.dataset.cardView === state.cardView;
     button.classList.toggle("active", active);
