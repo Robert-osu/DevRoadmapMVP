@@ -1,5 +1,5 @@
 const state = {
-  topics: [], selected: null, flashcards: [], dueCards: [], cardSummary: null,
+  topics: [], subjects: [], currentSubject: null, subjectId: "backend", selected: null, flashcards: [], dueCards: [], cardSummary: null,
   currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection"
 };
 const $ = (id) => document.getElementById(id);
@@ -32,11 +32,14 @@ function renderTopics() {
     if (!group.length) return "";
     return '<div class="eyebrow" style="margin:17px 2px 8px">'+stage.toUpperCase()+'</div>'+group.map((t,i)=>topicCard(t,i)).join("");
   }).join("");
+  if (!topics.length) {
+    $("topic-list").innerHTML = '<div class="empty subject-empty"><strong>Пока здесь пусто</strong><span>В этом предмете ещё нет учебных тем.</span></div>';
+  }
   $("topic-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
 function renderPractice() {
   const topics = state.topics.filter(t => t.practice);
-  $("practice-list").innerHTML = topics.map((t,i)=>topicCard(t,i)).join("");
+  $("practice-list").innerHTML = topics.length ? topics.map((t,i)=>topicCard(t,i)).join("") : '<div class="empty subject-empty"><strong>Практических заданий пока нет</strong><span>Они появятся, когда в предмет добавят темы.</span></div>';
   $("practice-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
 const heroMosaic = $("hero-mosaic");
@@ -126,15 +129,20 @@ function renderProgress(progress) {
     return item.total > 0 && item.verified < item.total;
   }) || [...stageOrder].reverse().find(stage => progress.stages[stage].total > 0) || stageOrder[0];
   const current = progress.stages[currentStage];
-  $("current-stage").textContent = currentStage;
-  $("current-stage-count").textContent = current.verified+" из "+current.total+" проверено";
+  const hasTopics = progress.total > 0;
+  $("current-stage").textContent = hasTopics ? currentStage : "Пока пусто";
+  $("current-stage-count").textContent = hasTopics ? current.verified+" из "+current.total+" проверено" : "Темы ещё не добавлены";
+  const subjectTitle = state.currentSubject?.title || "Обучение";
+  document.querySelector(".hero-topline .eyebrow").textContent = subjectTitle.toUpperCase();
+  document.querySelector(".hero-current-copy > p").textContent = state.currentSubject?.description || "Добавь первую тему, чтобы начать формировать учебный план.";
   const overallPercent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
   $("overall-percent").textContent = overallPercent+"%";
   document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
   updateHeroMosaic(overallPercent);
 }
 async function refresh() {
-  const [topics, progress] = await Promise.all([api("/api/topics"), api("/api/progress")]);
+  const query = "?subject_id=" + encodeURIComponent(state.subjectId);
+  const [topics, progress] = await Promise.all([api("/api/topics" + query), api("/api/progress" + query)]);
   state.topics = topics;
   renderTopics();
   renderPractice();
@@ -176,6 +184,26 @@ $("save-topic").addEventListener("click", async () => {
   }
 });
 $("stage-filter").addEventListener("change", renderTopics);
+$("subject-select").addEventListener("change", async event => {
+  state.subjectId = event.target.value;
+  state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
+  $("stage-filter").value = "all";
+  try {
+    await refresh();
+  } catch (error) {
+    $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить предмет: '+esc(error.message)+'</div>';
+  }
+});
+async function loadSubjects() {
+  state.subjects = await api("/api/subjects");
+  const select = $("subject-select");
+  select.innerHTML = state.subjects.map(subject => '<option value="'+esc(subject.id)+'">' + esc(subject.title) + '</option>').join("");
+  if (!state.subjects.some(subject => subject.id === state.subjectId)) {
+    state.subjectId = state.subjects[0]?.id || "backend";
+  }
+  select.value = state.subjectId;
+  state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
+}
 document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click",()=>{
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b===button));
   const view = button.dataset.view;
@@ -879,7 +907,7 @@ $("review-ratings").addEventListener("click",async event=>{
   }
 });
 
-refresh().catch(error => {
+loadSubjects().then(refresh).catch(error => {
   $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
 });
 refreshFlashcards().catch(error => {
