@@ -934,11 +934,13 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
 @router.get("/summary", response_model=FlashcardSummary)
 def flashcard_summary(db: Session = Depends(get_db)):
     now = utc_now()
+    now_iso = now.isoformat()
     today = now.date().isoformat()
+
     total = db.query(func.count(Flashcard.id)).scalar() or 0
     due = (
         db.query(func.count(Flashcard.id))
-        .filter(Flashcard.next_due <= now.isoformat())
+        .filter(Flashcard.next_due <= now_iso)
         .scalar()
         or 0
     )
@@ -948,10 +950,32 @@ def flashcard_summary(db: Session = Depends(get_db)):
         .scalar()
         or 0
     )
+    reviewed_cards = (
+        db.query(func.count(func.distinct(FlashcardReview.flashcard_id))).scalar() or 0
+    )
+
+    # FSRS stability is measured in days. A card is considered memorized
+    # after reaching 21 days of stability, unless it is already due.
+    future_cards = (
+        db.query(Flashcard.fsrs_data)
+        .filter(Flashcard.next_due > now_iso)
+        .all()
+    )
+    mastered = 0
+    for (fsrs_data,) in future_cards:
+        try:
+            stability = float(json.loads(fsrs_data or "{}").get("stability") or 0)
+        except (TypeError, ValueError, json.JSONDecodeError):
+            stability = 0
+        if stability >= 21:
+            mastered += 1
+
     return FlashcardSummary(
         total=total,
         due=due,
-        new=total - (db.query(func.count(func.distinct(FlashcardReview.flashcard_id))).scalar() or 0),
+        new=total - reviewed_cards,
+        mastered=mastered,
+        learning=max(0, total - due - mastered),
         reviewed_today=reviewed_today,
     )
 
