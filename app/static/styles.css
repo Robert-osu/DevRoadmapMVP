@@ -680,3 +680,56 @@
   #flashcard-panel #review-answer-text.review-text-medium { font-size: 17px; }
   #flashcard-panel #review-answer-text.review-text-small { font-size: 16px; }
 }
+
+/* Larger, clearer flashcard actions in list and collection views. */
+.flashcard-manager-actions{gap:7px}
+.flashcard-manager-actions button{
+  display:grid;
+  place-items:center;
+  width:40px;
+  height:40px;
+  flex:0 0 40px;
+  border:1px solid #d9deea;
+  border-radius:10px;
+  background:#fff;
+  color:#46536a;
+  font-size:21px;
+  font-weight:600;
+  line-height:1;
+  box-shadow:0 1px 3px #1c243012;
+}
+.flashcard-manager-actions button[data-edit-card]{
+  color:#4058c8;
+  background:#eef1ff;
+  border-color:#cbd3ff;
+}
+.flashcard-manager-actions button[data-delete-card]{
+  color:#bd3e48;
+  background:#fff0f0;
+  border-color:#f0c8cb;
+}
+.flashcard-manager-actions button:hover{
+  transform:translateY(-1px);
+  box-shadow:0 3px 8px #1c24301c;
+}
+.flashcard-manager-actions button[data-edit-card]:hover{
+  background:#dfe5ff;
+  border-color:#aebcff;
+}
+.flashcard-manager-actions button[data-delete-card]:hover{
+  background:#ffe1e2;
+  border-color:#e9aeb2;
+}
+.flashcard-manager-actions button:focus-visible{
+  outline:3px solid #8c9cff;
+  outline-offset:2px;
+}
+@media(max-width:480px){
+  .collection-card .flashcard-manager-actions button{
+    width:36px;
+    height:36px;
+    flex-basis:36px;
+    font-size:19px;
+  }
+}
+
