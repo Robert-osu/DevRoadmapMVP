@@ -102,7 +102,6 @@ document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEv
   document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b===button));
   const view = button.dataset.view;
   ["roadmap","practice","progress","cards"].forEach(name=>$(name+"-view").classList.toggle("hidden",name!==view));
-  $("page-title").textContent = ({roadmap:"Твой roadmap",practice:"Практика на Mine3d",progress:"Твой прогресс",cards:"Карточки"})[view];
   if (view === "cards") renderFlashcardManager();
 }));
 function renderFlashcardStats(summary) {
