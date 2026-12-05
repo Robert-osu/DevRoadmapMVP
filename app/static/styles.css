@@ -927,7 +927,7 @@
   width:30px;height:30px;flex:0 0 30px;padding:0;
   border:1px solid rgba(220,230,255,.25);border-radius:8px;
   background:rgba(20,29,49,.58);color:#fff;
-  font:600 19px/1 inherit;
+  font-family:inherit;font-size:19px;font-weight:600;line-height:1;
 }
 .current-subject-control .add-subject-button:hover{
   background:rgba(220,230,255,.16);border-color:rgba(220,230,255,.45);
