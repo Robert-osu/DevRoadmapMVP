@@ -158,7 +158,6 @@
         index,
         rest,
         length: (index === 0 || index === 3 ? 0.92 : 0.82) * (config.upperLeg + config.lowerLeg),
-        group: (index + (side < 0 ? 1 : 0)) % 2,
         foot: null,
         from: null,
         to: null,
@@ -171,6 +170,17 @@
       legs.push(leg);
     });
   }
+
+  // Diagonal pairs: front-left/rear-right, front-right/rear-left,
+  // then the two inner diagonal pairs. Only one pair walks at a time.
+  const legFor = (side, index) => legs.find(leg => leg.side === side && leg.index === index);
+  const diagonalPairs = [
+    [legFor(1, 0), legFor(-1, 3)],
+    [legFor(-1, 0), legFor(1, 3)],
+    [legFor(1, 1), legFor(-1, 2)],
+    [legFor(-1, 1), legFor(1, 2)]
+  ];
+  let nextPairIndex = 0;
 
   function hipFor(leg) {
     // Attach legs to the left/right sides of the cephalothorax,
@@ -228,22 +238,13 @@
     leg.foot = { ...foot };
   });
 
-  function startStep(leg, target, urgent = false) {
+  function startStep(leg, target, urgent = false, sharedDuration = null) {
     leg.from = { ...leg.foot };
     if (leg.anchor) leg.lastAnchor = leg.anchor;
     leg.anchor = target && target.range ? target : null;
     leg.to = target ? { x: target.x, y: target.y } : { ...idealFoot(leg) };
-    leg.duration = urgent ? random(0.07, 0.11) : random(0.1, 0.17);
+    leg.duration = sharedDuration ?? (urgent ? random(0.07, 0.11) : random(0.1, 0.17));
     leg.step = 0;
-  }
-
-  function isNeighbourStepping(leg) {
-    return legs.some(other =>
-      other !== leg &&
-      other.side === leg.side &&
-      Math.abs(other.index - leg.index) === 1 &&
-      other.step < 1
-    );
   }
 
   function updateBody(dt, now) {
@@ -270,10 +271,7 @@
   }
 
   function updateLegs(dt, now) {
-    const speed = Math.hypot(body.vx, body.vy);
-    const maxStepping = speed > 70 ? 6 : 4;
-    let steppingCount = legs.filter(leg => leg.step < 1).length;
-
+    // Finish the current pair together and keep all planted feet anchored.
     for (const leg of legs) {
       if (leg.step < 1) {
         leg.step = Math.min(1, leg.step + dt / leg.duration);
@@ -287,45 +285,55 @@
 
       if (leg.anchor) {
         const updated = refreshAnchor(leg.anchor);
-        if (updated) {
-          if (distance(updated, leg.foot) < 42) {
-            leg.anchor = updated;
-            leg.foot.x = updated.x;
-            leg.foot.y = updated.y;
-          } else {
-            leg.anchor = null;
-          }
+        if (updated && distance(updated, leg.foot) < 42) {
+          leg.anchor = updated;
+          leg.foot.x = updated.x;
+          leg.foot.y = updated.y;
         } else {
           leg.anchor = null;
         }
       }
-
-      const ideal = idealFoot(leg);
-      const hip = hipFor(leg);
-      const drift = distance(leg.foot, ideal);
-      const stretch = distance(leg.foot, hip);
-      const overextended = stretch > (config.upperLeg + config.lowerLeg) * 0.92;
-      const urgent = drift > leg.length * 0.5;
-
-      // Match the reference gait: ordinary steps are coordinated, but a
-      // stretched/overextended leg must retract immediately regardless of gait.
-      const threshold = leg.length * 0.3;
-      const ordinaryStep = drift > threshold &&
-        steppingCount < maxStepping &&
-        !isNeighbourStepping(leg);
-      if (!overextended && !urgent && !ordinaryStep) continue;
-
-      const exclude = leg.anchor || leg.lastAnchor;
-      const desired = stepTarget(leg);
-      const candidate = nearestWord(desired, leg.length * 0.55, exclude);
-      const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
-      const candidateReachable = candidate && distance(candidate, hip) <= maxReach;
-      const target = candidateReachable && distance(candidate, leg.foot) > 14
-        ? candidate
-        : desired;
-      startStep(leg, target, overextended || urgent);
-      steppingCount++;
     }
+
+    // Never start another pair while the current pair is in flight.
+    if (diagonalPairs.some(pair => pair.some(leg => leg.step < 1))) return;
+
+    const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
+    const metrics = diagonalPairs.map(pair => pair.map(leg => {
+      const drift = distance(leg.foot, idealFoot(leg));
+      const stretch = distance(leg.foot, hipFor(leg));
+      return {
+        leg,
+        drift,
+        overextended: stretch > (config.upperLeg + config.lowerLeg) * 0.92,
+        urgent: drift > leg.length * 0.5
+      };
+    }));
+
+    // A badly stretched leg can interrupt the normal sequence, but its
+    // diagonal partner moves with it so the gait remains paired.
+    let pairIndex = metrics.findIndex(pair => pair.some(item => item.overextended || item.urgent));
+    let urgent = pairIndex !== -1;
+    if (!urgent) {
+      pairIndex = nextPairIndex;
+      const pairNeedsStep = metrics[pairIndex].some(item => item.drift > item.leg.length * 0.3);
+      if (!pairNeedsStep) return;
+    }
+
+    const pair = diagonalPairs[pairIndex];
+    const duration = urgent ? random(0.09, 0.13) : random(0.12, 0.18);
+    const targets = [];
+    for (const leg of pair) {
+      const hip = hipFor(leg);
+      const desired = stepTarget(leg);
+      const exclude = leg.anchor || leg.lastAnchor;
+      const candidate = nearestWord(desired, leg.length * 0.55, exclude);
+      const candidateReachable = candidate && distance(candidate, hip) <= maxReach;
+      targets.push(candidateReachable && distance(candidate, leg.foot) > 14 ? candidate : desired);
+    }
+
+    pair.forEach((leg, index) => startStep(leg, targets[index], urgent, duration));
+    nextPairIndex = (pairIndex + 1) % diagonalPairs.length;
   }
 
   function kneePoint(hip, foot, side) {
