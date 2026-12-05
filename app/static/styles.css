@@ -1081,3 +1081,30 @@
 #flashcard-panel .review-image-gallery {
   flex: 0 0 auto;
 }
+
+
+/* Keep front and back media aligned to the same card-relative width.
+   Front audio is a direct side-content child; back audio is nested in
+   .review-answer, so both wrappers must share identical sizing rules. */
+#flashcard-panel .review-side-content,
+#flashcard-panel .review-answer {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+#flashcard-panel .review-audio {
+  display: grid;
+  width: 100%;
+  max-width: 390px;
+  min-width: 0;
+  align-self: center;
+  justify-self: center;
+  box-sizing: border-box;
+}
+#flashcard-panel .review-audio-player {
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  box-sizing: border-box;
+}
