@@ -621,7 +621,11 @@ def run_apkg_import(upload_id: str) -> None:
     try:
         with SessionLocal() as db, upload["path"].open("rb") as source:
             anki_file = UploadFile(file=source, filename=upload["filename"])
-            result = asyncio.run(import_apkg(anki_file, db))
+            result = asyncio.run(import_apkg(
+                anki_file,
+                db,
+                progress_callback=lambda progress: upload.update(progress),
+            ))
         upload["state"] = "completed"
         upload["result"] = result
         upload["message"] = "Импорт завершён"
@@ -699,7 +703,7 @@ def get_apkg_upload_status(upload_id: str):
 
 
 @router.post("/import/apkg")
-async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db)):
+async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db), progress_callback=None):
     if not file.filename or not file.filename.lower().endswith(".apkg"):
         raise HTTPException(status_code=400, detail="Выбери файл Anki с расширением .apkg")
     raw = await file.read(MAX_APKG_SIZE + 1)
@@ -768,8 +772,27 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
     imported_audio_urls = set()
     imported_image_urls = set()
     media_budget = [0]
+    total_notes = len(note_rows)
+    if progress_callback:
+        progress_callback({
+            "processed": 0,
+            "total": total_notes,
+            "created": 0,
+            "updated": 0,
+            "skipped": 0,
+            "message": "Подготовили базу Anki. Обрабатываем карточки…",
+        })
     try:
         for row_number, note in enumerate(note_rows, start=1):
+            if progress_callback:
+                progress_callback({
+                    "processed": row_number - 1,
+                    "total": total_notes,
+                    "created": created,
+                    "updated": updated,
+                    "skipped": skipped,
+                    "message": f"Обрабатываем карточки: {row_number - 1} из {total_notes}",
+                })
             model = models.get(str(note["mid"]), {})
             if model.get("type") == 1:
                 skipped += 1
@@ -890,7 +913,17 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
     finally:
         archive.close()
 
-    return {"created": created, "updated": updated, "skipped": skipped, "audio_files": len(imported_audio_urls), "image_files": len(imported_image_urls), "errors": errors}
+    result = {"created": created, "updated": updated, "skipped": skipped, "audio_files": len(imported_audio_urls), "image_files": len(imported_image_urls), "errors": errors}
+    if progress_callback:
+        progress_callback({
+            "processed": total_notes,
+            "total": total_notes,
+            "created": created,
+            "updated": updated,
+            "skipped": skipped,
+            "message": f"Обработано карточек: {total_notes} из {total_notes}",
+        })
+    return result
 
 
 @router.get("/summary", response_model=FlashcardSummary)
