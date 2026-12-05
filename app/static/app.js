@@ -733,7 +733,15 @@ $("review-ratings").addEventListener("click",async event=>{
     $("flashcard-due-count").textContent = due.length;
     state.currentCard = due[0] || null;
     state.answerShown = false;
+    const nextCardId = state.currentCard?.id;
+    const answerButton = $("show-review-answer");
+    answerButton.disabled = true;
     renderReviewCard();
+    window.setTimeout(() => {
+      if (!state.answerShown && state.currentCard?.id === nextCardId) {
+        answerButton.disabled = false;
+      }
+    }, 700);
   } catch (error) {
     ratingButtons.forEach(item => item.disabled = false);
     console.error("Не удалось сохранить оценку карточки:", error);
