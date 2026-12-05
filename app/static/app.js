@@ -187,47 +187,6 @@ $("save-topic").addEventListener("click", async () => {
   }
 });
 $("stage-filter").addEventListener("change", renderTopics);
-$("add-subject").addEventListener("click", () => {
-  $("subject-title").value = "";
-  $("subject-description").value = "";
-  $("subject-editor-message").textContent = "";
-  $("subject-editor").showModal();
-  $("subject-title").focus();
-});
-$("save-subject").addEventListener("click", async () => {
-  const title = $("subject-title").value.trim();
-  const description = $("subject-description").value.trim();
-  const button = $("save-subject");
-  const message = $("subject-editor-message");
-  if (title.length < 2) {
-    message.textContent = "Введи название хотя бы из двух символов.";
-    $("subject-title").focus();
-    return;
-  }
-  button.disabled = true;
-  message.textContent = "Создаём область…";
-  try {
-    const subject = await api("/api/subjects", {
-      method: "POST",
-      body: JSON.stringify({title, description})
-    });
-    state.subjects = await api("/api/subjects");
-    state.subjectId = subject.id;
-    state.currentSubject = state.subjects.find(item => item.id === subject.id) || subject;
-    $("subject-select").innerHTML = state.subjects.map(item =>
-      '<option value="'+esc(item.id)+'">'+esc(item.title)+'</option>'
-    ).join("");
-    $("subject-select").value = state.subjectId;
-    try { localStorage.setItem("devroadmap-subject", state.subjectId); } catch (_) {}
-    $("stage-filter").value = "all";
-    await refresh();
-    $("subject-editor").close();
-  } catch (error) {
-    message.textContent = error.message;
-  } finally {
-    button.disabled = false;
-  }
-});
 $("subject-select").addEventListener("change", async event => {
   state.subjectId = event.target.value;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
