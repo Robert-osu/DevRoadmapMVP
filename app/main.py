@@ -57,6 +57,8 @@ def list_subjects():
     subjects_dir = BASE_DIR.parent / "data" / "subjects"
     subjects = []
     for curriculum_path in sorted(subjects_dir.glob("*.json")):
+        if curriculum_path.name.startswith("_"):
+            continue
         with curriculum_path.open("r", encoding="utf-8") as curriculum_file:
             curriculum = json.load(curriculum_file)
         subjects.append({
