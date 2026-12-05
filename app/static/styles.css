@@ -1044,3 +1044,40 @@
   min-height: 38px;
   padding: 8px 3px;
 }
+
+
+/* Distribute review content through the available card area.
+   A single item naturally stays centered; multiple blocks share the space. */
+#flashcard-panel .review-card {
+  display: flex;
+  flex-direction: column;
+}
+#flashcard-panel .review-side-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-evenly;
+  width: 100%;
+  min-height: 0;
+}
+#flashcard-panel #review-question,
+#flashcard-panel .review-answer {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  min-height: 0;
+}
+#flashcard-panel #review-answer-text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-evenly;
+  min-height: 0;
+}
+#flashcard-panel .review-audio,
+#flashcard-panel .review-example,
+#flashcard-panel .review-github,
+#flashcard-panel .review-image-gallery {
+  flex: 0 0 auto;
+}
