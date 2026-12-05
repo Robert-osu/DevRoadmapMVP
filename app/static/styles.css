@@ -969,7 +969,8 @@
 #flashcard-panel .review-card {
   flex: 0 0 auto;
   min-width: 0;
-  min-height: 0;
+  min-height: 150px;
+  box-sizing: border-box;
   max-height: none;
   overflow: hidden;
   scrollbar-gutter: auto;
