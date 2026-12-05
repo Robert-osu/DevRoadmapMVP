@@ -109,7 +109,6 @@ function renderProgress(progress) {
   $("current-stage-count").textContent = current.verified+" из "+current.total+" проверено";
   const overallPercent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
   $("overall-percent").textContent = overallPercent+"%";
-  $("overall-bar").style.width = overallPercent+"%";
   document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
   updateHeroMosaic(overallPercent);
   const previewSlider = $("hero-progress-preview");
