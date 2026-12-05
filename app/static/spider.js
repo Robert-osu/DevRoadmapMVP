@@ -339,7 +339,7 @@
       (config.upperLeg ** 2 + reach ** 2 - config.lowerLeg ** 2) / (2 * config.upperLeg * reach),
       -1, 1
     );
-    const angle = base - side * Math.acos(cosine);
+    const angle = base + side * Math.acos(cosine);
     return {
       x: hip.x + Math.cos(angle) * config.upperLeg,
       y: hip.y + Math.sin(angle) * config.upperLeg
