@@ -42,8 +42,6 @@
     <section class="content-section hidden" id="cards-view">
       <div class="section-heading cards-heading"><div><div class="eyebrow">SPACED REPETITION</div><h2>Карточки</h2></div></div>
       <p class="muted">Создавай вопросы и ответы для повторения. Расписание повторений управляется автоматически. Импортируй колоды Anki в формате .apkg вместе с аудио или используй TSV для текстовых карточек.</p>
-      <p id="flashcard-transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
-      <progress id="flashcard-upload-progress" class="transfer-progress" max="100" value="0" hidden></progress>
       <div id="flashcard-stats" class="flashcard-stats" aria-live="polite">
         <div class="flashcard-stats-loading">Загружаем статистику…</div>
       </div>
@@ -52,6 +50,8 @@
         <div class="card-transfer-actions"><button class="secondary-button" id="export-flashcards" type="button">↓ Экспорт Anki</button><button class="secondary-button" id="import-flashcards" type="button">↑ Импорт карточек</button><input id="import-flashcards-file" type="file" accept=".apkg,.txt,.tsv,application/zip,text/plain,text/tab-separated-values" hidden><button class="secondary-button danger-button" id="clear-flashcards" type="button">Очистить всё</button></div>
         <button class="primary-button" id="add-flashcard" type="button">＋ Добавить карточку</button>
       </div>
+      <p id="flashcard-transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
+      <progress id="flashcard-upload-progress" class="transfer-progress" max="100" value="0" hidden></progress>
       <div id="flashcard-manager-list" class="flashcard-manager-list"><div class="loading">Загружаем карточки…</div></div>
     </section>
     <section class="content-section hidden" id="progress-view">
