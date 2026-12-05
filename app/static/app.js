@@ -55,6 +55,16 @@ function renderProgress(progress) {
   $("overall-percent").textContent = overallPercent+"%";
   $("overall-bar").style.width = overallPercent+"%";
   document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
+  const previewSlider = $("hero-progress-preview");
+  if (previewSlider) previewSlider.value = overallPercent;
+}
+const heroPreviewSlider = $("hero-progress-preview");
+if (heroPreviewSlider) {
+  heroPreviewSlider.addEventListener("input", () => {
+    const value = Number(heroPreviewSlider.value);
+    $("overall-percent").textContent = value+"%";
+    document.querySelector(".hero").style.setProperty("--progress", value+"%");
+  });
 }
 async function refresh() {
   const [topics, progress] = await Promise.all([api("/api/topics"), api("/api/progress")]);
