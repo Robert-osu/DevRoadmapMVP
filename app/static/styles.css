@@ -572,11 +572,14 @@
 }
 #flashcard-panel .review-side-body {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   flex-direction: column;
   justify-content: center;
   width: 100%;
   min-width: 0;
+}
+#flashcard-panel .review-answer {
+  justify-content: space-evenly;
 }
 #flashcard-panel #review-question,
 #flashcard-panel #review-answer-text {
