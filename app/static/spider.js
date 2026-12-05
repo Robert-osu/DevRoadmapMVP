@@ -159,6 +159,9 @@
         from: null,
         to: null,
         anchor: null,
+        lastAnchor: null,
+        plantedAt: 0,
+        anchorDuration: random(1100, 1900),
         step: 1,
         lift: 0
       };
@@ -189,7 +192,10 @@
 
   function startStep(leg, target) {
     leg.from = { ...leg.foot };
+    if (leg.anchor) leg.lastAnchor = leg.anchor;
     leg.anchor = target && target.range ? target : null;
+    leg.anchorDuration = random(1100, 1900);
+    leg.plantedAt = 0;
     leg.to = target ? { x: target.x, y: target.y } : { ...idealFoot(leg) };
     leg.step = 0;
   }
@@ -217,7 +223,7 @@
     }
   }
 
-  function updateLegs(dt) {
+  function updateLegs(dt, now) {
     const activeGroups = [0, 0];
     for (const leg of legs) if (leg.step < 1) activeGroups[leg.group]++;
 
@@ -228,12 +234,21 @@
         leg.foot.x = mix(leg.from.x, leg.to.x, t);
         leg.foot.y = mix(leg.from.y, leg.to.y, t) - Math.sin(leg.step * Math.PI) * 10;
         leg.lift = Math.sin(leg.step * Math.PI);
-        if (leg.step === 1) leg.lift = 0;
+        if (leg.step === 1) {
+          leg.lift = 0;
+          leg.plantedAt = now;
+        }
         continue;
       }
 
+      let anchorExpired = false;
       if (leg.anchor) {
-        const updated = refreshAnchor(leg.anchor);
+        if (leg.plantedAt && now - leg.plantedAt > leg.anchorDuration) {
+          leg.lastAnchor = leg.anchor;
+          leg.anchor = null;
+          anchorExpired = true;
+        }
+        const updated = leg.anchor ? refreshAnchor(leg.anchor) : null;
         if (updated) {
           if (distance(updated, leg.foot) < 42) {
             leg.anchor = updated;
@@ -251,12 +266,13 @@
       const hip = hipFor(leg);
       const drift = distance(leg.foot, ideal);
       const stretch = distance(leg.foot, hip);
-      const shouldStep = drift > config.stepDistance || stretch > leg.length * 0.94;
+      const shouldStep = anchorExpired || drift > config.stepDistance || stretch > leg.length * 0.94;
       if (!shouldStep || activeGroups[leg.group] > 0 || activeGroups[1 - leg.group] > 1) continue;
 
       // Do not let a stepping foot re-plant on the exact same word.
       // Otherwise a nearby anchor can be selected repeatedly and look glued.
-      const candidate = nearestWord(ideal, leg.length * 0.9, leg.anchor);
+      const exclude = leg.anchor || leg.lastAnchor;
+      const candidate = nearestWord(ideal, leg.length * 0.9, exclude);
       const target = candidate && distance(candidate, leg.foot) > 14 ? candidate : ideal;
       startStep(leg, target);
       activeGroups[leg.group]++;
@@ -365,7 +381,7 @@
       lastScan = now;
     }
     updateBody(dt, now);
-    updateLegs(dt);
+    updateLegs(dt, now);
     drawSpider();
     frameId = requestAnimationFrame(frame);
   }
