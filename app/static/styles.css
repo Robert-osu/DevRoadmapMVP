@@ -885,44 +885,19 @@
 @media(max-width:560px){.roadmap-filters{width:100%;justify-content:flex-end}.roadmap-filters select{max-width:48%;min-width:0}}
 
 
-/* Current learning focus selector in the hero header. */
-.current-topic-control{
-  display:flex;
-  align-items:center;
-  gap:9px;
-  max-width:min(100%,560px);
-  margin-top:12px;
-  color:#c3cce1;
-  font-size:11px;
+/* Current study area selector in the hero header. */
+.current-subject-control{
+  display:flex;align-items:center;gap:9px;max-width:min(100%,560px);
+  margin-top:12px;color:#c3cce1;font-size:11px;
 }
-.current-topic-control span{flex:0 0 auto;font-weight:600}
-.current-topic-control select{
-  min-width:0;
-  max-width:100%;
-  padding:7px 10px;
-  border:1px solid rgba(220,230,255,.25);
-  border-radius:8px;
-  background:rgba(20,29,49,.58);
-  color:#fff;
-  font:inherit;
+.current-subject-control span{flex:0 0 auto;font-weight:600}
+.current-subject-control select{
+  min-width:0;max-width:100%;padding:7px 10px;
+  border:1px solid rgba(220,230,255,.25);border-radius:8px;
+  background:rgba(20,29,49,.58);color:#fff;font:inherit;
 }
-.current-topic-control select option{background:#fff;color:#26324a}
-.topic-card.is-current-topic{
-  border-color:#7c8df0;
-  box-shadow:0 0 0 2px rgba(124,141,240,.15),0 5px 18px rgba(46,62,125,.08);
-}
-.topic-card.is-current-topic:after{
-  content:"ТЕКУЩАЯ ТЕМА";
-  position:absolute;
-  top:10px;
-  right:12px;
-  color:#596bd0;
-  font-size:9px;
-  font-weight:800;
-  letter-spacing:.07em;
-}
-.topic-card.is-current-topic{position:relative}
+.current-subject-control select option{background:#fff;color:#26324a}
 @media(max-width:560px){
-  .current-topic-control{align-items:flex-start;flex-direction:column;gap:5px}
-  .current-topic-control select{width:100%}
+  .current-subject-control{align-items:flex-start;flex-direction:column;gap:5px}
+  .current-subject-control select{width:100%}
 }
