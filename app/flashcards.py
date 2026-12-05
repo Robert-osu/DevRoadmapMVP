@@ -183,13 +183,8 @@ def validate_topic(topic_id: int | None, db: Session) -> None:
 
 
 
-ANKI_COLUMNS = ["Front", "Back", "Tags", "Example", "Category", "Difficulty", "Rarity", "Stage", "Topic", "GitHub", "DevRoadmapID"]
 VALID_DIFFICULTIES = set(RARITY_WEIGHTS)
 VALID_RARITIES = set(RARITY_LEVELS)
-
-
-def anki_html(value: str | None) -> str:
-    return html.escape(value or "").replace("\r\n", "\n").replace("\r", "\n").replace("\n", "<br>")
 
 
 class AnkiTextParser(HTMLParser):
