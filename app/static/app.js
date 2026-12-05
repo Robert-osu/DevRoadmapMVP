@@ -1,5 +1,5 @@
 const state = {
-  topics: [], subjects: [], currentSubject: null, subjectId: "blank", currentTopicId: "", selected: null, flashcards: [], dueCards: [], cardSummary: null,
+  topics: [], subjects: [], currentSubject: null, subjectId: "backend", selected: null, flashcards: [], dueCards: [], cardSummary: null,
   currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection"
 };
 const $ = (id) => document.getElementById(id);
@@ -22,7 +22,7 @@ function esc(value="") {
   return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 function topicCard(t, index) {
-  return '<article class="topic-card'+(String(t.id)===String(state.currentTopicId) ? ' is-current-topic' : '')+'" data-id="'+t.id+'"><div class="topic-number">'+String(index+1).padStart(2,"0")+'</div><div class="topic-main"><h3>'+esc(t.title)+'</h3><p>'+esc(t.description)+'</p></div><div class="topic-meta"><span class="category">'+esc(t.category)+'</span><span class="status '+t.status+'">'+statusLabels[t.status]+'</span></div></article>';
+  return '<article class="topic-card" data-id="'+t.id+'"><div class="topic-number">'+String(index+1).padStart(2,"0")+'</div><div class="topic-main"><h3>'+esc(t.title)+'</h3><p>'+esc(t.description)+'</p></div><div class="topic-meta"><span class="category">'+esc(t.category)+'</span><span class="status '+t.status+'">'+statusLabels[t.status]+'</span></div></article>';
 }
 function renderTopics() {
   const filter = $("stage-filter").value;
@@ -143,36 +143,10 @@ function renderProgress(progress) {
   document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
   updateHeroMosaic(overallPercent);
 }
-function renderCurrentTopicSelector() {
-  const select = $("current-topic-select");
-  if (!select) return;
-  const savedTopicId = state.currentTopicId;
-  const validSavedTopic = state.topics.some(topic => String(topic.id) === String(savedTopicId));
-  if (!validSavedTopic) {
-    state.currentTopicId = "";
-    try { localStorage.removeItem("devroadmap-current-topic:" + state.subjectId); } catch (_) {}
-  }
-  select.innerHTML = '<option value="">Не выбрана</option>' + state.topics.map(topic =>
-    '<option value="'+esc(topic.id)+'">'+esc(topic.stage+" · "+topic.title)+'</option>'
-  ).join("");
-  select.value = state.currentTopicId;
-}
-$("current-topic-select")?.addEventListener("change", event => {
-  state.currentTopicId = event.target.value;
-  try {
-    const key = "devroadmap-current-topic:" + state.subjectId;
-    if (state.currentTopicId) localStorage.setItem(key, state.currentTopicId);
-    else localStorage.removeItem(key);
-  } catch (_) {}
-  renderTopics();
-  renderPractice();
-});
 async function refresh() {
   const query = "?subject_id=" + encodeURIComponent(state.subjectId);
   const [topics, progress] = await Promise.all([api("/api/topics" + query), api("/api/progress" + query)]);
   state.topics = topics;
-  try { state.currentTopicId = localStorage.getItem("devroadmap-current-topic:" + state.subjectId) || ""; } catch (_) { state.currentTopicId = ""; }
-  renderCurrentTopicSelector();
   renderTopics();
   renderPractice();
   renderProgress(progress);
@@ -216,6 +190,7 @@ $("stage-filter").addEventListener("change", renderTopics);
 $("subject-select").addEventListener("change", async event => {
   state.subjectId = event.target.value;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
+  try { localStorage.setItem("devroadmap-subject", state.subjectId); } catch (_) {}
   $("stage-filter").value = "all";
   try {
     await refresh();
@@ -227,8 +202,12 @@ async function loadSubjects() {
   state.subjects = await api("/api/subjects");
   const select = $("subject-select");
   select.innerHTML = state.subjects.map(subject => '<option value="'+esc(subject.id)+'">' + esc(subject.title) + '</option>').join("");
-  if (!state.subjects.some(subject => subject.id === state.subjectId)) {
-    state.subjectId = state.subjects[0]?.id || "blank";
+  let savedSubjectId = "";
+  try { savedSubjectId = localStorage.getItem("devroadmap-subject") || ""; } catch (_) {}
+  if (state.subjects.some(subject => subject.id === savedSubjectId)) {
+    state.subjectId = savedSubjectId;
+  } else if (!state.subjects.some(subject => subject.id === state.subjectId)) {
+    state.subjectId = state.subjects.find(subject => subject.id === "backend")?.id || state.subjects[0]?.id || "blank";
   }
   select.value = state.subjectId;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
