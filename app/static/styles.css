@@ -1055,7 +1055,7 @@
 }
 #flashcard-panel .review-side-content {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   flex-direction: column;
   justify-content: space-evenly;
   width: 100%;
@@ -1063,7 +1063,7 @@
 }
 #flashcard-panel .review-side-body {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   flex-direction: column;
   justify-content: space-evenly;
   width: 100%;
@@ -1072,7 +1072,7 @@
 }
 #flashcard-panel #review-question,
 #flashcard-panel .review-answer {
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   display: flex;
   flex-direction: column;
   justify-content: space-evenly;
@@ -1080,7 +1080,7 @@
 }
 #flashcard-panel #review-answer-text {
   display: flex;
-  flex: 1 1 auto;
+  flex: 1 0 auto;
   flex-direction: column;
   justify-content: space-evenly;
   min-height: 0;
