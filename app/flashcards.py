@@ -10,6 +10,7 @@ import tempfile
 import zipfile
 import hashlib
 import uuid
+import genanki
 from pathlib import Path
 from pathlib import PurePosixPath
 from datetime import datetime, timezone
@@ -231,43 +232,163 @@ def parse_anki_tags(value: str) -> dict[str, str]:
     return metadata
 
 
+ANKI_EXPORT_MODEL_ID = 1680000001
+ANKI_EXPORT_DECK_ID = 1680000002
+
+
+def _anki_export_media(url: str, media_files: dict[str, str], total_size: list[int]) -> str:
+    from urllib.parse import urlparse
+
+    media_path = urlparse(str(url or "")).path
+    if not media_path.startswith("/anki-media/"):
+        raise HTTPException(status_code=422, detail="Обнаружена неподдерживаемая ссылка на медиафайл карточки")
+    filename = PurePosixPath(media_path).name
+    if not filename or filename in {".", ".."}:
+        raise HTTPException(status_code=422, detail="Некорректное имя медиафайла карточки")
+    if filename not in media_files:
+        root = ANKI_MEDIA_DIR.resolve()
+        source = (root / filename).resolve()
+        if source.parent != root or not source.is_file():
+            raise HTTPException(
+                status_code=409,
+                detail=f"Не найден медиафайл карточки: {filename}. Экспорт остановлен, чтобы не создавать неполную колоду.",
+            )
+        total_size[0] += source.stat().st_size
+        if total_size[0] > MAX_MEDIA_TOTAL:
+            raise HTTPException(status_code=413, detail="Общий размер медиафайлов для экспорта превышает 100 МБ")
+        media_files[filename] = str(source)
+    return filename
+
+
+def _anki_export_field(value: str | None) -> str:
+    normalized, is_html = normalize_anki_content(value or "", False)
+    if is_html:
+        return normalized
+    return html.escape(value or "").replace("\\r\\n", "\\n").replace("\\r", "\\n").replace("\\n", "<br>")
+
+
+def _anki_export_images(value: str, media_files: dict[str, str], total_size: list[int]) -> str:
+    def replace_image(match):
+        tag = match.group(0)
+        src_match = re.search(r"""\\bsrc\\s*=\\s*(['"])(.*?)\\1""", tag, flags=re.IGNORECASE)
+        if not src_match:
+            return ""
+        filename = _anki_export_media(src_match.group(2), media_files, total_size)
+        return tag[:src_match.start()] + f'src="{html.escape(filename, quote=True)}"' + tag[src_match.end():]
+
+    return re.sub(r"<img\\b[^>]*>", replace_image, value or "", flags=re.IGNORECASE)
+
+
+def _anki_export_audio(urls: list[str], media_files: dict[str, str], total_size: list[int]) -> str:
+    references = []
+    for url in urls or []:
+        filename = _anki_export_media(url, media_files, total_size)
+        references.append(f"[sound:{filename}]")
+    return " ".join(references)
+
+
+def _anki_export_tag(value: str) -> str:
+    return re.sub(r"[^\\w:-]+", "_", str(value or "").strip(), flags=re.UNICODE).strip("_")
+
+
 @router.get("/export/anki")
 def export_anki_cards(db: Session = Depends(get_db)):
-    output = io.StringIO(newline="")
-    output.write("#separator:Tab\n#html:true\n#notetype:Basic\n#deck:DevRoadmap\n#guid column:11\n")
-    output.write("#columns:" + "\t".join(ANKI_COLUMNS) + "\n")
-    output.write("#tags column:3\n")
-    writer = csv.writer(output, delimiter="\t", quotechar='"', lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
     cards = db.query(Flashcard).order_by(Flashcard.id.asc()).all()
-    for card in cards:
-        topic = db.get(Topic, card.topic_id) if card.topic_id else None
-        tags = [
-            "devroadmap",
-            *([f"difficulty::{card.difficulty}"] if card.difficulty else []),
-            f"rarity::{card.rarity or 'common'}",
-        ]
-        if card.stage:
-            tags.append(f"stage::{card.stage.lower()}")
-        writer.writerow([
-            anki_html(card.question),
-            anki_html(card.answer),
-            " ".join(tags),
-            anki_html(card.example),
-            anki_html(card.category),
-            card.difficulty or "",
-            card.rarity or "common",
-            card.stage or "",
-            anki_html(topic.title if topic else ""),
-            anki_html(card.github_url),
-            card.external_id or "",
-        ])
-    filename = f"devroadmap-anki-{utc_now().date().isoformat()}.txt"
-    return Response(
-        content=output.getvalue(),
-        media_type="text/plain; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    media_files: dict[str, str] = {}
+    media_size = [0]
+    notes = []
+
+    model = genanki.Model(
+        ANKI_EXPORT_MODEL_ID,
+        "DevRoadmap Basic",
+        fields=[
+            {"name": "Question"},
+            {"name": "Answer"},
+            {"name": "Example"},
+            {"name": "Category"},
+            {"name": "Difficulty"},
+            {"name": "Rarity"},
+            {"name": "Stage"},
+            {"name": "Topic"},
+            {"name": "GitHub"},
+            {"name": "DevRoadmapID"},
+        ],
+        templates=[{
+            "name": "DevRoadmap Card",
+            "qfmt": '<div class="dr-question">{{Question}}</div>',
+            "afmt": '{{FrontSide}}<hr id="answer"><div class="dr-answer">{{Answer}}</div>{{#Example}}<div class="dr-example">{{Example}}</div>{{/Example}}',
+        }],
+        css="""
+.card { font-family: Arial, sans-serif; font-size: 20px; line-height: 1.5; text-align: left; color: #202638; background: #fff; }
+.dr-question, .dr-answer { overflow-wrap: anywhere; }
+.dr-example { margin-top: 18px; padding-top: 12px; border-top: 1px solid #dfe3ec; color: #586174; font-size: .9em; }
+img { max-width: 100%; height: auto; }
+""",
     )
 
+    for card in cards:
+        try:
+            media_data = json.loads(card.media_json or "[]")
+        except (TypeError, ValueError):
+            media_data = []
+        if isinstance(media_data, list):
+            front_audio, back_audio = [], media_data
+        else:
+            front_audio = media_data.get("front", []) or []
+            back_audio = media_data.get("back", []) or []
+
+        question = _anki_export_images(_anki_export_field(card.question), media_files, media_size)
+        answer = _anki_export_images(_anki_export_field(card.answer), media_files, media_size)
+        example = _anki_export_images(_anki_export_field(card.example), media_files, media_size)
+        question += (" " if question and front_audio else "") + _anki_export_audio(front_audio, media_files, media_size)
+        answer += (" " if answer and back_audio else "") + _anki_export_audio(back_audio, media_files, media_size)
+
+        topic = db.get(Topic, card.topic_id) if card.topic_id else None
+        tags = ["devroadmap"]
+        for prefix, value in (
+            ("difficulty", card.difficulty),
+            ("rarity", card.rarity or "common"),
+            ("stage", card.stage),
+            ("category", card.category),
+        ):
+            tag_value = _anki_export_tag(value or "")
+            if tag_value:
+                tags.append(f"{prefix}::{tag_value}")
+
+        notes.append(genanki.Note(
+            model=model,
+            fields=[
+                question,
+                answer,
+                example,
+                card.category or "",
+                card.difficulty or "",
+                card.rarity or "common",
+                card.stage or "",
+                topic.title if topic else "",
+                card.github_url or "",
+                card.external_id or str(card.id),
+            ],
+            tags=tags,
+            guid=card.external_id or str(card.id),
+        ))
+
+    deck = genanki.Deck(ANKI_EXPORT_DECK_ID, "DevRoadmap")
+    deck.notes.extend(notes)
+    package = genanki.Package(deck)
+    package.media_files = list(media_files.values())
+
+    filename = f"devroadmap-anki-{utc_now().date().isoformat()}.apkg"
+    with tempfile.TemporaryDirectory(prefix="devroadmap-apkg-") as temp_dir:
+        output_path = Path(temp_dir) / filename
+        package.write_to_file(str(output_path))
+        payload = output_path.read_bytes()
+
+    return Response(
+        content=payload,
+        media_type="application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 @router.post("/import/anki")
 async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
