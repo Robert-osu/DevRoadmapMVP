@@ -79,4 +79,6 @@ class FlashcardSummary(BaseModel):
     total: int
     due: int
     new: int
+    mastered: int
+    learning: int
     reviewed_today: int
