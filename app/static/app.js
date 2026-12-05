@@ -207,31 +207,63 @@ $("import-flashcards-file").addEventListener("change", async event => {
   const isApkg = extension === "apkg";
   const button = $("import-flashcards");
   const status = $("flashcard-transfer-status");
+  const progress = $("flashcard-upload-progress");
   if (!isApkg && !["txt", "tsv"].includes(extension)) {
     status.textContent = "Неподдерживаемый формат. Выбери .apkg, .tsv или .txt.";
     event.target.value = "";
     return;
   }
   button.disabled = true;
-  status.textContent = isApkg
-    ? "Читаем карточки Anki, изображения и аудио…"
-    : "Импортируем текстовые карточки…";
+  progress.hidden = !isApkg;
+  progress.value = 0;
   try {
-    let response;
+    let result;
     if (isApkg) {
-      const form = new FormData();
-      form.append("file", file);
-      response = await fetch("/api/flashcards/import/apkg", {method:"POST", body:form});
+      if (file.size > 200 * 1024 * 1024) throw new Error("Размер APKG не должен превышать 200 МБ.");
+      status.textContent = "Подготавливаем загрузку…";
+      let response = await fetch("/api/flashcards/import/apkg/uploads?filename=" +
+        encodeURIComponent(file.name) + "&size=" + file.size, {method:"POST"});
+      let payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Не удалось начать загрузку");
+      const uploadId = payload.upload_id;
+      const chunkSize = payload.chunk_size || 5 * 1024 * 1024;
+      for (let offset = 0; offset < file.size; offset += chunkSize) {
+        const chunk = file.slice(offset, Math.min(offset + chunkSize, file.size));
+        response = await fetch("/api/flashcards/import/apkg/uploads/" + uploadId + "/chunks", {
+          method: "POST",
+          headers: {"Content-Type": "application/octet-stream"},
+          body: chunk
+        });
+        payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || "Ошибка загрузки части файла");
+        progress.value = Math.round(payload.received_size / file.size * 100);
+        status.textContent = "Загружаем архив Anki… " + progress.value + "%";
+      }
+      response = await fetch("/api/flashcards/import/apkg/uploads/" + uploadId + "/complete", {method:"POST"});
+      payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.detail || "Не удалось запустить импорт");
+      progress.hidden = true;
+      status.textContent = "Архив загружен. Импорт выполняется в фоне…";
+      while (true) {
+        await new Promise(resolve => window.setTimeout(resolve, 1000));
+        response = await fetch("/api/flashcards/import/apkg/uploads/" + uploadId);
+        payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail || "Не удалось получить состояние импорта");
+        status.textContent = payload.message || "Импорт выполняется…";
+        if (payload.state === "completed") { result = payload.result; break; }
+        if (payload.state === "failed") throw new Error(payload.message || "Ошибка импорта");
+      }
     } else {
+      status.textContent = "Импортируем текстовые карточки…";
       const content = await file.text();
       response = await fetch("/api/flashcards/import/anki", {
         method: "POST",
         headers: {"Content-Type": "text/plain; charset=utf-8"},
         body: content
       });
+      result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.detail || "Не удалось импортировать файл");
     }
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(result.detail || "Не удалось импортировать файл");
     await refreshFlashcards();
     renderFlashcardManager();
     status.textContent = "Импорт завершён: добавлено " + result.created +
@@ -242,6 +274,7 @@ $("import-flashcards-file").addEventListener("change", async event => {
     status.textContent = error.message;
   } finally {
     button.disabled = false;
+    progress.hidden = true;
     event.target.value = "";
   }
 });
