@@ -27,7 +27,6 @@
     bodyRadius: 10,
     upperLeg: 31,
     lowerLeg: 39,
-    stepDistance: 25,
     stepDuration: 0.19,
     stepLeadSeconds: 0.3,
     stepLeadFraction: 0.3,
@@ -66,20 +65,26 @@
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  function isUsableTextNode(node) {
+  function isUsableTextNode(node, styleCache) {
     const parent = node.parentElement;
     if (!parent || !parent.isConnected) return false;
     if (parent.closest("script,style,noscript,textarea,input,select,option,svg,canvas,[aria-hidden='true'],.dom-spider-overlay")) return false;
-    const style = getComputedStyle(parent);
+
+    let style = styleCache.get(parent);
+    if (!style) {
+      style = getComputedStyle(parent);
+      styleCache.set(parent, style);
+    }
     return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0.05;
   }
 
   function scanWords() {
     const next = [];
+    const styleCache = new WeakMap();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let node;
     while ((node = walker.nextNode()) && next.length < config.maxWords) {
-      if (!isUsableTextNode(node)) continue;
+      if (!isUsableTextNode(node, styleCache)) continue;
       const text = node.nodeValue || "";
       const matcher = /\S+/g;
       let match;
@@ -272,7 +277,7 @@
     }
   }
 
-  function updateLegs(dt, now) {
+  function updateLegs(dt) {
     // Finish the current pair together and keep all planted feet anchored.
     for (const leg of legs) {
       if (leg.step < 1) {
@@ -468,7 +473,7 @@
       lastScan = now;
     }
     updateBody(dt, now);
-    updateLegs(dt, now);
+    updateLegs(dt);
     drawSpider();
     frameId = requestAnimationFrame(frame);
   }
