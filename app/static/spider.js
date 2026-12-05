@@ -1,0 +1,507 @@
+/*
+ * DevRoadmap decorative DOM spider.
+ * Original implementation based on general techniques observed in:
+ * - https://github.com/cyohei9907/web-crawlers
+ * - https://github.com/fredfokan/web-crawler
+ * No source code copied; both reference repositories currently expose no
+ * declared license. This prototype only reads visible text geometry.
+ */
+(() => {
+  if (window.__devRoadmapSpider) return;
+
+  const canvas = document.createElement("canvas");
+  canvas.className = "dom-spider-overlay";
+  canvas.setAttribute("aria-hidden", "true");
+  document.body.appendChild(canvas);
+
+  const ctx = canvas.getContext("2d", { alpha: true });
+  const random = (min, max) => min + Math.random() * (max - min);
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  const mix = (a, b, t) => a + (b - a) * t;
+  const smooth = t => t * t * (3 - 2 * t);
+
+  const config = {
+    bodySpeed: 82,
+    maxTurnSpeed: 1.45,
+    bodyRadius: 10,
+    upperLeg: 31,
+    lowerLeg: 39,
+    stepDuration: 0.19,
+    stepLeadSeconds: 0.3,
+    stepLeadFraction: 0.3,
+    stepPlacementFraction: 0.85,
+    scanInterval: 850,
+    maxWords: 900
+  };
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let words = [];
+  let lastScan = 0;
+  let lastFrame = performance.now();
+  let frameId = 0;
+  let paused = false;
+
+  const body = {
+    x: innerWidth * 0.52,
+    y: innerHeight * 0.36,
+    vx: 0,
+    vy: 0,
+    angle: Math.PI / 2,
+    goal: { x: innerWidth * 0.62, y: innerHeight * 0.44 },
+    nextGoalAt: 0
+  };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    canvas.style.width = width + "px";
+    canvas.style.height = height + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function isUsableTextNode(node, styleCache) {
+    const parent = node.parentElement;
+    if (!parent || !parent.isConnected) return false;
+    if (parent.closest("script,style,noscript,textarea,input,select,option,svg,canvas,[aria-hidden='true'],.dom-spider-overlay")) return false;
+
+    let style = styleCache.get(parent);
+    if (!style) {
+      style = getComputedStyle(parent);
+      styleCache.set(parent, style);
+    }
+    return style.display !== "none" && style.visibility !== "hidden" && Number(style.opacity) > 0.05;
+  }
+
+  function scanWords() {
+    const next = [];
+    const styleCache = new WeakMap();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode()) && next.length < config.maxWords) {
+      if (!isUsableTextNode(node, styleCache)) continue;
+      const text = node.nodeValue || "";
+      const matcher = /\S+/g;
+      let match;
+      while ((match = matcher.exec(text)) && next.length < config.maxWords) {
+        const range = document.createRange();
+        range.setStart(node, match.index);
+        range.setEnd(node, match.index + match[0].length);
+        const rect = range.getBoundingClientRect();
+        if (rect.width < 2 || rect.height < 4 || rect.bottom < 0 || rect.top > height || rect.right < 0 || rect.left > width) continue;
+        next.push({
+          range,
+          x: rect.left + rect.width * 0.5,
+          y: rect.top + rect.height * 0.55
+        });
+      }
+    }
+    words = next;
+  }
+
+  function refreshAnchor(anchor) {
+    if (!anchor || !anchor.range) return anchor;
+    try {
+      const rect = anchor.range.getBoundingClientRect();
+      if (!rect.width || !rect.height || rect.bottom < -80 || rect.top > height + 80) return null;
+      return { ...anchor, x: rect.left + rect.width * 0.5, y: rect.top + rect.height * 0.55 };
+    } catch {
+      return null;
+    }
+  }
+
+  function sameWord(a, b) {
+    if (!a || !b || !a.range || !b.range) return false;
+    const x = a.range;
+    const y = b.range;
+    return x.startContainer === y.startContainer &&
+      x.startOffset === y.startOffset &&
+      x.endContainer === y.endContainer &&
+      x.endOffset === y.endOffset;
+  }
+
+  function nearestWord(point, maxDistance, exclude) {
+    let best = null;
+    let bestDistance = maxDistance;
+    for (const word of words) {
+      if (exclude && sameWord(word, exclude)) continue;
+      const d = distance(point, word);
+      if (d < bestDistance) {
+        best = word;
+        bestDistance = d;
+      }
+    }
+    return best;
+  }
+
+  function chooseGoal(now) {
+    const visible = words.filter(word =>
+      word.x > 32 && word.x < width - 32 && word.y > 48 && word.y < height - 48
+    );
+    if (visible.length) {
+      const nearby = visible.filter(word => distance(word, body) < Math.min(width, height) * 0.42);
+      const pool = nearby.length ? nearby : visible;
+      const target = pool[(Math.random() * pool.length) | 0];
+      body.goal = { x: target.x + random(-12, 12), y: target.y + random(-12, 12) };
+    } else {
+      body.goal = { x: random(60, Math.max(61, width - 60)), y: random(90, Math.max(91, height - 90)) };
+    }
+    body.nextGoalAt = now + random(900, 1900);
+  }
+
+  // Six legs: front, middle and rear on each side.
+  const legAngles = [0.58, 1.57, 2.56];
+  const legs = [];
+  for (const side of [1, -1]) {
+    legAngles.forEach((angle, index) => {
+      const rest = side * angle;
+      const leg = {
+        side,
+        index,
+        rest,
+        length: (index === 0 || index === 2 ? 0.92 : 0.82) * (config.upperLeg + config.lowerLeg),
+        foot: null,
+        from: null,
+        to: null,
+        anchor: null,
+        lastAnchor: null,
+        duration: config.stepDuration,
+        step: 1,
+        lift: 0
+      };
+      legs.push(leg);
+    });
+  }
+
+  // Three coordinated pairs: two diagonal pairs and the middle pair.
+  const legFor = (side, index) => legs.find(leg => leg.side === side && leg.index === index);
+  const diagonalPairs = [
+    [legFor(1, 0), legFor(-1, 2)],
+    [legFor(-1, 0), legFor(1, 2)],
+    [legFor(1, 1), legFor(-1, 1)]
+  ];
+  let nextPairIndex = 0;
+
+  function hipFor(leg) {
+    // Attach legs to the left/right sides of the cephalothorax,
+    // not radially around the face/front of the body.
+    const forwardX = Math.cos(body.angle);
+    const forwardY = Math.sin(body.angle);
+    const sideX = -forwardY * leg.side;
+    const sideY = forwardX * leg.side;
+    const longitudinal = [4, 0, -4][leg.index] || 0;
+
+    return {
+      x: body.x + forwardX * longitudinal + sideX * config.bodyRadius * 0.58,
+      y: body.y + forwardY * longitudinal + sideY * config.bodyRadius * 0.58
+    };
+  }
+
+  function idealFoot(leg) {
+    const angle = body.angle + leg.rest;
+    return {
+      x: body.x + Math.cos(angle) * leg.length,
+      y: body.y + Math.sin(angle) * leg.length
+    };
+  }
+
+  function stepTarget(leg) {
+    const hip = hipFor(leg);
+    const ideal = idealFoot(leg);
+    const lead = {
+      x: body.vx * config.stepLeadSeconds,
+      y: body.vy * config.stepLeadSeconds
+    };
+    const leadLength = Math.hypot(lead.x, lead.y);
+    const maxLead = leg.length * config.stepLeadFraction;
+    if (leadLength > maxLead && leadLength > 0) {
+      const scale = maxLead / leadLength;
+      lead.x *= scale;
+      lead.y *= scale;
+    }
+
+    const target = { x: ideal.x + lead.x, y: ideal.y + lead.y };
+    const dx = target.x - hip.x;
+    const dy = target.y - hip.y;
+    const reach = Math.hypot(dx, dy);
+    const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
+    if (reach > maxReach && reach > 0) {
+      const scale = maxReach / reach;
+      target.x = hip.x + dx * scale;
+      target.y = hip.y + dy * scale;
+    }
+    return target;
+  }
+
+  legs.forEach(leg => {
+    const foot = idealFoot(leg);
+    leg.foot = { ...foot };
+  });
+
+  function startStep(leg, target, urgent = false, sharedDuration = null) {
+    leg.from = { ...leg.foot };
+    if (leg.anchor) leg.lastAnchor = leg.anchor;
+    leg.anchor = target && target.range ? target : null;
+    leg.to = target ? { x: target.x, y: target.y } : { ...idealFoot(leg) };
+    leg.duration = sharedDuration ?? (urgent ? random(0.07, 0.11) : random(0.1, 0.17));
+    leg.step = 0;
+  }
+
+  function updateBody(dt, now) {
+    if (now > body.nextGoalAt || distance(body, body.goal) < 20) chooseGoal(now);
+    const dx = body.goal.x - body.x;
+    const dy = body.goal.y - body.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const speed = config.bodySpeed * clamp(d / 90, 0.35, 1);
+    const blend = 1 - Math.exp(-dt * 2.8);
+    body.vx = mix(body.vx, dx / d * speed, blend);
+    body.vy = mix(body.vy, dy / d * speed, blend);
+    body.x += body.vx * dt;
+    body.y += body.vy * dt;
+
+    const margin = 36;
+    if (body.x < margin || body.x > width - margin) body.goal.x = clamp(body.goal.x, margin, width - margin);
+    if (body.y < margin || body.y > height - margin) body.goal.y = clamp(body.goal.y, margin, height - margin);
+
+    if (Math.hypot(body.vx, body.vy) > 4) {
+      const targetAngle = Math.atan2(body.vy, body.vx);
+      let delta = Math.atan2(Math.sin(targetAngle - body.angle), Math.cos(targetAngle - body.angle));
+      // Limit angular velocity so the body cannot snap toward a new heading.
+      const turnAmount = clamp(delta * (1 - Math.exp(-dt * 3)), -config.maxTurnSpeed * dt, config.maxTurnSpeed * dt);
+      body.angle += turnAmount;
+    }
+  }
+
+  function updateLegs(dt) {
+    // Finish the current pair together and keep all planted feet anchored.
+    for (const leg of legs) {
+      if (leg.step < 1) {
+        leg.step = Math.min(1, leg.step + dt / leg.duration);
+        const t = smooth(leg.step);
+        leg.foot.x = mix(leg.from.x, leg.to.x, t);
+        leg.foot.y = mix(leg.from.y, leg.to.y, t) - Math.sin(leg.step * Math.PI) * 10;
+        leg.lift = Math.sin(leg.step * Math.PI);
+        if (leg.step === 1) leg.lift = 0;
+        continue;
+      }
+
+      if (leg.anchor) {
+        const updated = refreshAnchor(leg.anchor);
+        if (updated && distance(updated, leg.foot) < 42) {
+          leg.anchor = updated;
+          leg.foot.x = updated.x;
+          leg.foot.y = updated.y;
+        } else {
+          leg.anchor = null;
+        }
+      }
+    }
+
+    // Never start another pair while the current pair is in flight.
+    if (diagonalPairs.some(pair => pair.some(leg => leg.step < 1))) return;
+
+    const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
+    const metrics = diagonalPairs.map(pair => pair.map(leg => {
+      const drift = distance(leg.foot, idealFoot(leg));
+      const stretch = distance(leg.foot, hipFor(leg));
+      return {
+        leg,
+        drift,
+        overextended: stretch > (config.upperLeg + config.lowerLeg) * 0.92,
+        urgent: drift > leg.length * 0.5
+      };
+    }));
+
+    // A badly stretched leg can interrupt the normal sequence, but its
+    // diagonal partner moves with it so the gait remains paired.
+    let pairIndex = metrics.findIndex(pair => pair.some(item => item.overextended || item.urgent));
+    let urgent = pairIndex !== -1;
+
+    // Keep the diagonal sequence, but skip pairs that have not reached
+    // their stride threshold yet. This prevents the whole gait from pausing
+    // just because the next pair happens to be less stretched.
+    if (!urgent) {
+      for (let offset = 0; offset < diagonalPairs.length; offset++) {
+        const candidateIndex = (nextPairIndex + offset) % diagonalPairs.length;
+        const pairNeedsStep = metrics[candidateIndex].some(
+          item => item.drift > item.leg.length * 0.3
+        );
+        if (pairNeedsStep) {
+          pairIndex = candidateIndex;
+          break;
+        }
+      }
+      if (pairIndex === -1) return;
+    }
+
+    const pair = diagonalPairs[pairIndex];
+    const duration = urgent ? random(0.09, 0.13) : random(0.12, 0.18);
+    const targets = [];
+    for (const leg of pair) {
+      const hip = hipFor(leg);
+      const desired = stepTarget(leg);
+      const exclude = leg.anchor || leg.lastAnchor;
+      const candidate = nearestWord(desired, leg.length * 0.55, exclude);
+      const candidateReachable = candidate && distance(candidate, hip) <= maxReach;
+      targets.push(candidateReachable && distance(candidate, leg.foot) > 14 ? candidate : desired);
+    }
+
+    pair.forEach((leg, index) => startStep(leg, targets[index], urgent, duration));
+    nextPairIndex = (pairIndex + 1) % diagonalPairs.length;
+  }
+
+  function kneePoint(hip, foot, side) {
+    const dx = foot.x - hip.x;
+    const dy = foot.y - hip.y;
+    const d = Math.max(1, Math.hypot(dx, dy));
+    const maxReach = config.upperLeg + config.lowerLeg - 1;
+    const reach = Math.min(d, maxReach);
+    const base = Math.atan2(dy, dx);
+    const cosine = clamp(
+      (config.upperLeg ** 2 + reach ** 2 - config.lowerLeg ** 2) / (2 * config.upperLeg * reach),
+      -1, 1
+    );
+    const bend = Math.acos(cosine);
+    const lateralX = -Math.sin(body.angle) * side;
+    const lateralY = Math.cos(body.angle) * side;
+    const candidates = [base + bend, base - bend].map(angle => ({
+      x: hip.x + Math.cos(angle) * config.upperLeg,
+      y: hip.y + Math.sin(angle) * config.upperLeg
+    }));
+    const midpoint = { x: (hip.x + foot.x) * 0.5, y: (hip.y + foot.y) * 0.5 };
+    // Choose the knee on this leg's outer side, independent of whether
+    // the leg points forward or backward.
+    const knee = candidates.reduce((best, candidate) => {
+      const score = (candidate.x - midpoint.x) * lateralX +
+        (candidate.y - midpoint.y) * lateralY;
+      return !best || score > best.score ? { point: candidate, score } : best;
+    }, null).point;
+
+    // Give the joints a raised, toward-the-viewer silhouette instead of
+    // letting the knees fan sideways in the flat canvas projection.
+    const raisedAmount = 10;
+    knee.y -= raisedAmount;
+    return knee;
+  }
+
+  function drawLeg(leg) {
+    const hip = hipFor(leg);
+    const foot = { ...leg.foot };
+    if (leg.lift) foot.y -= leg.lift * 5;
+    const knee = kneePoint(hip, foot, leg.side);
+
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(49, 63, 103, .78)";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(hip.x, hip.y);
+    ctx.lineTo(knee.x, knee.y);
+    ctx.lineTo(foot.x, foot.y);
+    ctx.stroke();
+
+    ctx.strokeStyle = "rgba(112, 135, 205, .9)";
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(hip.x, hip.y);
+    ctx.lineTo(knee.x, knee.y);
+    ctx.lineTo(foot.x, foot.y);
+    ctx.stroke();
+
+    ctx.fillStyle = "#e46b83";
+    ctx.beginPath();
+    ctx.arc(knee.x, knee.y, 2.8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#5669c9";
+    ctx.beginPath();
+    ctx.arc(foot.x, foot.y, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function drawSpider() {
+    ctx.clearRect(0, 0, width, height);
+    legs.forEach(drawLeg);
+
+    ctx.save();
+    ctx.translate(body.x, body.y);
+    ctx.rotate(body.angle + Math.PI / 2);
+
+    ctx.fillStyle = "rgba(35, 45, 77, .96)";
+    ctx.strokeStyle = "#8b9bd4";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.ellipse(0, 1, 7.5, 10.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#5368cf";
+    ctx.strokeStyle = "#aab6ed";
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 6.5, 9.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = "#f08a9a";
+    ctx.beginPath();
+    ctx.arc(-2.6, -2, 1.2, 0, Math.PI * 2);
+    ctx.arc(2.6, -2, 1.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#8b9bd4";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-3, -8);
+    ctx.quadraticCurveTo(-8, -14, -10, -13);
+    ctx.moveTo(3, -8);
+    ctx.quadraticCurveTo(8, -14, 10, -13);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function frame(now) {
+    if (paused) return;
+    const dt = Math.min(0.04, Math.max(0, (now - lastFrame) / 1000));
+    lastFrame = now;
+
+    if (now - lastScan > config.scanInterval) {
+      scanWords();
+      lastScan = now;
+    }
+    updateBody(dt, now);
+    updateLegs(dt);
+    drawSpider();
+    frameId = requestAnimationFrame(frame);
+  }
+
+  function onVisibilityChange() {
+    paused = document.hidden;
+    lastFrame = performance.now();
+    if (!paused && !frameId) frameId = requestAnimationFrame(frame);
+    if (paused && frameId) {
+      cancelAnimationFrame(frameId);
+      frameId = 0;
+    }
+  }
+
+  function cleanup() {
+    cancelAnimationFrame(frameId);
+    window.removeEventListener("resize", resize);
+    document.removeEventListener("visibilitychange", onVisibilityChange);
+    canvas.remove();
+    delete window.__devRoadmapSpider;
+  }
+
+  resize();
+  scanWords();
+  chooseGoal(performance.now());
+  window.addEventListener("resize", resize, { passive: true });
+  document.addEventListener("visibilitychange", onVisibilityChange);
+  frameId = requestAnimationFrame(frame);
+
+  window.__devRoadmapSpider = { stop: cleanup };
+})();
