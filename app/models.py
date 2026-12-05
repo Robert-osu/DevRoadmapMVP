@@ -8,6 +8,8 @@ class Topic(Base):
     __tablename__ = "topics"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    subject_id: Mapped[str] = mapped_column(String(80), nullable=False, default="backend", index=True)
+    topic_key: Mapped[str] = mapped_column(String(120), nullable=False, default="")
     stage: Mapped[str] = mapped_column(String(40), index=True)
     category: Mapped[str] = mapped_column(String(80), index=True)
     title: Mapped[str] = mapped_column(String(160))
