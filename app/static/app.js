@@ -259,7 +259,6 @@ function openFlashcardEditor(card = null) {
   $("flashcard-rarity").value = card?.rarity || "";
   $("flashcard-stage").value = card?.stage || "";
   $("flashcard-topic").value = card?.topic_id ? String(card.topic_id) : "";
-  $("flashcard-github").value = card?.github_url || "";
   $("flashcard-editor-message").textContent = "";
   $("flashcard-editor").showModal();
 }
@@ -271,13 +270,8 @@ document.querySelectorAll("[data-card-view]").forEach(button => button.addEventL
 $("save-flashcard").addEventListener("click", async () => {
   const question = $("flashcard-question").value.trim();
   const answer = $("flashcard-answer").value.trim();
-  const githubUrl = $("flashcard-github").value.trim();
   if (!question || !answer) {
     $("flashcard-editor-message").textContent = "Заполни вопрос и ответ.";
-    return;
-  }
-  if (githubUrl && !/^https:\/\/(github\.com|raw\.githubusercontent\.com)\//.test(githubUrl)) {
-    $("flashcard-editor-message").textContent = "Укажи ссылку GitHub.";
     return;
   }
   const payload = {
@@ -287,8 +281,7 @@ $("save-flashcard").addEventListener("click", async () => {
     difficulty: $("flashcard-difficulty").value || null,
     rarity: $("flashcard-rarity").value || null,
     stage: $("flashcard-stage").value || null,
-    topic_id: $("flashcard-topic").value ? Number($("flashcard-topic").value) : null,
-    github_url: githubUrl
+    topic_id: $("flashcard-topic").value ? Number($("flashcard-topic").value) : null
   };
   const saveButton = $("save-flashcard");
   saveButton.disabled = true;
@@ -666,16 +659,6 @@ function renderReviewCard() {
     example.className = "review-example";
     example.textContent = card.example;
     answer.appendChild(example);
-  }
-  if (card.github_url) {
-    const github = document.createElement("a");
-    github.id = "review-github";
-    github.className = "review-github";
-    github.href = card.github_url;
-    github.target = "_blank";
-    github.rel = "noreferrer";
-    github.textContent = "↗ GitHub";
-    answer.appendChild(github);
   }
   sideContent.appendChild(answer);
 
