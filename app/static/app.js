@@ -663,37 +663,34 @@ function renderReviewCard() {
   };
 
   if (!state.answerShown) {
+    const body = document.createElement("div");
+    body.className = "review-side-body";
     const question = document.createElement("div");
     question.id = "review-question";
     question.innerHTML = card.question_is_html ? card.question : esc(card.question);
-    sideContent.appendChild(question);
+    body.appendChild(question);
     applyReviewTextScale(question, "question");
     renderImageCarousel(question);
+    sideContent.appendChild(body);
 
-    const frontAudio = document.createElement("div");
-    frontAudio.id = "review-front-audio";
-    frontAudio.className = "review-audio";
-    sideContent.appendChild(frontAudio);
-    renderAudio(frontAudio, card.media_front_urls);
+    const audio = document.createElement("div");
+    audio.id = "review-audio";
+    audio.className = "review-audio";
+    sideContent.appendChild(audio);
+    renderAudio(audio, card.media_front_urls);
     scheduleReviewCardOverflow();
     return;
   }
 
   const answer = document.createElement("div");
   answer.id = "review-answer";
-  answer.className = "review-answer";
+  answer.className = "review-side-body review-answer";
   const answerText = document.createElement("div");
   answerText.id = "review-answer-text";
   answerText.innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
   answer.appendChild(answerText);
   applyReviewTextScale(answerText, "answer");
   renderImageCarousel(answerText);
-
-  const backAudio = document.createElement("div");
-  backAudio.id = "review-audio";
-  backAudio.className = "review-audio";
-  answer.appendChild(backAudio);
-  renderAudio(backAudio, card.media_back_urls);
 
   if (card.example) {
     const example = document.createElement("div");
@@ -713,6 +710,12 @@ function renderReviewCard() {
     answer.appendChild(github);
   }
   sideContent.appendChild(answer);
+
+  const audio = document.createElement("div");
+  audio.id = "review-audio";
+  audio.className = "review-audio";
+  sideContent.appendChild(audio);
+  renderAudio(audio, card.media_back_urls);
   scheduleReviewCardOverflow();
 }
 
