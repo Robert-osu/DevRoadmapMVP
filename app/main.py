@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import uuid
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy import inspect, text
@@ -11,7 +12,7 @@ from . import models
 from .flashcards import router as flashcards_router
 from .models import Topic
 from .schemas import TopicOut, TopicUpdate
-from .seed import seed_topics
+from .seed import migrate_topic_identity, seed_topics
 
 BASE_DIR = Path(__file__).resolve().parent
 ANKI_MEDIA_DIR = BASE_DIR.parent / "data" / "anki_media"
@@ -32,6 +33,7 @@ with engine.begin() as connection:
         connection.execute(text("UPDATE flashcards SET external_id = :external_id WHERE id = :card_id"), {"external_id": str(uuid.uuid4()), "card_id": card_id})
     connection.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS ix_flashcards_external_id ON flashcards (external_id)"))
 with SessionLocal() as db:
+    migrate_topic_identity(db)
     seed_topics(db)
 
 app = FastAPI(title="DevRoadmap API", version="0.2.0", description="Персональный backend roadmap с практикой на Mine3d")
@@ -50,9 +52,25 @@ def health():
     return {"status": "ok", "service": "devroadmap"}
 
 
+@app.get("/api/subjects")
+def list_subjects():
+    subjects_dir = BASE_DIR.parent / "data" / "subjects"
+    subjects = []
+    for curriculum_path in sorted(subjects_dir.glob("*.json")):
+        with curriculum_path.open("r", encoding="utf-8") as curriculum_file:
+            curriculum = json.load(curriculum_file)
+        subjects.append({
+            "id": curriculum["id"],
+            "title": curriculum["title"],
+            "description": curriculum.get("description", ""),
+            "version": curriculum.get("version", 1),
+        })
+    return subjects
+
+
 @app.get("/api/topics", response_model=list[TopicOut])
-def list_topics(stage: str | None = None, db: Session = Depends(get_db)):
-    query = db.query(Topic)
+def list_topics(subject_id: str = "backend", stage: str | None = None, db: Session = Depends(get_db)):
+    query = db.query(Topic).filter(Topic.subject_id == subject_id)
     if stage:
         query = query.filter(Topic.stage == stage)
     return query.order_by(Topic.stage, Topic.order, Topic.id).all()
@@ -79,8 +97,8 @@ def update_topic(topic_id: int, payload: TopicUpdate, db: Session = Depends(get_
 
 
 @app.get("/api/progress")
-def progress(db: Session = Depends(get_db)):
-    topics = db.query(Topic).all()
+def progress(subject_id: str = "backend", db: Session = Depends(get_db)):
+    topics = db.query(Topic).filter(Topic.subject_id == subject_id).all()
     total = len(topics)
     verified = sum(t.status == "verified" for t in topics)
     active = sum(t.status in ("learning", "practice") for t in topics)
