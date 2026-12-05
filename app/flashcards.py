@@ -33,7 +33,7 @@ router = APIRouter(prefix="/api/flashcards", tags=["flashcards"])
 ANKI_MEDIA_DIR = Path(__file__).resolve().parent.parent / "data" / "anki_media"
 ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 AUDIO_EXTENSIONS = {".mp3", ".ogg", ".oga", ".opus", ".wav", ".m4a", ".aac", ".flac"}
-MAX_APKG_SIZE = 500 * 1024 * 1024
+MAX_APKG_SIZE = 200 * 1024 * 1024
 APKG_UPLOAD_CHUNK_SIZE = 5 * 1024 * 1024
 APKG_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "data" / "apkg_uploads"
 APKG_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
@@ -640,7 +640,7 @@ def create_apkg_upload(filename: str, size: int):
     if not filename.lower().endswith(".apkg"):
         raise HTTPException(status_code=400, detail="Выбери файл Anki с расширением .apkg")
     if size <= 0 or size > MAX_APKG_SIZE:
-        raise HTTPException(status_code=413, detail="Размер APKG должен быть не более 500 МБ")
+        raise HTTPException(status_code=413, detail="Размер APKG должен быть не более 200 МБ")
     upload_id = str(uuid.uuid4())
     path = APKG_UPLOAD_DIR / (upload_id + ".upload")
     path.touch()
@@ -704,7 +704,7 @@ async def import_apkg(file: UploadFile = File(...), db: Session = Depends(get_db
         raise HTTPException(status_code=400, detail="Выбери файл Anki с расширением .apkg")
     raw = await file.read(MAX_APKG_SIZE + 1)
     if len(raw) > MAX_APKG_SIZE:
-        raise HTTPException(status_code=413, detail="Пакет слишком большой (максимум 500 МБ)")
+        raise HTTPException(status_code=413, detail="Пакет слишком большой (максимум 200 МБ)")
     try:
         archive = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
