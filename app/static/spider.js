@@ -347,10 +347,16 @@
       -1, 1
     );
     const angle = base + side * Math.acos(cosine);
-    return {
+    const knee = {
       x: hip.x + Math.cos(angle) * config.upperLeg,
       y: hip.y + Math.sin(angle) * config.upperLeg
     };
+
+    // Give the joints a raised, toward-the-viewer silhouette instead of
+    // letting the knees fan sideways in the flat canvas projection.
+    const raisedAmount = 10;
+    knee.y -= raisedAmount;
+    return knee;
   }
 
   function drawLeg(leg) {
