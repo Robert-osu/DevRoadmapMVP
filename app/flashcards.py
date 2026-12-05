@@ -846,7 +846,7 @@ def due_flashcards(
 @router.get("", response_model=list[FlashcardOut])
 def list_flashcards(db: Session = Depends(get_db)):
     cards = db.query(Flashcard).order_by(Flashcard.created_at.desc()).all()
-    return [to_output(card, db) for card in cards]
+    return to_output_many(cards, db)
 
 
 @router.post("", response_model=FlashcardOut, status_code=201)
