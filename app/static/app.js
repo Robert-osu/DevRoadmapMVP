@@ -410,10 +410,13 @@ function readFontSettings() {
     const saved = JSON.parse(localStorage.getItem(FONT_SETTINGS_KEY) || "{}");
     return {
       interface: ["mixed", "true", "system"].includes(saved.interface) ? saved.interface : "mixed",
-      cards: ["mixed", "true", "system"].includes(saved.cards) ? saved.cards : "mixed"
+      cards: ["mixed", "true", "system"].includes(saved.cards) ? saved.cards : "mixed",
+      scale: Number.isFinite(Number(saved.scale)) && Number(saved.scale) >= 80 && Number(saved.scale) <= 150
+        ? Math.round(Number(saved.scale) / 5) * 5
+        : 100
     };
   } catch (_) {
-    return {interface: "mixed", cards: "mixed"};
+    return {interface: "mixed", cards: "mixed", scale: 100};
   }
 }
 function applyFontSettings(settings, persist = false) {
@@ -424,8 +427,12 @@ function applyFontSettings(settings, persist = false) {
   root.style.setProperty("--font-headings", interfaceStack);
   root.style.setProperty("--font-review-card", cardsStack);
   root.style.setProperty("--font-card-list", cardsStack);
+  const scale = Number.isFinite(Number(settings.scale)) ? Math.min(150, Math.max(80, Number(settings.scale))) : 100;
+  root.style.setProperty("--ui-font-scale", String(scale / 100));
   $("interface-font-select").value = settings.interface;
   $("cards-font-select").value = settings.cards;
+  $("font-scale-range").value = String(scale);
+  $("font-scale-value").value = scale + "%";
   if (persist) {
     try {
       localStorage.setItem(FONT_SETTINGS_KEY, JSON.stringify(settings));
@@ -443,6 +450,10 @@ $("interface-font-select").addEventListener("change", event => {
 });
 $("cards-font-select").addEventListener("change", event => {
   fontSettings.cards = event.target.value;
+  applyFontSettings(fontSettings, true);
+});
+$("font-scale-range").addEventListener("input", event => {
+  fontSettings.scale = Number(event.target.value);
   applyFontSettings(fontSettings, true);
 });
 
