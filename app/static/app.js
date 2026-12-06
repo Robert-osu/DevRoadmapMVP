@@ -7,7 +7,7 @@ const state = {
 };
 const $ = (id) => document.getElementById(id);
 const UI_STATE_KEY = "devroadmap-ui-state";
-const validViews = ["roadmap", "progress", "cards"];
+const validViews = ["roadmap", "progress", "cards", "settings"];
 let savedUiState = {view:"roadmap", stage:"all", scroll:{}};
 let activeView = "roadmap";
 let flashcardsLoadPromise = null;
@@ -32,7 +32,8 @@ function saveUiState() {
 const scrollAnchorSelectors = {
   roadmap: ".topic-card",
   progress: ".progress-row",
-  cards: ".collection-card, .flashcard-manager-item"
+  cards: ".collection-card, .flashcard-manager-item",
+  settings: null
 };
 function getScrollAnchor(view) {
   const selector = scrollAnchorSelectors[view];
@@ -398,6 +399,53 @@ async function loadSubjects() {
   select.value = state.subjectId;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
 }
+const FONT_SETTINGS_KEY = "devroadmap-font-settings";
+const FONT_STACKS = {
+  mixed: '"Comic Cards", monospace',
+  true: '"Comic True Mono", monospace',
+  system: 'system-ui, sans-serif'
+};
+function readFontSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FONT_SETTINGS_KEY) || "{}");
+    return {
+      interface: ["mixed", "true", "system"].includes(saved.interface) ? saved.interface : "mixed",
+      cards: ["mixed", "true", "system"].includes(saved.cards) ? saved.cards : "mixed"
+    };
+  } catch (_) {
+    return {interface: "mixed", cards: "mixed"};
+  }
+}
+function applyFontSettings(settings, persist = false) {
+  const root = document.documentElement;
+  const interfaceStack = FONT_STACKS[settings.interface] || FONT_STACKS.mixed;
+  const cardsStack = FONT_STACKS[settings.cards] || FONT_STACKS.mixed;
+  root.style.setProperty("--font-main", interfaceStack);
+  root.style.setProperty("--font-headings", interfaceStack);
+  root.style.setProperty("--font-review-card", cardsStack);
+  root.style.setProperty("--font-card-list", cardsStack);
+  $("interface-font-select").value = settings.interface;
+  $("cards-font-select").value = settings.cards;
+  if (persist) {
+    try {
+      localStorage.setItem(FONT_SETTINGS_KEY, JSON.stringify(settings));
+      $("font-settings-status").textContent = "Сохранено на этом устройстве.";
+    } catch (_) {
+      $("font-settings-status").textContent = "Браузер не разрешил сохранить настройки.";
+    }
+  }
+}
+let fontSettings = readFontSettings();
+applyFontSettings(fontSettings);
+$("interface-font-select").addEventListener("change", event => {
+  fontSettings.interface = event.target.value;
+  applyFontSettings(fontSettings, true);
+});
+$("cards-font-select").addEventListener("change", event => {
+  fontSettings.cards = event.target.value;
+  applyFontSettings(fontSettings, true);
+});
+
 document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => {
   saveCurrentScroll();
   activateView(button.dataset.view);
