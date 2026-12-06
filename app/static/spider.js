@@ -493,7 +493,7 @@
     if (webShot.phase === "turn") {
       const rearAngle = Math.atan2(cursor.y - body.y, cursor.x - body.x);
       const error = Math.atan2(Math.sin(rearAngle - (body.angle + Math.PI)), Math.cos(rearAngle - (body.angle + Math.PI)));
-      if (Math.abs(error) < 0.16 || now - webShot.startedAt > 1150) {
+      if (Math.abs(error) < 0.16) {
         const origin = { x: body.x - Math.cos(body.angle) * 13, y: body.y - Math.sin(body.angle) * 13 };
         const target = { x: cursor.x, y: cursor.y };
         const dx = target.x - origin.x, dy = target.y - origin.y;
