@@ -67,6 +67,7 @@
   let trapped = false;
   let trapPoint = null;
   let trapClicksRemaining = 0;
+  let trapInteractionUntil = 0;
   let trapCursorStyle = null;
   let followStartedAt = 0;
   let lastWebShotAt = -Infinity;
@@ -468,12 +469,19 @@
     // Hide the real pointer only while the decorative, fixed cursor is shown.
     trapCursorStyle = document.createElement("style");
     trapCursorStyle.dataset.spiderTrapCursor = "true";
-    trapCursorStyle.textContent = "*, *::before, *::after { cursor: none !important; }";
+    document.body.classList.add("spider-trap-active");
+    trapCursorStyle.textContent = `
+      *, *::before, *::after { cursor: none !important; }
+      body.spider-trap-active > :not(canvas.dom-spider-overlay) {
+        filter: blur(2.5px);
+        transition: filter 180ms ease;
+      }
+    `;
     document.head.appendChild(trapCursorStyle);
   }
 
   function blockTrapInteraction(event) {
-    if (!trapped) return;
+    if (!trapped && performance.now() >= trapInteractionUntil) return;
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation();
@@ -487,7 +495,9 @@
     trapClicksRemaining = Math.max(0, trapClicksRemaining - 1);
     if (trapClicksRemaining === 0) {
       trapped = false;
+      trapInteractionUntil = performance.now() + 1000;
       trapPoint = null;
+      document.body.classList.remove("spider-trap-active");
       if (trapCursorStyle) trapCursorStyle.remove();
       trapCursorStyle = null;
       cursor.active = false;
@@ -557,10 +567,23 @@
     ctx.arc(8, 12, 25 + Math.sin(now / 150) * 2, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.fillStyle = "#f08a9a";
-    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.font = "700 16px system-ui, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText("Кликай!", 27, 4);
+    const hint = "Кликай!";
+    const hintWidth = ctx.measureText(hint).width;
+    const hintX = trapPoint.x + 32 + hintWidth + 24 > width
+      ? -hintWidth - 42
+      : 29;
+    const hintY = trapPoint.y < 46 ? 42 : -19;
+    ctx.fillStyle = "rgba(24, 31, 54, .96)";
+    ctx.strokeStyle = "rgba(230, 236, 255, .9)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(hintX - 10, hintY - 19, hintWidth + 20, 34, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(hint, hintX, hintY + 4);
     ctx.restore();
   }
 
@@ -960,6 +983,7 @@
     window.removeEventListener("pointermove", trackCursor);
     window.removeEventListener("pointerdown", startDragging);
     window.removeEventListener("pointerdown", handleTrapClick, true);
+    window.removeEventListener("pointerdown", blockTrapInteraction, true);
     window.removeEventListener("pointerup", blockTrapInteraction, true);
     window.removeEventListener("click", blockTrapInteraction, true);
     window.removeEventListener("mousedown", blockTrapInteraction, true);
@@ -967,6 +991,7 @@
     window.removeEventListener("auxclick", blockTrapInteraction, true);
     window.removeEventListener("contextmenu", blockTrapInteraction, true);
     if (trapCursorStyle) trapCursorStyle.remove();
+    document.body.classList.remove("spider-trap-active");
     window.removeEventListener("pointerup", stopDragging);
     window.removeEventListener("pointercancel", stopDragging);
     window.removeEventListener("pointerleave", clearCursor);
@@ -997,6 +1022,7 @@
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("pointermove", trackCursor, { passive: true });
   window.addEventListener("pointerdown", handleTrapClick, true);
+  window.addEventListener("pointerdown", blockTrapInteraction, true);
   window.addEventListener("pointerup", blockTrapInteraction, true);
   window.addEventListener("click", blockTrapInteraction, true);
   window.addEventListener("mousedown", blockTrapInteraction, true);
