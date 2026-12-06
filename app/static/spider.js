@@ -272,12 +272,16 @@
         return false;
       }
 
+      const savedBody = saved.body;
+      if (![savedBody.x, savedBody.y, savedBody.vx, savedBody.vy, savedBody.angle].every(Number.isFinite) ||
+          !isFinitePoint(savedBody.goal) ||
+          !saved.legs.every(source => source && isFinitePoint(source.foot) &&
+            isFinitePoint(source.from) && isFinitePoint(source.to) &&
+            [source.step, source.duration, source.lift].every(Number.isFinite))) return false;
+
       const scaleX = width / saved.width;
       const scaleY = height / saved.height;
       const scalePoint = point => ({ x: point.x * scaleX, y: point.y * scaleY });
-      const savedBody = saved.body;
-      if (![savedBody.x, savedBody.y, savedBody.vx, savedBody.vy, savedBody.angle].every(Number.isFinite) ||
-          !isFinitePoint(savedBody.goal)) return false;
 
       body.x = savedBody.x * scaleX;
       body.y = savedBody.y * scaleY;
@@ -290,10 +294,6 @@
       for (let i = 0; i < legs.length; i++) {
         const source = saved.legs[i];
         const leg = legs[i];
-        if (!source || !isFinitePoint(source.foot) ||
-            !isFinitePoint(source.from) || !isFinitePoint(source.to) ||
-            ![source.step, source.duration, source.lift].every(Number.isFinite)) return false;
-
         leg.foot = scalePoint(source.foot);
         leg.from = scalePoint(source.from);
         leg.to = scalePoint(source.to);
@@ -581,6 +581,7 @@
   }
 
   function syncAnimationState() {
+    if (document.hidden) saveState();
     const shouldPause = document.hidden || motionPreference.matches;
     if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
@@ -604,6 +605,7 @@
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
     document.removeEventListener("visibilitychange", syncAnimationState);
+    window.removeEventListener("pagehide", saveState);
     motionPreference.removeEventListener("change", syncAnimationState);
     canvas.remove();
     delete window.__devRoadmapSpider;
@@ -614,9 +616,6 @@
   if (!restoreState()) chooseGoal(performance.now());
   window.addEventListener("resize", resize, { passive: true });
   document.addEventListener("visibilitychange", syncAnimationState);
-  document.addEventListener("visibilitychange", () => {
-    if (document.hidden) saveState();
-  });
   window.addEventListener("pagehide", saveState);
   motionPreference.addEventListener("change", syncAnimationState);
   saveTimer = window.setInterval(saveState, saveIntervalMs);
