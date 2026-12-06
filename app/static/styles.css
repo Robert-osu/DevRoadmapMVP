@@ -968,3 +968,16 @@
   .hero-current-progress strong { font-size: 25px; }
   .hero-current-progress span { font-size: 8px; }
 }
+
+
+/* Let pointer input pass through hero copy to the mosaic; keep the subject selector interactive. */
+.hero-current {
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.hero-current select {
+  pointer-events: auto;
+  -webkit-user-select: auto;
+  user-select: auto;
+}
