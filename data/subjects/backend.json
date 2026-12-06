@@ -1,0 +1,276 @@
+{
+  "id": "backend",
+  "title": "Backend Developer",
+  "description": "Путь развития backend-разработчика от основ до senior через практику на Mine3d.",
+  "version": 1,
+  "stages": [
+    {
+      "id": "junior",
+      "title": "Начальный уровень",
+      "order": 0,
+      "topics": [
+        {
+          "id": "junior-01",
+          "category": "Python",
+          "title": "Типы данных и модель объектов",
+          "description": "Понимать изменяемость, ссылки, области видимости и базовые коллекции.",
+          "theory": "Изучи list, tuple, dict, set, мутабельность, копирование объектов и исключения.",
+          "practice": "В Mine3d найди несколько структур данных и объясни, почему для каждой выбрана именно эта структура.",
+          "acceptance": "Можешь объяснить разницу между изменяемым и неизменяемым объектом и показать пример ошибки с общей ссылкой.",
+          "order": 10,
+          "evidence_url": null
+        },
+        {
+          "id": "junior-02",
+          "category": "Python",
+          "title": "Функции, модули и типизация",
+          "description": "Писать небольшие функции с ясными контрактами.",
+          "theory": "Изучи параметры, возвращаемые значения, аннотации типов, импорты и границы модулей.",
+          "practice": "Выбери небольшую функцию в Mine3d и опиши её входы, выходы и побочные эффекты.",
+          "acceptance": "Функция имеет понятную ответственность, типы и предсказуемое поведение.",
+          "order": 20,
+          "evidence_url": null
+        },
+        {
+          "id": "junior-03",
+          "category": "Инструменты",
+          "title": "Git и рабочий процесс",
+          "description": "Уверенно работать с историей изменений.",
+          "theory": "Изучи commit, branch, merge, rebase, diff, revert и разрешение конфликтов.",
+          "practice": "Найди в истории Mine3d пример рефакторинга и проследи его изменения через git diff.",
+          "acceptance": "Можешь безопасно создать ветку, сделать небольшой коммит и объяснить его diff.",
+          "order": 30,
+          "evidence_url": null
+        },
+        {
+          "id": "junior-04",
+          "category": "Инженерная база",
+          "title": "Linux и командная строка",
+          "description": "Уметь запускать и диагностировать приложение в Linux.",
+          "theory": "Изучи процессы, сигналы, права, переменные окружения, stdout/stderr и exit codes.",
+          "practice": "Запусти Mine3d headless и зафиксируй команды диагностики процесса и логов.",
+          "acceptance": "Можешь найти процесс, изучить его вывод и корректно завершить.",
+          "order": 40,
+          "evidence_url": null
+        },
+        {
+          "id": "junior-05",
+          "category": "Тестирование",
+          "title": "Основы автоматизированного тестирования",
+          "description": "Понимать назначение unit- и integration-тестов.",
+          "theory": "Изучи Arrange-Act-Assert, фикстуры, assertions, тестовые данные и изоляцию.",
+          "practice": "Добавь или предложи unit-тест для небольшой чистой функции backend-части Mine3d API.",
+          "acceptance": "Тест проверяет поведение, включая хотя бы один граничный случай.",
+          "order": 50,
+          "evidence_url": null
+        }
+      ]
+    },
+    {
+      "id": "middle",
+      "title": "Средний уровень",
+      "order": 10,
+      "topics": [
+        {
+          "id": "middle-01",
+          "category": "Backend",
+          "title": "HTTP и REST",
+          "description": "Понимать модель клиент-серверного взаимодействия.",
+          "theory": "Изучи HTTP request/response, методы, заголовки, JSON, идемпотентность и коды состояния.",
+          "practice": "В Mine3d API опиши ресурсы игроков и миров, выбери методы HTTP и корректные status codes.",
+          "acceptance": "Можешь объяснить разницу между POST, PUT и PATCH и привести пример идемпотентного запроса.",
+          "order": 10,
+          "evidence_url": null
+        },
+        {
+          "id": "middle-02",
+          "category": "Backend",
+          "title": "FastAPI и Pydantic",
+          "description": "Создавать типизированные API с валидацией.",
+          "theory": "Изучи path/query параметры, request body, response models, dependency injection и Pydantic validators.",
+          "practice": "Расширь Mine3d API: создание игрока, получение игрока и валидация username.",
+          "acceptance": "Ошибочный ввод отклоняется с понятным ответом, а схема ответа не раскрывает лишние поля.",
+          "order": 20,
+          "evidence_url": null
+        },
+        {
+          "id": "middle-03",
+          "category": "Базы данных",
+          "title": "SQL и реляционная модель",
+          "description": "Проектировать нормализованные схемы и писать запросы.",
+          "theory": "Изучи PK, FK, UNIQUE, CHECK, JOIN, GROUP BY, индексы и нормализацию.",
+          "practice": "Продолжи схему Mine3d: players и связанные с ними игровые данные. Обоснуй ключи и ограничения.",
+          "acceptance": "Можешь объяснить ограничения целостности и написать JOIN нескольких таблиц.",
+          "order": 30,
+          "evidence_url": null
+        },
+        {
+          "id": "middle-04",
+          "category": "Базы данных",
+          "title": "Транзакции и миграции",
+          "description": "Безопасно изменять данные и схему БД.",
+          "theory": "Изучи ACID, уровни изоляции, commit/rollback и миграции Alembic.",
+          "practice": "Добавь миграцию к Mine3d API и продемонстрируй rollback транзакции при ошибке.",
+          "acceptance": "Изменение схемы воспроизводимо на чистой БД и не теряет существующие данные.",
+          "order": 40,
+          "evidence_url": null
+        },
+        {
+          "id": "middle-05",
+          "category": "Backend",
+          "title": "Обработка ошибок и логирование",
+          "description": "Делать сбои наблюдаемыми и предсказуемыми.",
+          "theory": "Изучи исключения, HTTPException, middleware, структурированные логи и correlation IDs.",
+          "practice": "Добавь единый формат ошибок и полезное логирование в Mine3d API.",
+          "acceptance": "Клиент получает безопасное сообщение, а лог содержит контекст для диагностики.",
+          "order": 50,
+          "evidence_url": null
+        },
+        {
+          "id": "middle-06",
+          "category": "Backend",
+          "title": "Аутентификация и авторизация",
+          "description": "Различать идентификацию пользователя и проверку прав.",
+          "theory": "Изучи хеширование паролей, сессии, JWT, scopes и контроль доступа.",
+          "practice": "Спроектируй защищённые endpoints Mine3d API и разграничь доступ к данным игроков.",
+          "acceptance": "Нельзя получить или изменить чужие данные без соответствующих прав.",
+          "order": 60,
+          "evidence_url": null
+        },
+        {
+          "id": "middle-07",
+          "category": "Асинхронность",
+          "title": "Async / await и конкурентность",
+          "description": "Понимать, где асинхронность полезна и где нет.",
+          "theory": "Изучи event loop, I/O-bound vs CPU-bound, await, блокирующие вызовы и thread pool.",
+          "practice": "Найди в Mine3d API операции I/O и объясни, какие из них могут быть async; не делай CPU-bound код async без причины.",
+          "acceptance": "Можешь объяснить, почему async def сам по себе не ускоряет CPU-bound вычисления.",
+          "order": 70,
+          "evidence_url": null
+        },
+        {
+          "id": "middle-08",
+          "category": "Сети",
+          "title": "TCP, UDP и основы сетевого взаимодействия",
+          "description": "Понимать надёжность, задержки и ограничения протоколов.",
+          "theory": "Изучи TCP handshake, UDP datagrams, потери пакетов, MTU, latency и throughput.",
+          "practice": "Сопоставь HTTP API и ENet-трафик Mine3d: какие данные и почему передаются разными каналами.",
+          "acceptance": "Можешь аргументированно выбрать TCP-подобный или UDP-подобный транспорт для разных задач.",
+          "order": 80,
+          "evidence_url": null
+        },
+        {
+          "id": "middle-09",
+          "category": "Тестирование",
+          "title": "Интеграционные тесты API",
+          "description": "Проверять взаимодействие API и базы данных.",
+          "theory": "Изучи TestClient, временные БД, dependency overrides, фикстуры и тестирование ошибок.",
+          "practice": "Покрой основные endpoints Mine3d API интеграционными тестами.",
+          "acceptance": "Тесты проверяют успешные сценарии, валидацию, отсутствие записи и конфликт уникальности.",
+          "order": 90,
+          "evidence_url": null
+        }
+      ]
+    },
+    {
+      "id": "senior",
+      "title": "Продвинутый уровень",
+      "order": 20,
+      "topics": [
+        {
+          "id": "senior-01",
+          "category": "Архитектура",
+          "title": "Архитектурные границы и зависимости",
+          "description": "Проектировать компоненты с ясными границами ответственности.",
+          "theory": "Изучи cohesion, coupling, dependency inversion, ports and adapters и modular monolith.",
+          "practice": "Нарисуй контекст и контейнерную схему Mine3d backend. Объясни границы API, persistence и game server.",
+          "acceptance": "Можешь объяснить компромиссы выбранной архитектуры и показать, как тестировать компоненты изолированно.",
+          "order": 10,
+          "evidence_url": null
+        },
+        {
+          "id": "senior-02",
+          "category": "Производительность",
+          "title": "Профилирование и оптимизация",
+          "description": "Находить реальные узкие места на основе измерений.",
+          "theory": "Изучи profiling, CPU/memory, query plans, N+1, caching и нагрузочные профили.",
+          "practice": "Сформулируй воспроизводимый performance-тест для одного backend-сценария Mine3d и измерь baseline.",
+          "acceptance": "Оптимизация подтверждена измерениями до и после, а не предположениями.",
+          "order": 20,
+          "evidence_url": null
+        },
+        {
+          "id": "senior-03",
+          "category": "Надёжность",
+          "title": "Надёжность и отказоустойчивость",
+          "description": "Проектировать поведение системы при сбоях.",
+          "theory": "Изучи timeouts, retries, backoff, idempotency keys, health checks и graceful shutdown.",
+          "practice": "Опиши сценарии отказа PostgreSQL или игрового сервера и реализуй безопасную обработку одного сценария.",
+          "acceptance": "Повторные запросы и временные сбои не приводят к повреждению данных или неконтролируемым повторам.",
+          "order": 30,
+          "evidence_url": null
+        },
+        {
+          "id": "senior-04",
+          "category": "Безопасность",
+          "title": "Модель угроз и защита API",
+          "description": "Уметь выявлять угрозы и снижать риски.",
+          "theory": "Изучи OWASP API Top 10, injection, broken access control, secret management и rate limiting.",
+          "practice": "Составь threat model для Mine3d API и устрани минимум два найденных риска.",
+          "acceptance": "Риски описаны с оценкой влияния и проверяемыми мерами защиты.",
+          "order": 40,
+          "evidence_url": null
+        },
+        {
+          "id": "senior-05",
+          "category": "Эксплуатация",
+          "title": "CI/CD, Docker и наблюдаемость",
+          "description": "Доставлять и сопровождать приложение в production.",
+          "theory": "Изучи Docker, CI pipelines, environment config, metrics, logs, tracing и alerting.",
+          "practice": "Подготовь контейнерный запуск Mine3d API и CI с тестами.",
+          "acceptance": "Новый разработчик может воспроизводимо запустить приложение, а CI обнаруживает регрессии.",
+          "order": 50,
+          "evidence_url": null
+        },
+        {
+          "id": "senior-06",
+          "category": "Системный дизайн",
+          "title": "Проектирование распределённых систем",
+          "description": "Оценивать масштабирование, согласованность и компромиссы.",
+          "theory": "Изучи consistency, partitioning, queues, backpressure, caching, replication и eventual consistency.",
+          "practice": "Спроектируй рост Mine3d от одного игрового сервера к нескольким инстансам. Укажи ограничения и точки отказа.",
+          "acceptance": "Решение содержит нагрузочные предположения, модель данных, отказные сценарии и обоснованные компромиссы.",
+          "order": 60,
+          "evidence_url": null
+        },
+        {
+          "id": "senior-07",
+          "category": "Инженерная зрелость",
+          "title": "Технические решения и документация",
+          "description": "Принимать решения, которые понятны команде и будущим сопровождающим.",
+          "theory": "Изучи ADR, RFC, technical debt, migration plans и backwards compatibility.",
+          "practice": "Напиши ADR для одного существенного архитектурного решения Mine3d.",
+          "acceptance": "Документ фиксирует контекст, варианты, решение, последствия и причины отказа от альтернатив.",
+          "order": 70,
+          "evidence_url": null
+        },
+        {
+          "id": "senior-08",
+          "category": "Лидерство",
+          "title": "Code review и техническое наставничество",
+          "description": "Повышать качество решений команды без микроменеджмента.",
+          "theory": "Изучи конструктивное code review, декомпозицию задач, обратную связь и техническое наставничество.",
+          "practice": "Проведи ревью собственного изменения Mine3d по чек-листу: корректность, читаемость, тесты, безопасность и эксплуатация.",
+          "acceptance": "Замечания конкретны, аргументированы и помогают улучшить решение.",
+          "order": 80,
+          "evidence_url": null
+        }
+      ]
+    }
+  ],
+  "project": {
+    "title": "Mine3d",
+    "url": "https://github.com/Robert-osu/Mine3d",
+    "description": "Основной практический проект: разработка многопользовательской voxel-игры на Godot с серверной архитектурой, сетевым взаимодействием и процедурным миром."
+  }
+}
