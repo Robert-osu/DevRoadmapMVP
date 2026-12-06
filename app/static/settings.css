@@ -81,3 +81,7 @@
     --review-answer-small: calc(16px * var(--ui-font-scale));
   }
 }
+
+.font-scale-row{display:grid;grid-template-columns:minmax(0,1fr) 56px;align-items:center;gap:16px}
+.font-scale-range{width:100%;margin:8px 0;accent-color:#5969d8;cursor:pointer}
+.font-scale-value{font-size:var(--font-base);font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
