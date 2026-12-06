@@ -12,7 +12,6 @@
     <div class="brand"><span class="brand-mark">D</span><div><b>DevRoadmap</b><small>Backend journey</small></div></div>
     <nav>
       <button class="nav-item active" data-view="roadmap"><span>▦</span> Roadmap</button>
-      <button class="nav-item" data-view="practice"><span>⌘</span> Практика</button>
       <button class="nav-item" data-view="progress"><span>◷</span> Прогресс</button>
       <button class="nav-item" data-view="cards"><span>▤</span> Карточки</button>
     </nav>
@@ -43,11 +42,6 @@
         <div class="roadmap-filters"><select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
       </div>
       <div id="topic-list" class="topic-list"><div class="loading">Загружаем roadmap…</div></div>
-    </section>
-    <section class="content-section hidden" id="practice-view">
-      <div class="section-heading"><div><div class="eyebrow">REAL PROJECT</div><h2>Практика на Mine3d</h2></div></div>
-      <p class="muted">Каждая тема содержит практическое задание. Добавляй ссылку на файл или коммит, когда применишь знания в проекте.</p>
-      <div id="practice-list" class="topic-list"></div>
     </section>
     <section class="content-section hidden" id="cards-view">
       <div class="section-heading cards-heading"><div><div class="eyebrow">SPACED REPETITION</div><h2>Карточки</h2></div></div>
@@ -153,7 +147,7 @@
   </dialog>
 
 
-  <script src="/static/app.js?v=flashcard-layout-1"></script>
+  <script src="/static/app.js?v=remove-practice-view-1"></script>
   <script src="/static/spider.js?v=spider-prototype-2"></script>
 </body>
 </html>
