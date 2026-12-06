@@ -1,3 +1,4 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 import json
 import uuid
@@ -16,9 +17,20 @@ from .startup import initialize_database
 BASE_DIR = Path(__file__).resolve().parent
 ANKI_MEDIA_DIR = BASE_DIR.parent / "data" / "anki_media"
 ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-initialize_database()
 
-app = FastAPI(title="DevRoadmap API", version="0.2.0", description="Персональный backend roadmap с практикой на Mine3d")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    initialize_database()
+    yield
+
+
+app = FastAPI(
+    title="DevRoadmap API",
+    version="0.2.0",
+    description="Персональный backend roadmap с практикой на Mine3d",
+    lifespan=lifespan,
+)
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 app.mount("/anki-media", StaticFiles(directory=ANKI_MEDIA_DIR), name="anki-media")
 app.include_router(flashcards_router)
