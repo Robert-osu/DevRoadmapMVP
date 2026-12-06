@@ -1034,10 +1034,15 @@ loadSubjects().then(async () => {
   $("stage-filter").value = savedUiState.stage;
   activateView(savedUiState.view, false);
   await refresh();
-  await refreshFlashcards();
   restoreViewScroll(activeView);
 }).catch(error => {
+  console.error("Не удалось загрузить roadmap:", error);
   $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
+});
+refreshFlashcards().catch(error => {
+  console.error("Не удалось загрузить карточки:", error);
+  $("flashcard-manager-list").innerHTML = '<div class="empty">Не удалось загрузить карточки: '+esc(error.message)+'</div>';
+  $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
 });
 window.addEventListener("scroll", () => {
   if (restoringScroll) return;
@@ -1048,7 +1053,10 @@ window.addEventListener("scroll", () => {
     if (!restoringScroll) saveCurrentScroll(viewAtScroll);
   }, 120);
 }, {passive:true});
-window.addEventListener("pagehide", () => {\n  if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);\n  saveCurrentScroll();\n});
+window.addEventListener("pagehide", () => {
+  if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
+  saveCurrentScroll();
+});
 // Карточки загружаются вместе с остальными данными перед восстановлением прокрутки.
 window.setInterval(() => {
   if (state.currentCard || !state.flashcards.length) return;
