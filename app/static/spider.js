@@ -238,12 +238,14 @@
   function stepTarget(leg) {
     const hip = hipFor(leg);
     const ideal = idealFoot(leg);
+    const leadSeconds = cursorMode === "flee" ? 0.42 : config.stepLeadSeconds;
+    const leadFraction = cursorMode === "flee" ? 0.52 : config.stepLeadFraction;
     const lead = {
-      x: body.vx * config.stepLeadSeconds,
-      y: body.vy * config.stepLeadSeconds
+      x: body.vx * leadSeconds,
+      y: body.vy * leadSeconds
     };
     const leadLength = Math.hypot(lead.x, lead.y);
-    const maxLead = leg.length * config.stepLeadFraction;
+    const maxLead = leg.length * leadFraction;
     if (leadLength > maxLead && leadLength > 0) {
       const scale = maxLead / leadLength;
       lead.x *= scale;
@@ -571,8 +573,26 @@
       };
     }));
 
-    let pairIndex = metrics.findIndex(pair => pair.some(item => item.overextended || item.urgent));
-    let urgent = pairIndex !== -1;
+    let pairIndex;
+    let urgent = false;
+    if (fleeing) {
+      // Prioritize whichever pair is physically most stretched. This avoids
+      // repeatedly servicing the front/rear pairs while the middle pair drags.
+      let worstStretch = 0;
+      metrics.forEach((pair, index) => {
+        const stretchRatio = Math.max(...pair.map(item =>
+          distance(item.leg.foot, hipFor(item.leg)) / (config.upperLeg + config.lowerLeg)
+        ));
+        if (stretchRatio > worstStretch) {
+          worstStretch = stretchRatio;
+          pairIndex = index;
+        }
+      });
+      urgent = pairIndex !== undefined;
+    } else {
+      pairIndex = metrics.findIndex(pair => pair.some(item => item.overextended || item.urgent));
+      urgent = pairIndex !== -1;
+    }
 
     if (!urgent) {
       for (let offset = 0; offset < diagonalPairs.length; offset++) {
@@ -589,7 +609,9 @@
     }
 
     const pair = diagonalPairs[pairIndex];
-    const duration = urgent ? random(0.09, 0.13) : random(0.12, 0.18);
+    const duration = fleeing
+      ? random(0.065, 0.09)
+      : urgent ? random(0.09, 0.13) : random(0.12, 0.18);
     const targets = [];
     for (const leg of pair) {
       const hip = hipFor(leg);
