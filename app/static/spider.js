@@ -7,7 +7,8 @@
  * declared license. This prototype only reads visible text geometry.
  */
 (() => {
-  if (window.__devRoadmapSpider) return;
+  function startSpider() {
+    if (window.__devRoadmapSpider) return;
 
   const canvas = document.createElement("canvas");
   canvas.className = "dom-spider-overlay";
@@ -31,8 +32,10 @@
     stepLeadSeconds: 0.3,
     stepLeadFraction: 0.3,
     stepPlacementFraction: 0.85,
-    scanInterval: 850,
-    maxWords: 900
+    // Keep DOM geometry work bounded and avoid rescanning too often.
+    scanInterval: 1800,
+    maxTextNodes: 1200,
+    maxWords: 450
   };
 
   let width = 0;
@@ -42,7 +45,10 @@
   let lastScan = 0;
   let lastFrame = performance.now();
   let frameId = 0;
-  let paused = false;
+  let uiReady = false;
+  let restoredState = false;
+  const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let paused = document.hidden || motionPreference.matches;
 
   const body = {
     x: innerWidth * 0.52,
@@ -83,7 +89,13 @@
     const styleCache = new WeakMap();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let node;
-    while ((node = walker.nextNode()) && next.length < config.maxWords) {
+    let visitedNodes = 0;
+    while (
+      (node = walker.nextNode()) &&
+      next.length < config.maxWords &&
+      visitedNodes < config.maxTextNodes
+    ) {
+      visitedNodes++;
       if (!isUsableTextNode(node, styleCache)) continue;
       const text = node.nodeValue || "";
       const matcher = /\S+/g;
@@ -242,6 +254,98 @@
     const foot = idealFoot(leg);
     leg.foot = { ...foot };
   });
+
+  const savedStateKey = "devroadmap-spider-state";
+  const savedStateVersion = 1;
+  const saveIntervalMs = 2000;
+  let saveTimer = 0;
+
+  function isFinitePoint(point) {
+    return point && Number.isFinite(point.x) && Number.isFinite(point.y);
+  }
+
+  function restoreState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(savedStateKey) || "null");
+      if (!saved || saved.version !== savedStateVersion ||
+          !Number.isFinite(saved.width) || !Number.isFinite(saved.height) ||
+          saved.width <= 0 || saved.height <= 0 ||
+          !saved.body || !Array.isArray(saved.legs) || saved.legs.length !== legs.length) {
+        return false;
+      }
+
+      const savedBody = saved.body;
+      if (![savedBody.x, savedBody.y, savedBody.vx, savedBody.vy, savedBody.angle].every(Number.isFinite) ||
+          !isFinitePoint(savedBody.goal) ||
+          !saved.legs.every(source => source && isFinitePoint(source.foot) &&
+            isFinitePoint(source.from) && isFinitePoint(source.to) &&
+            [source.step, source.duration, source.lift].every(Number.isFinite))) return false;
+
+      const scaleX = width / saved.width;
+      const scaleY = height / saved.height;
+      const scalePoint = point => ({ x: point.x * scaleX, y: point.y * scaleY });
+
+      body.x = savedBody.x * scaleX;
+      body.y = savedBody.y * scaleY;
+      body.vx = savedBody.vx * scaleX;
+      body.vy = savedBody.vy * scaleY;
+      body.angle = savedBody.angle;
+      body.goal = scalePoint(savedBody.goal);
+      body.nextGoalAt = performance.now() + clamp(Number(savedBody.goalRemaining) || 0, 0, 5000);
+
+      for (let i = 0; i < legs.length; i++) {
+        const source = saved.legs[i];
+        const leg = legs[i];
+        leg.foot = scalePoint(source.foot);
+        leg.from = scalePoint(source.from);
+        leg.to = scalePoint(source.to);
+        leg.step = clamp(source.step, 0, 1);
+        leg.duration = clamp(source.duration, 0.05, 1);
+        leg.lift = clamp(source.lift, 0, 1);
+        // DOM Range references cannot survive a page reload.
+        leg.anchor = null;
+        leg.lastAnchor = null;
+      }
+
+      nextPairIndex = Number.isInteger(saved.nextPairIndex)
+        ? ((saved.nextPairIndex % diagonalPairs.length) + diagonalPairs.length) % diagonalPairs.length
+        : 0;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function saveState() {
+    try {
+      const saved = {
+        version: savedStateVersion,
+        width,
+        height,
+        body: {
+          x: body.x,
+          y: body.y,
+          vx: body.vx,
+          vy: body.vy,
+          angle: body.angle,
+          goal: body.goal,
+          goalRemaining: clamp(body.nextGoalAt - performance.now(), 0, 5000)
+        },
+        legs: legs.map(leg => ({
+          foot: leg.foot,
+          from: leg.from || leg.foot,
+          to: leg.to || leg.foot,
+          step: leg.step,
+          duration: leg.duration,
+          lift: leg.lift
+        })),
+        nextPairIndex
+      };
+      localStorage.setItem(savedStateKey, JSON.stringify(saved));
+    } catch {
+      // Storage may be disabled or full; the animation should keep working.
+    }
+  }
 
   function startStep(leg, target, urgent = false, sharedDuration = null) {
     leg.from = { ...leg.foot };
@@ -478,30 +582,65 @@
     frameId = requestAnimationFrame(frame);
   }
 
-  function onVisibilityChange() {
-    paused = document.hidden;
+  function syncAnimationState() {
+    if (document.hidden) saveState();
+    const shouldPause = document.hidden || motionPreference.matches;
+    if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
+    if (shouldPause === paused) return;
+
+    paused = shouldPause;
     lastFrame = performance.now();
-    if (!paused && !frameId) frameId = requestAnimationFrame(frame);
     if (paused && frameId) {
       cancelAnimationFrame(frameId);
       frameId = 0;
+    } else if (!paused && uiReady && !frameId) {
+      scanWords();
+      if (!restoredState) chooseGoal(lastFrame);
+      lastScan = lastFrame;
+      frameId = requestAnimationFrame(frame);
     }
+
   }
 
   function cleanup() {
+    saveState();
+    window.clearInterval(saveTimer);
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
-    document.removeEventListener("visibilitychange", onVisibilityChange);
+    document.removeEventListener("visibilitychange", syncAnimationState);
+    window.removeEventListener("pagehide", saveState);
+    motionPreference.removeEventListener("change", syncAnimationState);
     canvas.remove();
     delete window.__devRoadmapSpider;
   }
 
+  function activateSpider() {
+    if (uiReady) return;
+    uiReady = true;
+    scanWords();
+    if (!restoredState) chooseGoal(lastFrame);
+    lastScan = performance.now();
+    lastFrame = lastScan;
+    if (!paused && !frameId) frameId = requestAnimationFrame(frame);
+  }
+
   resize();
-  scanWords();
-  chooseGoal(performance.now());
+  restoredState = restoreState();
+  if (!restoredState) chooseGoal(performance.now());
+  // Draw one stationary frame immediately. DOM scanning and animation wait
+  // until the app has finished its initial data and scroll restoration.
+  drawSpider();
   window.addEventListener("resize", resize, { passive: true });
-  document.addEventListener("visibilitychange", onVisibilityChange);
-  frameId = requestAnimationFrame(frame);
+  document.addEventListener("visibilitychange", syncAnimationState);
+  window.addEventListener("pagehide", saveState);
+  motionPreference.addEventListener("change", syncAnimationState);
+  window.addEventListener("devroadmap:ui-ready", activateSpider, { once: true });
+  saveTimer = window.setInterval(saveState, saveIntervalMs);
 
   window.__devRoadmapSpider = { stop: cleanup };
+  }
+
+  // Initialize the lightweight static spider immediately; defer text geometry
+  // scanning and continuous animation until the main UI is ready.
+  startSpider();
 })();

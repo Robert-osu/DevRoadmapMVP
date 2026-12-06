@@ -10,6 +10,8 @@ import tempfile
 import zipfile
 import hashlib
 import uuid
+import threading
+import time
 import genanki
 from pathlib import Path
 from pathlib import PurePosixPath
@@ -39,6 +41,40 @@ APKG_UPLOAD_CHUNK_SIZE = 5 * 1024 * 1024
 APKG_UPLOAD_DIR = Path(__file__).resolve().parent.parent / "data" / "apkg_uploads"
 APKG_UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 APKG_UPLOADS: dict[str, dict] = {}
+APKG_UPLOAD_LOCK = threading.Lock()
+APKG_MAX_ACTIVE_UPLOADS = 3
+APKG_UPLOAD_TTL_SECONDS = 60 * 60
+APKG_RESULT_TTL_SECONDS = 10 * 60
+
+
+def cleanup_apkg_uploads(now: float | None = None) -> None:
+    """Remove expired upload records and stale files left by interrupted requests."""
+    current_time = time.time() if now is None else now
+    with APKG_UPLOAD_LOCK:
+        active_paths = set()
+        for upload_id, upload in list(APKG_UPLOADS.items()):
+            state = upload.get("state")
+            timestamp = upload.get("updated_at", upload.get("created_at", current_time))
+            ttl = APKG_UPLOAD_TTL_SECONDS if state == "uploading" else APKG_RESULT_TTL_SECONDS
+            if state in {"queued", "processing"}:
+                active_paths.add(upload.get("path"))
+                continue
+            if current_time - timestamp > ttl:
+                upload.get("path", Path("/nonexistent")).unlink(missing_ok=True)
+                APKG_UPLOADS.pop(upload_id, None)
+            elif state == "uploading":
+                active_paths.add(upload.get("path"))
+
+        for path in APKG_UPLOAD_DIR.glob("*.upload"):
+            if path not in active_paths:
+                try:
+                    if current_time - path.stat().st_mtime > APKG_UPLOAD_TTL_SECONDS:
+                        path.unlink(missing_ok=True)
+                except FileNotFoundError:
+                    pass
+
+
+cleanup_apkg_uploads()
 MAX_MEDIA_TOTAL = 100 * 1024 * 1024
 scheduler = Scheduler()
 RARITY_WEIGHTS = {
@@ -729,11 +765,13 @@ def render_anki_template(template: str, fields: dict[str, str], front_html: str 
 
 
 def run_apkg_import(upload_id: str) -> None:
-    upload = APKG_UPLOADS.get(upload_id)
-    if not upload:
-        return
-    upload["state"] = "processing"
-    upload["message"] = "Импортируем карточки, изображения и аудио…"
+    with APKG_UPLOAD_LOCK:
+        upload = APKG_UPLOADS.get(upload_id)
+        if not upload:
+            return
+        upload["state"] = "processing"
+        upload["message"] = "Импортируем карточки, изображения и аудио…"
+        upload["updated_at"] = time.time()
     try:
         with SessionLocal() as db, upload["path"].open("rb") as source:
             anki_file = UploadFile(file=source, filename=upload["filename"])
@@ -753,74 +791,94 @@ def run_apkg_import(upload_id: str) -> None:
         upload["message"] = "Не удалось импортировать архив. Проверь файл и журнал сервера."
     finally:
         upload["path"].unlink(missing_ok=True)
+        upload["updated_at"] = time.time()
 
 
 @router.post("/import/apkg/uploads")
 def create_apkg_upload(filename: str, size: int):
+    cleanup_apkg_uploads()
     if not filename.lower().endswith(".apkg"):
         raise HTTPException(status_code=400, detail="Выбери файл Anki с расширением .apkg")
     if size <= 0 or size > MAX_APKG_SIZE:
         raise HTTPException(status_code=413, detail="Размер APKG должен быть не более 200 МБ")
-    upload_id = str(uuid.uuid4())
-    path = APKG_UPLOAD_DIR / (upload_id + ".upload")
-    path.touch()
-    APKG_UPLOADS[upload_id] = {
-        "path": path,
-        "filename": Path(filename).name,
-        "expected_size": size,
-        "received_size": 0,
-        "state": "uploading",
-        "message": "Ожидаем загрузку архива",
-    }
+    with APKG_UPLOAD_LOCK:
+        active_count = sum(
+            upload.get("state") in {"uploading", "queued", "processing"}
+            for upload in APKG_UPLOADS.values()
+        )
+        if active_count >= APKG_MAX_ACTIVE_UPLOADS:
+            raise HTTPException(status_code=429, detail="Слишком много активных импортов. Попробуй позже.")
+        upload_id = str(uuid.uuid4())
+        path = APKG_UPLOAD_DIR / (upload_id + ".upload")
+        path.touch()
+        now = time.time()
+        APKG_UPLOADS[upload_id] = {
+            "path": path,
+            "filename": Path(filename).name,
+            "expected_size": size,
+            "received_size": 0,
+            "state": "uploading",
+            "message": "Ожидаем загрузку архива",
+            "created_at": now,
+            "updated_at": now,
+        }
     return {"upload_id": upload_id, "chunk_size": APKG_UPLOAD_CHUNK_SIZE}
 
 
 @router.post("/import/apkg/uploads/{upload_id}/chunks")
 async def append_apkg_upload_chunk(upload_id: str, request: Request):
-    upload = APKG_UPLOADS.get(upload_id)
-    if not upload or upload["state"] != "uploading":
-        raise HTTPException(status_code=404, detail="Загрузка не найдена или уже завершена")
+    cleanup_apkg_uploads()
     chunk = await request.body()
-    if not chunk or len(chunk) > APKG_UPLOAD_CHUNK_SIZE:
-        raise HTTPException(status_code=400, detail="Некорректный размер части файла")
-    if upload["received_size"] + len(chunk) > upload["expected_size"]:
-        raise HTTPException(status_code=413, detail="Получено больше данных, чем размер исходного файла")
-    with upload["path"].open("ab") as destination:
-        destination.write(chunk)
-    upload["received_size"] += len(chunk)
-    return {"received_size": upload["received_size"], "expected_size": upload["expected_size"]}
+    with APKG_UPLOAD_LOCK:
+        upload = APKG_UPLOADS.get(upload_id)
+        if not upload or upload["state"] != "uploading":
+            raise HTTPException(status_code=404, detail="Загрузка не найдена или уже завершена")
+        if not chunk or len(chunk) > APKG_UPLOAD_CHUNK_SIZE:
+            raise HTTPException(status_code=400, detail="Некорректный размер части файла")
+        if upload["received_size"] + len(chunk) > upload["expected_size"]:
+            raise HTTPException(status_code=413, detail="Получено больше данных, чем размер исходного файла")
+        with upload["path"].open("ab") as destination:
+            destination.write(chunk)
+        upload["received_size"] += len(chunk)
+        upload["updated_at"] = time.time()
+        return {"received_size": upload["received_size"], "expected_size": upload["expected_size"]}
 
 
 @router.post("/import/apkg/uploads/{upload_id}/complete")
 def complete_apkg_upload(upload_id: str, background_tasks: BackgroundTasks):
-    upload = APKG_UPLOADS.get(upload_id)
-    if not upload or upload["state"] != "uploading":
-        raise HTTPException(status_code=404, detail="Загрузка не найдена или уже завершена")
-    if upload["received_size"] != upload["expected_size"]:
-        raise HTTPException(status_code=400, detail="Файл загружен не полностью")
-    upload["state"] = "queued"
-    upload["message"] = "Архив загружен. Подготавливаем импорт…"
+    cleanup_apkg_uploads()
+    with APKG_UPLOAD_LOCK:
+        upload = APKG_UPLOADS.get(upload_id)
+        if not upload or upload["state"] != "uploading":
+            raise HTTPException(status_code=404, detail="Загрузка не найдена или уже завершена")
+        if upload["received_size"] != upload["expected_size"]:
+            raise HTTPException(status_code=400, detail="Файл загружен не полностью")
+        upload["state"] = "queued"
+        upload["message"] = "Архив загружен. Подготавливаем импорт…"
+        upload["updated_at"] = time.time()
     background_tasks.add_task(run_apkg_import, upload_id)
-    return {"upload_id": upload_id, "state": upload["state"]}
+    return {"upload_id": upload_id, "state": "queued"}
 
 
 @router.get("/import/apkg/uploads/{upload_id}")
 def get_apkg_upload_status(upload_id: str):
-    upload = APKG_UPLOADS.get(upload_id)
-    if not upload:
-        raise HTTPException(status_code=404, detail="Задача импорта не найдена")
-    return {
-        "state": upload["state"],
-        "message": upload["message"],
-        "received_size": upload["received_size"],
-        "expected_size": upload["expected_size"],
-        "processed": upload.get("processed", 0),
-        "total": upload.get("total", 0),
-        "created": upload.get("created", 0),
-        "updated": upload.get("updated", 0),
-        "skipped": upload.get("skipped", 0),
-        "result": upload.get("result"),
-    }
+    cleanup_apkg_uploads()
+    with APKG_UPLOAD_LOCK:
+        upload = APKG_UPLOADS.get(upload_id)
+        if not upload:
+            raise HTTPException(status_code=404, detail="Задача импорта не найдена")
+        return {
+            "state": upload["state"],
+            "message": upload["message"],
+            "received_size": upload["received_size"],
+            "expected_size": upload["expected_size"],
+            "processed": upload.get("processed", 0),
+            "total": upload.get("total", 0),
+            "created": upload.get("created", 0),
+            "updated": upload.get("updated", 0),
+            "skipped": upload.get("skipped", 0),
+            "result": upload.get("result"),
+        }
 
 
 @router.post("/import/apkg")
