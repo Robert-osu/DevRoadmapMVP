@@ -43,27 +43,69 @@ function renderPractice() {
   $("practice-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
 const heroMosaic = $("hero-mosaic");
-const MOSAIC_COLS = Math.max(1, Number(getComputedStyle(heroMosaic).getPropertyValue("--mosaic-cols")) || 64);
-const MOSAIC_ROWS = 7;
+const MOSAIC_GAP = 3;
+const MOSAIC_TARGET_CELL = 14;
+let MOSAIC_COLS = 0;
+let MOSAIC_ROWS = 0;
+let mosaicCellSize = 0;
 const mosaicCells = [];
 let mosaicWaveTimer = null;
 let lastMosaicWaveAt = 0;
-if (heroMosaic) {
+let currentMosaicProgress = 0;
+
+function rebuildHeroMosaic() {
+  if (!heroMosaic) return;
+  const style = getComputedStyle(heroMosaic);
+  const width = heroMosaic.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const height = heroMosaic.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  if (width <= 0 || height <= 0) return;
+
+  const cols = Math.max(1, Math.floor((width + MOSAIC_GAP) / (MOSAIC_TARGET_CELL + MOSAIC_GAP)));
+  const rows = Math.max(1, Math.floor((height + MOSAIC_GAP) / (MOSAIC_TARGET_CELL + MOSAIC_GAP)));
+  const cellWidth = (width - MOSAIC_GAP * (cols - 1)) / cols;
+  const cellHeight = (height - MOSAIC_GAP * (rows - 1)) / rows;
+  const cellSize = Math.min(cellWidth, cellHeight);
+  if (cols === MOSAIC_COLS && rows === MOSAIC_ROWS && Math.abs(cellSize - mosaicCellSize) < .1) return;
+
+  MOSAIC_COLS = cols;
+  MOSAIC_ROWS = rows;
+  mosaicCellSize = cellSize;
+  heroMosaic.querySelectorAll(".mosaic-wave-layer").forEach(layer => layer.remove());
+  mosaicCells.length = 0;
+  heroMosaic.querySelectorAll(".mosaic-cell").forEach(cell => cell.remove());
   heroMosaic.style.setProperty("--mosaic-cols", MOSAIC_COLS);
+  heroMosaic.style.setProperty("--mosaic-rows", MOSAIC_ROWS);
+  heroMosaic.style.setProperty("--mosaic-cell-size", mosaicCellSize.toFixed(2) + "px");
+
+  const fragment = document.createDocumentFragment();
   for (let col = 0; col < MOSAIC_COLS; col++) {
     for (let row = 0; row < MOSAIC_ROWS; row++) {
       const cell = document.createElement("span");
       cell.className = "mosaic-cell";
       cell.dataset.col = col;
       cell.dataset.row = row;
-      heroMosaic.appendChild(cell);
+      fragment.appendChild(cell);
       mosaicCells.push(cell);
     }
   }
+  heroMosaic.appendChild(fragment);
+  updateHeroMosaic(currentMosaicProgress);
 }
+
+if (heroMosaic) {
+  if ("ResizeObserver" in window) {
+    const mosaicResizeObserver = new ResizeObserver(rebuildHeroMosaic);
+    mosaicResizeObserver.observe(heroMosaic);
+  } else {
+    window.addEventListener("resize", rebuildHeroMosaic, {passive:true});
+  }
+  rebuildHeroMosaic();
+}
+
 function updateHeroMosaic(percent) {
-  const progress = Math.max(0, Math.min(100, Number(percent) || 0));
-  const filledColumns = progress / 100 * MOSAIC_COLS;
+  currentMosaicProgress = Math.max(0, Math.min(100, Number(percent) || 0));
+  if (!MOSAIC_COLS) return;
+  const filledColumns = currentMosaicProgress / 100 * MOSAIC_COLS;
   mosaicCells.forEach(cell => {
     const col = Number(cell.dataset.col);
     const amount = Math.max(0, Math.min(1, filledColumns - col));
