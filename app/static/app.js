@@ -1,6 +1,6 @@
 const state = {
   topics: [], subjects: [], currentSubject: null, subjectId: "backend", selected: null, flashcards: [], dueCards: [], cardSummary: null,
-  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection"
+  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false
 };
 const $ = (id) => document.getElementById(id);
 const UI_STATE_KEY = "devroadmap-ui-state";
@@ -392,6 +392,7 @@ function renderFlashcardStats(summary) {
     '<div class="flashcard-stats-foot">Новых: <b>'+ (summary.new || 0) +'</b> · Сегодня повторено: <b>'+ (summary.reviewed_today || 0) +'</b></div>';
 }
 function renderFlashcardManager() {
+  if (!state.flashcardsLoaded) return;
   renderFlashcardStats(state.cardSummary);
   const list = $("flashcard-manager-list");
   list.classList.toggle("collection-view", state.cardView === "collection");
@@ -715,6 +716,11 @@ async function refreshFlashcards() {
   state.flashcards = cards;
   state.dueCards = due;
   state.cardSummary = summary;
+  state.flashcardsLoaded = true;
+  $("flashcard-stats").setAttribute("aria-busy", "false");
+  $("flashcard-manager-list").setAttribute("aria-busy", "false");
+  $("flashcard-stats").classList.remove("loading-shell");
+  $("flashcard-manager-list").classList.remove("loading-shell");
   renderFlashcardStats(summary);
   renderFlashcardManager();
   $("flashcard-due-count").textContent = summary.due;
@@ -1075,6 +1081,12 @@ loadSubjects().then(async () => {
 });
 refreshFlashcards().catch(error => {
   console.error("Не удалось загрузить карточки:", error);
+  state.flashcardsLoaded = true;
+  $("flashcard-stats").setAttribute("aria-busy", "false");
+  $("flashcard-manager-list").setAttribute("aria-busy", "false");
+  $("flashcard-stats").classList.remove("loading-shell");
+  $("flashcard-manager-list").classList.remove("loading-shell");
+  $("flashcard-stats").innerHTML = '<div class="flashcard-stats-loading">Не удалось загрузить статистику</div>';
   $("flashcard-manager-list").innerHTML = '<div class="empty">Не удалось загрузить карточки: '+esc(error.message)+'</div>';
   $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
 });
