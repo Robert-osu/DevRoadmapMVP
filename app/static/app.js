@@ -1,3 +1,6 @@
+// Scroll position is restored by the application after its data has rendered.
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
 const state = {
   topics: [], subjects: [], currentSubject: null, subjectId: "backend", selected: null, flashcards: [], dueCards: [], cardSummary: null,
   currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false
@@ -1146,6 +1149,12 @@ window.addEventListener("scroll", () => {
 window.addEventListener("pagehide", () => {
   if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
   saveCurrentScroll();
+});
+ document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
+    saveCurrentScroll();
+  }
 });
 // Фоновая проверка расписания работает только после первой загрузки колоды.
 window.setInterval(() => {
