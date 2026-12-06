@@ -253,6 +253,98 @@
     leg.foot = { ...foot };
   });
 
+  const savedStateKey = "devroadmap-spider-state";
+  const savedStateVersion = 1;
+  const saveIntervalMs = 2000;
+  let saveTimer = 0;
+
+  function isFinitePoint(point) {
+    return point && Number.isFinite(point.x) && Number.isFinite(point.y);
+  }
+
+  function restoreState() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(savedStateKey) || "null");
+      if (!saved || saved.version !== savedStateVersion ||
+          !Number.isFinite(saved.width) || !Number.isFinite(saved.height) ||
+          saved.width <= 0 || saved.height <= 0 ||
+          !saved.body || !Array.isArray(saved.legs) || saved.legs.length !== legs.length) {
+        return false;
+      }
+
+      const scaleX = width / saved.width;
+      const scaleY = height / saved.height;
+      const scalePoint = point => ({ x: point.x * scaleX, y: point.y * scaleY });
+      const savedBody = saved.body;
+      if (![savedBody.x, savedBody.y, savedBody.vx, savedBody.vy, savedBody.angle].every(Number.isFinite) ||
+          !isFinitePoint(savedBody.goal)) return false;
+
+      body.x = savedBody.x * scaleX;
+      body.y = savedBody.y * scaleY;
+      body.vx = savedBody.vx * scaleX;
+      body.vy = savedBody.vy * scaleY;
+      body.angle = savedBody.angle;
+      body.goal = scalePoint(savedBody.goal);
+      body.nextGoalAt = performance.now() + clamp(Number(savedBody.goalRemaining) || 0, 0, 5000);
+
+      for (let i = 0; i < legs.length; i++) {
+        const source = saved.legs[i];
+        const leg = legs[i];
+        if (!source || !isFinitePoint(source.foot) ||
+            !isFinitePoint(source.from) || !isFinitePoint(source.to) ||
+            ![source.step, source.duration, source.lift].every(Number.isFinite)) return false;
+
+        leg.foot = scalePoint(source.foot);
+        leg.from = scalePoint(source.from);
+        leg.to = scalePoint(source.to);
+        leg.step = clamp(source.step, 0, 1);
+        leg.duration = clamp(source.duration, 0.05, 1);
+        leg.lift = clamp(source.lift, 0, 1);
+        // DOM Range references cannot survive a page reload.
+        leg.anchor = null;
+        leg.lastAnchor = null;
+      }
+
+      nextPairIndex = Number.isInteger(saved.nextPairIndex)
+        ? ((saved.nextPairIndex % diagonalPairs.length) + diagonalPairs.length) % diagonalPairs.length
+        : 0;
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function saveState() {
+    try {
+      const saved = {
+        version: savedStateVersion,
+        width,
+        height,
+        body: {
+          x: body.x,
+          y: body.y,
+          vx: body.vx,
+          vy: body.vy,
+          angle: body.angle,
+          goal: body.goal,
+          goalRemaining: clamp(body.nextGoalAt - performance.now(), 0, 5000)
+        },
+        legs: legs.map(leg => ({
+          foot: leg.foot,
+          from: leg.from || leg.foot,
+          to: leg.to || leg.foot,
+          step: leg.step,
+          duration: leg.duration,
+          lift: leg.lift
+        })),
+        nextPairIndex
+      };
+      localStorage.setItem(savedStateKey, JSON.stringify(saved));
+    } catch {
+      // Storage may be disabled or full; the animation should keep working.
+    }
+  }
+
   function startStep(leg, target, urgent = false, sharedDuration = null) {
     leg.from = { ...leg.foot };
     if (leg.anchor) leg.lastAnchor = leg.anchor;
@@ -507,6 +599,8 @@
   }
 
   function cleanup() {
+    saveState();
+    window.clearInterval(saveTimer);
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
     document.removeEventListener("visibilitychange", syncAnimationState);
@@ -517,10 +611,15 @@
 
   resize();
   scanWords();
-  chooseGoal(performance.now());
+  if (!restoreState()) chooseGoal(performance.now());
   window.addEventListener("resize", resize, { passive: true });
   document.addEventListener("visibilitychange", syncAnimationState);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) saveState();
+  });
+  window.addEventListener("pagehide", saveState);
   motionPreference.addEventListener("change", syncAnimationState);
+  saveTimer = window.setInterval(saveState, saveIntervalMs);
   if (!paused) frameId = requestAnimationFrame(frame);
 
   window.__devRoadmapSpider = { stop: cleanup };
