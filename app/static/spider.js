@@ -407,7 +407,9 @@
     if (d <= config.cursorFleeRadius ||
         (cursorMode === "crouch" && d <= config.cursorReleaseRadius)) {
       cursorMode = "flee";
-    } else if (d > config.cursorReleaseRadius) {
+    } else if (d > config.cursorReleaseRadius && !webShot) {
+      // Once the spider has committed to aiming/firing, don't cancel the shot
+      // just because the cursor is outside the ordinary flee radius.
       cursorMode = "wander";
       fleeGoal = null;
       fleeCursorOrigin = null;
@@ -447,7 +449,7 @@
       }
 
       // After being followed, turn the abdomen toward the cursor before firing.
-      if (!webShotUsedForFlee && d < 300) {
+      if (!webShotUsedForFlee && d < 420) {
         if (!followStartedAt) followStartedAt = now;
         if (now - followStartedAt >= 1800 && now - lastWebShotAt >= 10000) beginWebShot(now);
       } else if (!webShot) {
