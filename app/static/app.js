@@ -3,6 +3,49 @@ const state = {
   currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection"
 };
 const $ = (id) => document.getElementById(id);
+const UI_STATE_KEY = "devroadmap-ui-state";
+const validViews = ["roadmap", "practice", "progress", "cards"];
+let savedUiState = {view:"roadmap", stage:"all", scroll:{}};
+let activeView = "roadmap";
+let scrollSaveTimer = null;
+function readUiState() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(UI_STATE_KEY) || "{}");
+    if (stored && typeof stored === "object") {
+      savedUiState = {
+        view: validViews.includes(stored.view) ? stored.view : "roadmap",
+        stage: ["all", ...stageOrder].includes(stored.stage) ? stored.stage : "all",
+        scroll: stored.scroll && typeof stored.scroll === "object" ? stored.scroll : {}
+      };
+    }
+  } catch (_) {}
+}
+function saveUiState() {
+  try { localStorage.setItem(UI_STATE_KEY, JSON.stringify(savedUiState)); } catch (_) {}
+}
+function saveCurrentScroll() {
+  savedUiState.scroll[activeView] = Math.max(0, window.scrollY || window.pageYOffset || 0);
+  saveUiState();
+}
+function restoreViewScroll(view = activeView) {
+  const top = Number(savedUiState.scroll[view]) || 0;
+  window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.scrollTo(0, top)));
+}
+function activateView(view, restoreScroll = true) {
+  if (!validViews.includes(view)) view = "roadmap";
+  activeView = view;
+  document.querySelectorAll(".nav-item[data-view]").forEach(button => {
+    const active = button.dataset.view === view;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  validViews.forEach(name => $(name + "-view").classList.toggle("hidden", name !== view));
+  if (view === "cards") renderFlashcardManager();
+  savedUiState.view = view;
+  saveUiState();
+  if (restoreScroll) restoreViewScroll(view);
+}
+readUiState();
 const stageOrder = ["Junior", "Middle", "Senior"];
 const statusLabels = {not_started:"Не начато", learning:"Изучаю", practice:"Практикую", verified:"Проверено"};
 
@@ -228,12 +271,18 @@ $("save-topic").addEventListener("click", async () => {
     $("save-message").textContent = error.message;
   }
 });
-$("stage-filter").addEventListener("change", renderTopics);
+$("stage-filter").addEventListener("change", () => {
+  savedUiState.stage = $("stage-filter").value;
+  saveUiState();
+  renderTopics();
+});
 $("subject-select").addEventListener("change", async event => {
   state.subjectId = event.target.value;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
   try { localStorage.setItem("devroadmap-subject", state.subjectId); } catch (_) {}
   $("stage-filter").value = "all";
+  savedUiState.stage = "all";
+  saveUiState();
   try {
     await refresh();
   } catch (error) {
@@ -254,11 +303,9 @@ async function loadSubjects() {
   select.value = state.subjectId;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
 }
-document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click",()=>{
-  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b===button));
-  const view = button.dataset.view;
-  ["roadmap","practice","progress","cards"].forEach(name=>$(name+"-view").classList.toggle("hidden",name!==view));
-  if (view === "cards") renderFlashcardManager();
+document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => {
+  saveCurrentScroll();
+  activateView(button.dataset.view);
 }));
 function renderFlashcardStats(summary) {
   const container = $("flashcard-stats");
@@ -957,9 +1004,22 @@ $("review-ratings").addEventListener("click",async event=>{
   }
 });
 
-loadSubjects().then(refresh).catch(error => {
+loadSubjects().then(async () => {
+  $("stage-filter").value = savedUiState.stage;
+  activateView(savedUiState.view, false);
+  await refresh();
+  restoreViewScroll(activeView);
+}).catch(error => {
   $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
 });
+window.addEventListener("scroll", () => {
+  if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
+  scrollSaveTimer = window.setTimeout(() => {
+    scrollSaveTimer = null;
+    saveCurrentScroll();
+  }, 180);
+}, {passive:true});
+window.addEventListener("pagehide", saveCurrentScroll);
 refreshFlashcards().catch(error => {
 });
 window.setInterval(() => {
