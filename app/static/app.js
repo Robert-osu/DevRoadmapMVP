@@ -304,9 +304,29 @@ function renderProgress(progress) {
   document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
   updateHeroMosaic(overallPercent);
 }
+let roadmapRefreshRequestId = 0;
+
 async function refresh() {
-  const query = "?subject_id=" + encodeURIComponent(state.subjectId);
-  const [topics, progress] = await Promise.all([api("/api/topics" + query), api("/api/progress" + query)]);
+  const requestId = ++roadmapRefreshRequestId;
+  const subjectId = state.subjectId;
+  const query = "?subject_id=" + encodeURIComponent(subjectId);
+  let topics;
+  let progress;
+
+  try {
+    [topics, progress] = await Promise.all([
+      api("/api/topics" + query),
+      api("/api/progress" + query)
+    ]);
+  } catch (error) {
+    // Ignore errors from requests that no longer represent the selected subject.
+    if (requestId !== roadmapRefreshRequestId || subjectId !== state.subjectId) return;
+    throw error;
+  }
+
+  // A newer refresh may have completed while these requests were in flight.
+  if (requestId !== roadmapRefreshRequestId || subjectId !== state.subjectId) return;
+
   state.topics = topics;
   renderTopics();
   renderProgress(progress);
