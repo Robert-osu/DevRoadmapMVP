@@ -62,6 +62,8 @@
   let fleeCursorOrigin = null;
   let crouchBlend = 0;
   let crouchPoseActive = false;
+  let dragging = false;
+  const dragOffset = { x: 0, y: 0 };
 
   const body = {
     x: innerWidth * 0.52,
@@ -430,6 +432,14 @@
   }
 
   function updateBody(dt, now) {
+    if (dragging) {
+      body.x = cursor.x + dragOffset.x;
+      body.y = cursor.y + dragOffset.y;
+      body.vx = 0;
+      body.vy = 0;
+      return;
+    }
+
     if (cursorMode === "crouch" || cursorMode === "freeze") {
       const damping = 1 - Math.exp(-dt * (cursorMode === "crouch" ? 11 : 7));
       body.vx = mix(body.vx, 0, damping);
@@ -467,7 +477,7 @@
   }
 
   function updateLegs(dt) {
-    const crouching = cursorMode === "crouch";
+    const crouching = cursorMode === "crouch" || dragging;
     const fleeing = cursorMode === "flee";
 
     if (fleeing) {
@@ -700,7 +710,7 @@
     legs.forEach(drawLeg);
 
     ctx.save();
-    ctx.translate(body.x, body.y + crouchBlend * 3);
+    ctx.translate(body.x, body.y + crouchBlend * 3 - (dragging ? 7 : 0));
     ctx.rotate(body.angle + Math.PI / 2);
     ctx.scale(1 - crouchBlend * 0.08, 1 - crouchBlend * 0.2);
 
@@ -779,7 +789,32 @@
     cursor.lastMoveAt = performance.now();
   }
 
+  function startDragging(event) {
+    if (event.button !== 0 || dragging || distance(body, { x: event.clientX, y: event.clientY }) > 19) return;
+    dragging = true;
+    cursor.x = event.clientX;
+    cursor.y = event.clientY;
+    cursor.active = true;
+    dragOffset.x = body.x - cursor.x;
+    dragOffset.y = body.y - cursor.y;
+    cursorMode = "drag";
+    fleeGoal = null;
+    fleeCursorOrigin = null;
+    event.preventDefault();
+  }
+
+  function stopDragging() {
+    if (!dragging) return;
+    dragging = false;
+    cursorMode = "wander";
+    cursor.active = false;
+    body.vx = 0;
+    body.vy = 0;
+    // Keep the existing wander goal; normal movement resumes from the dropped position.
+  }
+
   function clearCursor() {
+    stopDragging();
     cursor.active = false;
   }
 
@@ -789,6 +824,9 @@
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
     window.removeEventListener("pointermove", trackCursor);
+    window.removeEventListener("pointerdown", startDragging);
+    window.removeEventListener("pointerup", stopDragging);
+    window.removeEventListener("pointercancel", stopDragging);
     window.removeEventListener("pointerleave", clearCursor);
     window.removeEventListener("blur", clearCursor);
     document.removeEventListener("visibilitychange", syncAnimationState);
@@ -816,6 +854,9 @@
   drawSpider();
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("pointermove", trackCursor, { passive: true });
+  window.addEventListener("pointerdown", startDragging);
+  window.addEventListener("pointerup", stopDragging);
+  window.addEventListener("pointercancel", stopDragging);
   window.addEventListener("pointerleave", clearCursor, { passive: true });
   window.addEventListener("blur", clearCursor);
   document.addEventListener("visibilitychange", syncAnimationState);
