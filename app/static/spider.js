@@ -32,6 +32,12 @@
     stepLeadSeconds: 0.3,
     stepLeadFraction: 0.3,
     stepPlacementFraction: 0.85,
+    cursorNoticeRadius: 145,
+    cursorReleaseRadius: 205,
+    cursorFleeRadius: 62,
+    cursorCrouchRadius: 19,
+    cursorFreezeMin: 480,
+    cursorFreezeMax: 720,
     // Keep DOM geometry work bounded and avoid rescanning too often.
     scanInterval: 1800,
     maxTextNodes: 1200,
@@ -49,6 +55,25 @@
   let restoredState = false;
   const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   let paused = document.hidden || motionPreference.matches;
+  const cursor = { x: 0, y: 0, active: false, lastMoveAt: 0 };
+  let cursorMode = "wander";
+  let cursorFreezeUntil = 0;
+  let fleeGoal = null;
+  let fleeCursorOrigin = null;
+  let crouchBlend = 0;
+  let crouchPoseActive = false;
+  let dragging = false;
+  const dragOffset = { x: 0, y: 0 };
+  let trapped = false;
+  let trapPoint = null;
+  let returningCursor = null;
+  let trapClicksRemaining = 0;
+  let trapInteractionUntil = 0;
+  let trapCursorStyle = null;
+  let followStartedAt = 0;
+  let lastWebShotAt = -Infinity;
+  let webShotUsedForFlee = false;
+  let webShot = null;
 
   const body = {
     x: innerWidth * 0.52,
@@ -225,12 +250,14 @@
   function stepTarget(leg) {
     const hip = hipFor(leg);
     const ideal = idealFoot(leg);
+    const leadSeconds = cursorMode === "flee" ? 0.42 : config.stepLeadSeconds;
+    const leadFraction = cursorMode === "flee" ? 0.52 : config.stepLeadFraction;
     const lead = {
-      x: body.vx * config.stepLeadSeconds,
-      y: body.vy * config.stepLeadSeconds
+      x: body.vx * leadSeconds,
+      y: body.vy * leadSeconds
     };
     const leadLength = Math.hypot(lead.x, lead.y);
-    const maxLead = leg.length * config.stepLeadFraction;
+    const maxLead = leg.length * leadFraction;
     if (leadLength > maxLead && leadLength > 0) {
       const scale = maxLead / leadLength;
       lead.x *= scale;
@@ -356,32 +383,463 @@
     leg.step = 0;
   }
 
+  function updateCursorBehavior(now) {
+    if (trapped) return;
+    if (!cursor.active) {
+      if (cursorMode !== "wander") {
+        cursorMode = "wander";
+        fleeGoal = null;
+        fleeCursorOrigin = null;
+        webShotUsedForFlee = false;
+        webShot = null;
+        followStartedAt = 0;
+      }
+      return;
+    }
+
+    const d = distance(body, cursor);
+    if (d <= config.cursorCrouchRadius) {
+      cursorMode = "crouch";
+      fleeGoal = null;
+      return;
+    }
+
+    if (d <= config.cursorFleeRadius ||
+        (cursorMode === "crouch" && d <= config.cursorReleaseRadius)) {
+      cursorMode = "flee";
+    } else if (d > config.cursorReleaseRadius && !webShot) {
+      // Once the spider has committed to aiming/firing, don't cancel the shot
+      // just because the cursor is outside the ordinary flee radius.
+      cursorMode = "wander";
+      fleeGoal = null;
+      fleeCursorOrigin = null;
+      webShotUsedForFlee = false;
+      webShot = null;
+      followStartedAt = 0;
+      return;
+    } else if (cursorMode === "wander") {
+      cursorMode = "freeze";
+      cursorFreezeUntil = now + random(config.cursorFreezeMin, config.cursorFreezeMax);
+    }
+
+    if (cursorMode === "freeze" && now >= cursorFreezeUntil) {
+      cursorMode = "flee";
+    }
+
+    if (cursorMode === "flee") {
+      const cursorMoved = !fleeCursorOrigin || distance(cursor, fleeCursorOrigin) > 34;
+      if (!fleeGoal || cursorMoved || distance(body, fleeGoal) < 42) {
+        let dx = body.x - cursor.x;
+        let dy = body.y - cursor.y;
+        let length = Math.hypot(dx, dy);
+        if (length < 1) {
+          const angle = random(0, Math.PI * 2);
+          dx = Math.cos(angle);
+          dy = Math.sin(angle);
+          length = 1;
+        }
+        dx /= length;
+        dy /= length;
+        const escapeDistance = Math.max(220, Math.min(width, height) * 0.32);
+        fleeGoal = {
+          x: clamp(body.x + dx * escapeDistance, 40, Math.max(41, width - 40)),
+          y: clamp(body.y + dy * escapeDistance, 48, Math.max(49, height - 48))
+        };
+        fleeCursorOrigin = { x: cursor.x, y: cursor.y };
+      }
+
+      // After being followed, turn the abdomen toward the cursor before firing.
+      if (!webShotUsedForFlee && d < 420) {
+        if (!followStartedAt) followStartedAt = now;
+        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= 10000) beginWebShot(now);
+      } else if (!webShot) {
+        followStartedAt = 0;
+      }
+    } else {
+      followStartedAt = 0;
+      if (cursorMode !== "flee") webShotUsedForFlee = false;
+    }
+  }
+
+  function beginWebShot(now) {
+    if (trapped || !cursor.active || webShot) return;
+    webShotUsedForFlee = true;
+    lastWebShotAt = now;
+    followStartedAt = 0;
+    webShot = { phase: "turn", startedAt: now, projectile: null, fadeStartedAt: 0 };
+  }
+
+  function activateWebTrap(now, impactPoint) {
+    if (trapped) return;
+    trapped = true;
+    trapPoint = { ...impactPoint };
+    trapClicksRemaining = 6;
+    lastWebShotAt = now;
+    webShot = null;
+
+    // Hide the real pointer only after the projectile catches it.
+    trapCursorStyle = document.createElement("style");
+    trapCursorStyle.dataset.spiderTrapCursor = "true";
+    document.body.classList.add("spider-trap-active");
+    trapCursorStyle.textContent = `
+      *, *::before, *::after { cursor: none !important; }
+      body.spider-trap-active > :not(canvas.dom-spider-overlay) {
+        filter: blur(2.5px);
+        transition: filter 180ms ease;
+      }
+    `;
+    document.head.appendChild(trapCursorStyle);
+  }
+
+  function updateWebShot(now, dt) {
+    if (!webShot) return;
+    if (webShot.phase === "turn") {
+      const rearAngle = Math.atan2(cursor.y - body.y, cursor.x - body.x);
+      const error = Math.atan2(Math.sin(rearAngle - (body.angle + Math.PI)), Math.cos(rearAngle - (body.angle + Math.PI)));
+      if (Math.abs(error) < 0.2) {
+        if (!webShot.alignedAt) {
+          webShot.alignedAt = now;
+          return;
+        }
+        // A short, visible pause after aiming gives the player time to react.
+        if (now - webShot.alignedAt < 420) return;
+        const origin = { x: body.x - Math.cos(body.angle) * 13, y: body.y - Math.sin(body.angle) * 13 };
+        const target = { x: cursor.x, y: cursor.y };
+        const dx = target.x - origin.x, dy = target.y - origin.y;
+        const length = Math.hypot(dx, dy) || 1;
+        webShot.phase = "flight";
+        webShot.projectile = {
+          x: origin.x, y: origin.y, previousX: origin.x, previousY: origin.y,
+          vx: dx / length * 280, vy: dy / length * 280, target,
+          startedAt: now, expiresAt: now + clamp(length / 280 * 1000 + 260, 650, 2600)
+        };
+      }
+      return;
+    }
+    if (webShot.phase === "flight") {
+      const shot = webShot.projectile;
+      shot.previousX = shot.x; shot.previousY = shot.y;
+      shot.x += shot.vx * dt; shot.y += shot.vy * dt;
+      const sx = shot.x - shot.previousX, sy = shot.y - shot.previousY;
+      const len2 = sx * sx + sy * sy;
+      const t = len2 > 0 ? clamp(((cursor.x-shot.previousX)*sx + (cursor.y-shot.previousY)*sy)/len2, 0, 1) : 0;
+      const nearest = { x: shot.previousX + sx*t, y: shot.previousY + sy*t };
+      if (cursor.active && distance(nearest, cursor) < 13) {
+        activateWebTrap(now, { x: cursor.x, y: cursor.y });
+        return;
+      }
+      if (now >= shot.expiresAt || distance(shot, shot.target) < 12 ||
+          shot.x < -30 || shot.x > width+30 || shot.y < -30 || shot.y > height+30) {
+        webShot.phase = "fade";
+        webShot.fadeStartedAt = now;
+      }
+      return;
+    }
+    if (webShot.phase === "fade" && now - webShot.fadeStartedAt > 280) webShot = null;
+  }
+
+  function drawWebShot(now) {
+    if (!webShot) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    if (webShot.phase === "turn") {
+      const p = clamp((now-webShot.startedAt)/700, 0, 1);
+      const rx = body.x - Math.cos(body.angle)*13, ry = body.y - Math.sin(body.angle)*13;
+      ctx.strokeStyle = "rgba(190, 207, 255, " + (0.25+p*0.5) + ")";
+      ctx.lineWidth = 1.5; ctx.setLineDash([3,5]);
+      ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(cursor.x,cursor.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(190,207,255,.9)";
+      ctx.beginPath(); ctx.arc(rx,ry,3+p*2,0,Math.PI*2); ctx.fill();
+    } else if (webShot.projectile) {
+      const shot = webShot.projectile;
+      const alpha = webShot.phase === "fade" ? 1-clamp((now-webShot.fadeStartedAt)/280,0,1) : 1;
+      const angle = Math.atan2(shot.y-shot.previousY, shot.x-shot.previousX);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "rgba(205,218,255,.95)"; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(shot.x-Math.cos(angle)*18,shot.y-Math.sin(angle)*18);
+      ctx.lineTo(shot.x,shot.y); ctx.stroke();
+      ctx.translate(shot.x,shot.y); ctx.rotate(angle);
+      ctx.strokeStyle = "rgba(224,233,255,.9)"; ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.moveTo(-8,-7);ctx.lineTo(8,7);ctx.moveTo(-8,7);ctx.lineTo(8,-7);
+      ctx.moveTo(-10,0);ctx.lineTo(10,0);ctx.moveTo(0,-9);ctx.lineTo(0,9);
+      ctx.stroke();ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function blockTrapInteraction(event) {
+    if (!trapped && performance.now() >= trapInteractionUntil) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+  }
+
+  function handleTrapClick(event) {
+    if (!trapped) return;
+    blockTrapInteraction(event);
+    if (event.button !== 0) return;
+
+    trapClicksRemaining = Math.max(0, trapClicksRemaining - 1);
+    if (trapClicksRemaining === 0) {
+      trapped = false;
+      const releasedAt = performance.now();
+      trapInteractionUntil = releasedAt + 1000;
+      returningCursor = {
+        from: { ...trapPoint },
+        to: { x: cursor.x, y: cursor.y },
+        startedAt: releasedAt,
+        duration: 560
+      };
+      trapPoint = null;
+      cursor.active = false;
+      cursorMode = "wander";
+      fleeGoal = null;
+      fleeCursorOrigin = null;
+      chooseGoal(performance.now());
+      body.vx *= 0.35;
+      body.vy *= 0.35;
+    }
+  }
+
+  function drawWebTrap() {
+    if (!trapped || !trapPoint) return;
+    const now = performance.now();
+    const pulse = 0.5 + Math.sin(now / 115) * 0.12;
+
+    // The web stays attached to the point where the shot landed.
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(191, 207, 255, .82)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(body.x, body.y);
+    ctx.quadraticCurveTo(
+      (body.x + trapPoint.x) * 0.5 + Math.sin(now / 180) * 9,
+      (body.y + trapPoint.y) * 0.5 + Math.cos(now / 210) * 9,
+      trapPoint.x,
+      trapPoint.y
+    );
+    ctx.stroke();
+
+    const dx = trapPoint.x - body.x;
+    const dy = trapPoint.y - body.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const nx = -dy / length;
+    const ny = dx / length;
+    ctx.strokeStyle = "rgba(210, 220, 255, .42)";
+    ctx.lineWidth = 1;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(trapPoint.x, trapPoint.y);
+      ctx.lineTo(trapPoint.x - dx * 0.13 + nx * i * 7, trapPoint.y - dy * 0.13 + ny * i * 7);
+      ctx.stroke();
+    }
+
+    // Draw a frozen pointer glyph at the impact point, not at the live mouse.
+    ctx.translate(trapPoint.x, trapPoint.y);
+    ctx.fillStyle = "rgba(35, 45, 77, .96)";
+    ctx.strokeStyle = "#f4f6ff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 23);
+    ctx.lineTo(6, 17);
+    ctx.lineTo(11, 27);
+    ctx.lineTo(16, 24);
+    ctx.lineTo(11, 14);
+    ctx.lineTo(20, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(224, 232, 255, ${pulse})`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(8, 12, 25 + Math.sin(now / 150) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.font = "700 16px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    const hint = "Кликай!";
+    const hintWidth = ctx.measureText(hint).width;
+    const hintX = trapPoint.x + 32 + hintWidth + 24 > width
+      ? -hintWidth - 42
+      : 29;
+    const hintY = trapPoint.y < 46 ? 42 : -19;
+    ctx.fillStyle = "rgba(24, 31, 54, .96)";
+    ctx.strokeStyle = "rgba(230, 236, 255, .9)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(hintX - 10, hintY - 19, hintWidth + 20, 34, 9);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(hint, hintX, hintY + 4);
+    ctx.restore();
+  }
+
+
+  function drawReturningCursor(now) {
+    if (!returningCursor) return;
+    const progress = Math.min(1, (now - returningCursor.startedAt) / returningCursor.duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const x = returningCursor.from.x + (returningCursor.to.x - returningCursor.from.x) * eased;
+    const y = returningCursor.from.y + (returningCursor.to.y - returningCursor.from.y) * eased;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = 1 - progress * 0.12;
+    ctx.fillStyle = "rgba(35, 45, 77, .96)";
+    ctx.strokeStyle = "#f4f6ff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 23);
+    ctx.lineTo(6, 17);
+    ctx.lineTo(11, 27);
+    ctx.lineTo(16, 24);
+    ctx.lineTo(11, 14);
+    ctx.lineTo(20, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    if (progress >= 1) {
+      returningCursor = null;
+      document.body.classList.remove("spider-trap-active");
+      if (trapCursorStyle) trapCursorStyle.remove();
+      trapCursorStyle = null;
+    }
+  }
+
   function updateBody(dt, now) {
-    if (now > body.nextGoalAt || distance(body, body.goal) < 20) chooseGoal(now);
-    const dx = body.goal.x - body.x;
-    const dy = body.goal.y - body.y;
-    const d = Math.hypot(dx, dy) || 1;
-    const speed = config.bodySpeed * clamp(d / 90, 0.35, 1);
-    const blend = 1 - Math.exp(-dt * 2.8);
-    body.vx = mix(body.vx, dx / d * speed, blend);
-    body.vy = mix(body.vy, dy / d * speed, blend);
-    body.x += body.vx * dt;
-    body.y += body.vy * dt;
+    if (dragging) {
+      body.x = cursor.x + dragOffset.x;
+      body.y = cursor.y + dragOffset.y;
+      body.vx = 0;
+      body.vy = 0;
+      return;
+    }
+
+    if (webShot && webShot.phase === "turn") {
+      // Brake first, then hold position while aiming the abdomen at the cursor.
+      const damping = 1 - Math.exp(-dt * 10);
+      body.vx = mix(body.vx, 0, damping);
+      body.vy = mix(body.vy, 0, damping);
+      body.x += body.vx * dt;
+      body.y += body.vy * dt;
+    } else if (cursorMode === "crouch" || cursorMode === "freeze") {
+      const damping = 1 - Math.exp(-dt * (cursorMode === "crouch" ? 11 : 7));
+      body.vx = mix(body.vx, 0, damping);
+      body.vy = mix(body.vy, 0, damping);
+      body.x += body.vx * dt;
+      body.y += body.vy * dt;
+    } else {
+      if (cursorMode === "wander" && (now > body.nextGoalAt || distance(body, body.goal) < 20)) {
+        chooseGoal(now);
+      }
+      const target = cursorMode === "flee" && fleeGoal ? fleeGoal : body.goal;
+      const dx = target.x - body.x;
+      const dy = target.y - body.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const fleeBoost = cursorMode === "flee" ? 1.65 : 1;
+      const speed = config.bodySpeed * fleeBoost * clamp(d / 90, 0.35, 1);
+      const blend = 1 - Math.exp(-dt * (cursorMode === "flee" ? 4.8 : 2.8));
+      body.vx = mix(body.vx, dx / d * speed, blend);
+      body.vy = mix(body.vy, dy / d * speed, blend);
+      body.x += body.vx * dt;
+      body.y += body.vy * dt;
+    }
 
     const margin = 36;
     if (body.x < margin || body.x > width - margin) body.goal.x = clamp(body.goal.x, margin, width - margin);
     if (body.y < margin || body.y > height - margin) body.goal.y = clamp(body.goal.y, margin, height - margin);
 
-    if (Math.hypot(body.vx, body.vy) > 4) {
-      const targetAngle = Math.atan2(body.vy, body.vx);
-      let delta = Math.atan2(Math.sin(targetAngle - body.angle), Math.cos(targetAngle - body.angle));
-      // Limit angular velocity so the body cannot snap toward a new heading.
-      const turnAmount = clamp(delta * (1 - Math.exp(-dt * 3)), -config.maxTurnSpeed * dt, config.maxTurnSpeed * dt);
+    if (Math.hypot(body.vx, body.vy) > 4 || (webShot && webShot.phase === "turn")) {
+      let targetAngle = Math.atan2(body.vy, body.vx);
+      let turnSpeed = config.maxTurnSpeed;
+      if (webShot && webShot.phase === "turn" && cursor.active) {
+        targetAngle = Math.atan2(cursor.y-body.y,cursor.x-body.x)-Math.PI;
+        turnSpeed = 4.2;
+      }
+      let delta = Math.atan2(Math.sin(targetAngle-body.angle),Math.cos(targetAngle-body.angle));
+      const turnAmount = clamp(delta*(1-Math.exp(-dt*(webShot && webShot.phase==="turn" ? 7 : 3))),-turnSpeed*dt,turnSpeed*dt);
       body.angle += turnAmount;
     }
   }
 
   function updateLegs(dt) {
+    const crouching = cursorMode === "crouch" || dragging;
+    const aiming = webShot && webShot.phase === "turn";
+    const fleeing = cursorMode === "flee" && !aiming;
+
+    if (fleeing) {
+      // During escape, feet must not remain attached to DOM word ranges.
+      // If a word-anchored step is already in flight, smoothly redirect it
+      // toward the leg's current body-relative placement instead of snapping.
+      for (const leg of legs) {
+        if (leg.anchor && leg.step < 1) {
+          leg.from = { ...leg.foot };
+          leg.to = idealFoot(leg);
+          leg.step = 0;
+          leg.duration = 0.12;
+        }
+        leg.anchor = null;
+        leg.lastAnchor = null;
+      }
+    }
+
+    if (crouching && !crouchPoseActive) {
+      // Drop word anchors before folding the legs; they must not pull feet
+      // back toward text positions after the cursor-triggered crouch.
+      for (const leg of legs) {
+        leg.anchor = null;
+        leg.lastAnchor = null;
+        leg.from = null;
+        leg.to = null;
+        leg.step = 1;
+        leg.crouchFrom = { ...leg.foot };
+      }
+      crouchPoseActive = true;
+    } else if (!crouching && crouchPoseActive) {
+      // Resume from the tucked pose without restoring any stale word anchors.
+      for (const leg of legs) {
+        leg.anchor = null;
+        leg.lastAnchor = null;
+        leg.from = null;
+        leg.to = null;
+        leg.step = 1;
+        leg.crouchFrom = null;
+      }
+      crouchPoseActive = false;
+    }
+
+    crouchBlend = mix(crouchBlend, crouching ? 1 : 0, 1 - Math.exp(-dt * 9));
+
+    if (crouching) {
+      for (const leg of legs) {
+        const forwardX = Math.cos(body.angle);
+        const forwardY = Math.sin(body.angle);
+        const sideX = -forwardY * leg.side;
+        const sideY = forwardX * leg.side;
+        const longitudinal = [4, 0, -4][leg.index];
+        const tucked = {
+          x: body.x + forwardX * longitudinal + sideX * (config.bodyRadius + 8),
+          y: body.y + forwardY * longitudinal + sideY * (config.bodyRadius + 8)
+        };
+        const from = leg.crouchFrom || leg.foot;
+        leg.foot.x = mix(from.x, tucked.x, crouchBlend);
+        leg.foot.y = mix(from.y, tucked.y, crouchBlend);
+        leg.step = 1;
+        leg.lift = 0;
+      }
+      return;
+    }
+
     // Finish the current pair together and keep all planted feet anchored.
     for (const leg of legs) {
       if (leg.step < 1) {
@@ -408,6 +866,7 @@
 
     // Never start another pair while the current pair is in flight.
     if (diagonalPairs.some(pair => pair.some(leg => leg.step < 1))) return;
+    if (cursorMode === "freeze") return;
 
     const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
     const metrics = diagonalPairs.map(pair => pair.map(leg => {
@@ -421,14 +880,28 @@
       };
     }));
 
-    // A badly stretched leg can interrupt the normal sequence, but its
-    // diagonal partner moves with it so the gait remains paired.
-    let pairIndex = metrics.findIndex(pair => pair.some(item => item.overextended || item.urgent));
-    let urgent = pairIndex !== -1;
+    let pairIndex;
+    let urgent = false;
+    if (fleeing) {
+      // Prioritize whichever pair is physically most stretched. This avoids
+      // repeatedly servicing the front/rear pairs while the middle pair drags.
+      let worstStretch = 0;
+      metrics.forEach((pair, index) => {
+        const stretchRatio = Math.max(...pair.map(item =>
+          distance(item.leg.foot, hipFor(item.leg)) / (config.upperLeg + config.lowerLeg)
+        ));
+        if (stretchRatio > worstStretch) {
+          worstStretch = stretchRatio;
+          pairIndex = index;
+        }
+      });
+      urgent = pairIndex !== undefined && worstStretch > 0.38;
+      if (!urgent) pairIndex = undefined;
+    } else {
+      pairIndex = metrics.findIndex(pair => pair.some(item => item.overextended || item.urgent));
+      urgent = pairIndex !== -1;
+    }
 
-    // Keep the diagonal sequence, but skip pairs that have not reached
-    // their stride threshold yet. This prevents the whole gait from pausing
-    // just because the next pair happens to be less stretched.
     if (!urgent) {
       for (let offset = 0; offset < diagonalPairs.length; offset++) {
         const candidateIndex = (nextPairIndex + offset) % diagonalPairs.length;
@@ -444,13 +917,15 @@
     }
 
     const pair = diagonalPairs[pairIndex];
-    const duration = urgent ? random(0.09, 0.13) : random(0.12, 0.18);
+    const duration = fleeing
+      ? random(0.065, 0.09)
+      : urgent ? random(0.09, 0.13) : random(0.12, 0.18);
     const targets = [];
     for (const leg of pair) {
       const hip = hipFor(leg);
       const desired = stepTarget(leg);
       const exclude = leg.anchor || leg.lastAnchor;
-      const candidate = nearestWord(desired, leg.length * 0.55, exclude);
+      const candidate = fleeing ? null : nearestWord(desired, leg.length * 0.55, exclude);
       const candidateReachable = candidate && distance(candidate, hip) <= maxReach;
       targets.push(candidateReachable && distance(candidate, leg.foot) > 14 ? candidate : desired);
     }
@@ -529,11 +1004,16 @@
 
   function drawSpider() {
     ctx.clearRect(0, 0, width, height);
+    const now = performance.now();
+    drawWebShot(now);
+    drawWebTrap();
+    drawReturningCursor(now);
     legs.forEach(drawLeg);
 
     ctx.save();
-    ctx.translate(body.x, body.y);
+    ctx.translate(body.x, body.y + crouchBlend * 3 - (dragging ? 7 : 0));
     ctx.rotate(body.angle + Math.PI / 2);
+    ctx.scale(1 - crouchBlend * 0.08, 1 - crouchBlend * 0.2);
 
     ctx.fillStyle = "rgba(35, 45, 77, .96)";
     ctx.strokeStyle = "#8b9bd4";
@@ -576,7 +1056,9 @@
       scanWords();
       lastScan = now;
     }
+    updateCursorBehavior(now);
     updateBody(dt, now);
+    updateWebShot(now, dt);
     updateLegs(dt);
     drawSpider();
     frameId = requestAnimationFrame(frame);
@@ -602,11 +1084,64 @@
 
   }
 
+  function trackCursor(event) {
+    cursor.x = event.clientX;
+    cursor.y = event.clientY;
+    cursor.active = true;
+    cursor.lastMoveAt = performance.now();
+  }
+
+  function startDragging(event) {
+    if (event.button !== 0 || dragging || distance(body, { x: event.clientX, y: event.clientY }) > 19) return;
+    dragging = true;
+    cursor.x = event.clientX;
+    cursor.y = event.clientY;
+    cursor.active = true;
+    dragOffset.x = body.x - cursor.x;
+    dragOffset.y = body.y - cursor.y;
+    cursorMode = "drag";
+    fleeGoal = null;
+    fleeCursorOrigin = null;
+    event.preventDefault();
+  }
+
+  function stopDragging() {
+    if (!dragging) return;
+    dragging = false;
+    cursorMode = "wander";
+    cursor.active = false;
+    body.vx = 0;
+    body.vy = 0;
+    // Keep the existing wander goal; normal movement resumes from the dropped position.
+  }
+
+  function clearCursor() {
+    stopDragging();
+    cursor.active = false;
+  }
+
   function cleanup() {
     saveState();
     window.clearInterval(saveTimer);
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
+    window.removeEventListener("pointermove", trackCursor);
+    window.removeEventListener("pointerdown", startDragging);
+    window.removeEventListener("pointerdown", handleTrapClick, true);
+    window.removeEventListener("pointerdown", blockTrapInteraction, true);
+    window.removeEventListener("pointerup", blockTrapInteraction, true);
+    window.removeEventListener("click", blockTrapInteraction, true);
+    window.removeEventListener("mousedown", blockTrapInteraction, true);
+    window.removeEventListener("mouseup", blockTrapInteraction, true);
+    window.removeEventListener("auxclick", blockTrapInteraction, true);
+    window.removeEventListener("contextmenu", blockTrapInteraction, true);
+    if (trapCursorStyle) trapCursorStyle.remove();
+    returningCursor = null;
+    document.body.classList.remove("spider-trap-active");
+    window.removeEventListener("pointerup", stopDragging);
+    window.removeEventListener("pointercancel", stopDragging);
+    window.removeEventListener("pointerleave", clearCursor);
+    window.removeEventListener("blur", clearCursor);
     document.removeEventListener("visibilitychange", syncAnimationState);
     window.removeEventListener("pagehide", saveState);
     motionPreference.removeEventListener("change", syncAnimationState);
@@ -631,6 +1166,20 @@
   // until the app has finished its initial data and scroll restoration.
   drawSpider();
   window.addEventListener("resize", resize, { passive: true });
+  window.addEventListener("pointermove", trackCursor, { passive: true });
+  window.addEventListener("pointerdown", handleTrapClick, true);
+  window.addEventListener("pointerdown", blockTrapInteraction, true);
+  window.addEventListener("pointerup", blockTrapInteraction, true);
+  window.addEventListener("click", blockTrapInteraction, true);
+  window.addEventListener("mousedown", blockTrapInteraction, true);
+  window.addEventListener("mouseup", blockTrapInteraction, true);
+  window.addEventListener("auxclick", blockTrapInteraction, true);
+  window.addEventListener("contextmenu", blockTrapInteraction, true);
+  window.addEventListener("pointerdown", startDragging);
+  window.addEventListener("pointerup", stopDragging);
+  window.addEventListener("pointercancel", stopDragging);
+  window.addEventListener("pointerleave", clearCursor, { passive: true });
+  window.addEventListener("blur", clearCursor);
   document.addEventListener("visibilitychange", syncAnimationState);
   window.addEventListener("pagehide", saveState);
   motionPreference.addEventListener("change", syncAnimationState);
