@@ -495,7 +495,7 @@ $("clear-flashcards").addEventListener("click", async () => {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.detail || "Не удалось очистить коллекцию");
     await refreshFlashcards();
-    renderFlashcardManager();
+
     status.textContent = "Коллекция очищена. Удалено карточек: " + result.deleted + ".";
   } catch (error) {
     status.textContent = error.message;
@@ -577,7 +577,7 @@ $("import-flashcards-file").addEventListener("change", async event => {
       if (!response.ok) throw new Error(result.detail || "Не удалось импортировать файл");
     }
     await refreshFlashcards();
-    renderFlashcardManager();
+
     status.textContent = "Импорт завершён: добавлено " + result.created +
       ", обновлено " + result.updated + ", пропущено " + result.skipped + ".";
     if (isApkg) status.textContent += " Аудиофайлов: " + (result.audio_files || 0) + ", изображений: " + (result.image_files || 0) + ".";
@@ -637,7 +637,7 @@ $("save-flashcard").addEventListener("click", async () => {
       : "/api/flashcards";
     await api(path, {method: state.editingCardId ? "PATCH" : "POST", body: JSON.stringify(payload)});
     await refreshFlashcards();
-    renderFlashcardManager();
+
     $("flashcard-editor").close();
   } catch (error) {
     $("flashcard-editor-message").textContent = error.message;
@@ -709,7 +709,7 @@ $("flashcard-manager-list").addEventListener("click", async event => {
       await api("/api/flashcards/"+id, {method:"DELETE"});
       if (state.currentCard?.id === id) state.currentCard = null;
       await refreshFlashcards();
-      renderFlashcardManager();
+
     } catch (error) {
       $("flashcard-manager-list").insertAdjacentHTML("afterbegin", '<p class="empty">'+esc(error.message)+'</p>');
     }
