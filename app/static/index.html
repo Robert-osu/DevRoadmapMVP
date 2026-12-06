@@ -7,10 +7,10 @@
   <meta name="theme-color" content="#111b54">
   <link rel="icon" type="image/png" href="/static/icon.png?v=app-icon-1">
   <link rel="apple-touch-icon" href="/static/icon.png?v=app-icon-1">
-  <link rel="stylesheet" href="/static/settings.css?v=global-font-settings-2">
-  <link rel="stylesheet" href="/static/styles.css?v=initial-shell-1">
+  <link rel="stylesheet" href="/static/settings.css?v=font-settings-ui-1">
+  <link rel="stylesheet" href="/static/styles.css?v=font-settings-ui-1">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
-  <script src="/static/app.js?v=subject-errors-1" defer></script>
+  <script src="/static/app.js?v=font-settings-ui-1" defer></script>
   <script src="/static/spider.js?v=stationary-preload-1" defer></script>
 </head>
 <body>
@@ -20,6 +20,7 @@
       <button class="nav-item active" data-view="roadmap"><span>▦</span> Roadmap</button>
       <button class="nav-item" data-view="progress"><span>◷</span> Прогресс</button>
       <button class="nav-item" data-view="cards"><span>▤</span> Карточки</button>
+      <button class="nav-item" data-view="settings"><span>⚙</span> Настройки</button>
     </nav>
     <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small></div>
   </aside>
@@ -88,6 +89,38 @@
         <div class="skeleton-progress" aria-hidden="true"><i class="skeleton-block skeleton-progress-title"></i><i class="skeleton-block skeleton-progress-track"></i></div>
       </div>
       <div class="note-box"><b>Как читать прогресс</b><p>Процент показывает долю тем со статусом «Проверено». Это трекер учебного плана, а не объективная оценка уровня разработчика. Коммуникацию, наставничество и ответственность по одному репозиторию измерить нельзя.</p></div>
+    </section>
+    <section class="content-section hidden" id="settings-view">
+      <div class="section-heading"><div><div class="eyebrow">PREFERENCES</div><h2>Настройки</h2></div></div>
+      <div class="settings-panel">
+        <div class="settings-group">
+          <label class="field-label" for="interface-font-select">Шрифт интерфейса</label>
+          <select id="interface-font-select" class="full-input">
+            <option value="mixed">Comic Mono (EN) + Comic True Mono (RU)</option>
+            <option value="true">Comic True Mono для всего текста</option>
+            <option value="system">Системный шрифт</option>
+          </select>
+          <p class="settings-help">Меняет шрифт навигации, заголовков, описаний и элементов управления.</p>
+          <div class="font-preview" id="interface-font-preview">
+            <span>English sample — Backend development</span>
+            <span>Русский текст — Разработка и архитектура</span>
+          </div>
+        </div>
+        <div class="settings-group">
+          <label class="field-label" for="cards-font-select">Шрифт карточек</label>
+          <select id="cards-font-select" class="full-input">
+            <option value="mixed">Comic Mono (EN) + Comic True Mono (RU)</option>
+            <option value="true">Comic True Mono для всего текста</option>
+            <option value="system">Системный шрифт</option>
+          </select>
+          <p class="settings-help">Применяется к коллекции, списку, окну повторения и увеличенному просмотру карточки.</p>
+          <div class="font-preview font-preview-cards" id="cards-font-preview">
+            <span>English sample — What is REST?</span>
+            <span>Русский текст — Что такое REST?</span>
+          </div>
+        </div>
+        <p class="settings-saved" id="font-settings-status" role="status" aria-live="polite">Настройки сохраняются автоматически на этом устройстве.</p>
+      </div>
     </section>
   </main>
 
