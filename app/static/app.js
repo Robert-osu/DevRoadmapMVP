@@ -758,7 +758,6 @@ async function refreshFlashcards() {
   $("flashcard-manager-list").setAttribute("aria-busy", "false");
   $("flashcard-stats").classList.remove("loading-shell");
   $("flashcard-manager-list").classList.remove("loading-shell");
-  renderFlashcardStats(summary);
   renderFlashcardManager();
   $("flashcard-due-count").textContent = summary.due;
   if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
