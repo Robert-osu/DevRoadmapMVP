@@ -1106,3 +1106,32 @@
   align-self: stretch;
   justify-self: stretch;
 }
+
+
+/* Keep mosaic cells square and derive both grid dimensions from its measured box. */
+.hero-mosaic {
+  grid-template-columns: repeat(var(--mosaic-cols), var(--mosaic-cell-size));
+  grid-template-rows: repeat(var(--mosaic-rows), var(--mosaic-cell-size));
+  grid-auto-flow: column;
+  justify-content: center;
+  align-content: center;
+}
+.hero-mosaic .mosaic-cell {
+  width: var(--mosaic-cell-size);
+  height: var(--mosaic-cell-size);
+  aspect-ratio: 1;
+}
+.hero-mosaic .mosaic-wave-layer {
+  display: grid;
+  grid-template-columns: repeat(var(--mosaic-cols), var(--mosaic-cell-size));
+  grid-template-rows: repeat(var(--mosaic-rows), var(--mosaic-cell-size));
+  grid-auto-flow: column;
+  justify-content: center;
+  align-content: center;
+  gap: 3px;
+}
+.hero-mosaic .mosaic-wave-layer .mosaic-wave-cell {
+  width: var(--mosaic-cell-size);
+  height: var(--mosaic-cell-size);
+  aspect-ratio: 1;
+}
