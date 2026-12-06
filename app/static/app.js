@@ -79,6 +79,9 @@ function restoreViewScroll(view = activeView) {
     }
     nextY = Math.max(0, Math.min(nextY, maxScroll));
     window.scrollTo(0, nextY);
+    // Scroll restoration is programmatic; sync the sticky header explicitly
+    // instead of relying on the browser to emit a scroll event.
+    updateHeroCompactState(nextY);
 
     if (height === previousHeight) stableFrames++;
     else stableFrames = 0;
