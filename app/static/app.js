@@ -1147,7 +1147,7 @@ window.addEventListener("pagehide", () => {
   if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
   saveCurrentScroll();
 });
-// Карточки загружаются вместе с остальными данными перед восстановлением прокрутки.
+// Фоновая проверка расписания работает только после первой загрузки колоды.
 window.setInterval(() => {
   if (!state.flashcardsLoaded || state.currentCard || !state.flashcards.length) return;
   const nextDue = Math.min(...state.flashcards
