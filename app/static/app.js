@@ -44,7 +44,7 @@ function renderPractice() {
 }
 const heroMosaic = $("hero-mosaic");
 const MOSAIC_COLS = Math.max(1, Number(getComputedStyle(heroMosaic).getPropertyValue("--mosaic-cols")) || 64);
-const MOSAIC_ROWS = 6;
+const MOSAIC_ROWS = 7;
 const mosaicCells = [];
 let mosaicWaveTimer = null;
 let lastMosaicWaveAt = 0;
