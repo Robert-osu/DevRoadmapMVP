@@ -98,6 +98,7 @@ function restoreViewScroll(view = activeView) {
       restoringScroll = false;
       scrollRestorePending = false;
       updateHeroCompactState(window.scrollY);
+      window.dispatchEvent(new Event("devroadmap:ui-ready"));
       return;
     }
     window.setTimeout(() => window.requestAnimationFrame(attempt), 50);
@@ -1117,6 +1118,7 @@ loadSubjects().then(async () => {
 }).catch(error => {
   console.error("Не удалось загрузить roadmap:", error);
   $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
+  window.dispatchEvent(new Event("devroadmap:ui-ready"));
 });
 // Карточки загружаются только при первом открытии их раздела или панели повторения.
 const heroElement = document.querySelector(".hero");
