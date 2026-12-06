@@ -23,18 +23,48 @@ function readUiState() {
 function saveUiState() {
   try { localStorage.setItem(UI_STATE_KEY, JSON.stringify(savedUiState)); } catch (_) {}
 }
+const scrollAnchorSelectors = {
+  roadmap: ".topic-card",
+  practice: ".topic-card",
+  progress: ".progress-row",
+  cards: ".collection-card, .flashcard-manager-item"
+};
+function getScrollAnchor(view) {
+  const selector = scrollAnchorSelectors[view];
+  if (!selector) return null;
+  const candidates = [...document.querySelectorAll(selector)];
+  const element = candidates.find(item => {
+    const rect = item.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < window.innerHeight;
+  });
+  if (!element) return null;
+  const rect = element.getBoundingClientRect();
+  const matchedSelector = element.matches(".topic-card") ? ".topic-card"
+    : element.matches(".progress-row") ? ".progress-row"
+    : element.matches(".collection-card") ? ".collection-card" : ".flashcard-manager-item";
+  return {
+    selector: matchedSelector,
+    index: candidates.filter(item => item.matches(matchedSelector)).indexOf(element),
+    offset: rect.top
+  };
+}
 function saveCurrentScroll(view = activeView) {
-  savedUiState.scroll[view] = Math.max(0, window.scrollY || window.pageYOffset || 0);
+  savedUiState.scroll[view] = {
+    y: Math.max(0, window.scrollY || window.pageYOffset || 0),
+    anchor: getScrollAnchor(view)
+  };
   saveUiState();
 }
 let restoringScroll = false;
 let restoreScrollToken = 0;
 function restoreViewScroll(view = activeView) {
   const token = ++restoreScrollToken;
-  const target = Math.max(0, Number(savedUiState.scroll[view]) || 0);
+  const saved = savedUiState.scroll[view];
+  const target = Math.max(0, Number(typeof saved === "object" ? saved.y : saved) || 0);
+  const anchor = saved && typeof saved === "object" ? saved.anchor : null;
   restoringScroll = true;
 
-  // Wait until async content has settled enough for the saved position to exist.
+  // Recalculate the target from a stable content element as the page finishes rendering.
   let stableFrames = 0;
   let previousHeight = -1;
   const startedAt = performance.now();
@@ -42,13 +72,19 @@ function restoreViewScroll(view = activeView) {
     if (token !== restoreScrollToken || view !== activeView) return;
     const height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
     const maxScroll = Math.max(0, height - window.innerHeight);
-    window.scrollTo(0, Math.min(target, maxScroll));
+    let nextY = target;
+    if (anchor && typeof anchor.selector === "string" && Number.isInteger(anchor.index)) {
+      const element = document.querySelectorAll(anchor.selector)[anchor.index];
+      if (element) nextY = window.scrollY + element.getBoundingClientRect().top - Number(anchor.offset || 0);
+    }
+    nextY = Math.max(0, Math.min(nextY, maxScroll));
+    window.scrollTo(0, nextY);
 
     if (height === previousHeight) stableFrames++;
     else stableFrames = 0;
     previousHeight = height;
 
-    if ((stableFrames >= 4 && maxScroll >= target) || performance.now() - startedAt > 3000) {
+    if ((stableFrames >= 4 && maxScroll >= nextY) || performance.now() - startedAt > 4000) {
       restoringScroll = false;
       return;
     }
