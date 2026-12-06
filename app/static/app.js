@@ -53,15 +53,18 @@ function getScrollAnchor(view) {
     offset: rect.top
   };
 }
+let restoringScroll = false;
+let scrollRestorePending = true;
+let restoreScrollToken = 0;
 function saveCurrentScroll(view = activeView) {
+  // Never replace the last known position with a temporary reload/restore position.
+  if (scrollRestorePending || restoringScroll) return;
   savedUiState.scroll[view] = {
     y: Math.max(0, window.scrollY || window.pageYOffset || 0),
     anchor: getScrollAnchor(view)
   };
   saveUiState();
 }
-let restoringScroll = false;
-let restoreScrollToken = 0;
 function restoreViewScroll(view = activeView) {
   const token = ++restoreScrollToken;
   const saved = savedUiState.scroll[view];
@@ -93,6 +96,7 @@ function restoreViewScroll(view = activeView) {
 
     if ((stableFrames >= 4 && maxScroll >= nextY) || performance.now() - startedAt > 4000) {
       restoringScroll = false;
+      scrollRestorePending = false;
       updateHeroCompactState(window.scrollY);
       return;
     }
