@@ -723,7 +723,14 @@
       return;
     }
 
-    if (cursorMode === "crouch" || cursorMode === "freeze") {
+    if (webShot && webShot.phase === "turn") {
+      // Brake first, then hold position while aiming the abdomen at the cursor.
+      const damping = 1 - Math.exp(-dt * 10);
+      body.vx = mix(body.vx, 0, damping);
+      body.vy = mix(body.vy, 0, damping);
+      body.x += body.vx * dt;
+      body.y += body.vy * dt;
+    } else if (cursorMode === "crouch" || cursorMode === "freeze") {
       const damping = 1 - Math.exp(-dt * (cursorMode === "crouch" ? 11 : 7));
       body.vx = mix(body.vx, 0, damping);
       body.vy = mix(body.vy, 0, damping);
@@ -750,7 +757,7 @@
     if (body.x < margin || body.x > width - margin) body.goal.x = clamp(body.goal.x, margin, width - margin);
     if (body.y < margin || body.y > height - margin) body.goal.y = clamp(body.goal.y, margin, height - margin);
 
-    if (Math.hypot(body.vx, body.vy) > 4) {
+    if (Math.hypot(body.vx, body.vy) > 4 || (webShot && webShot.phase === "turn")) {
       let targetAngle = Math.atan2(body.vy, body.vx);
       let turnSpeed = config.maxTurnSpeed;
       if (webShot && webShot.phase === "turn" && cursor.active) {
@@ -765,7 +772,8 @@
 
   function updateLegs(dt) {
     const crouching = cursorMode === "crouch" || dragging;
-    const fleeing = cursorMode === "flee";
+    const aiming = webShot && webShot.phase === "turn";
+    const fleeing = cursorMode === "flee" && !aiming;
 
     if (fleeing) {
       // During escape, feet must not remain attached to DOM word ranges.
