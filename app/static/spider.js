@@ -64,6 +64,13 @@
   let crouchPoseActive = false;
   let dragging = false;
   const dragOffset = { x: 0, y: 0 };
+  let trapped = false;
+  let trapPoint = null;
+  let trapClicksRemaining = 0;
+  let trapCursorStyle = null;
+  let followStartedAt = 0;
+  let lastWebShotAt = -Infinity;
+  let webShotUsedForFlee = false;
 
   const body = {
     x: innerWidth * 0.52,
@@ -374,6 +381,7 @@
   }
 
   function updateCursorBehavior(now) {
+    if (trapped) return;
     if (!cursor.active) {
       if (cursorMode !== "wander") {
         cursorMode = "wander";
@@ -428,7 +436,122 @@
         };
         fleeCursorOrigin = { x: cursor.x, y: cursor.y };
       }
+
+      // A spider that is being followed during its escape may shoot a web.
+      if (!webShotUsedForFlee && d < 300) {
+        if (!followStartedAt) followStartedAt = now;
+        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= 10000) {
+          fireWebShot(now);
+        }
+      } else {
+        followStartedAt = 0;
+      }
+    } else {
+      followStartedAt = 0;
+      if (cursorMode !== "flee") webShotUsedForFlee = false;
     }
+  }
+
+  function fireWebShot(now) {
+    if (trapped || !cursor.active) return;
+    trapped = true;
+    trapPoint = { x: cursor.x, y: cursor.y };
+    trapClicksRemaining = 6;
+    lastWebShotAt = now;
+    webShotUsedForFlee = true;
+    followStartedAt = 0;
+
+    // Hide the real pointer only while the decorative, fixed cursor is shown.
+    trapCursorStyle = document.createElement("style");
+    trapCursorStyle.dataset.spiderTrapCursor = "true";
+    trapCursorStyle.textContent = "*, *::before, *::after { cursor: none !important; }";
+    document.head.appendChild(trapCursorStyle);
+  }
+
+  function handleTrapClick(event) {
+    if (!trapped || event.button !== 0) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.stopImmediatePropagation();
+
+    trapClicksRemaining = Math.max(0, trapClicksRemaining - 1);
+    if (trapClicksRemaining === 0) {
+      trapped = false;
+      trapPoint = null;
+      if (trapCursorStyle) trapCursorStyle.remove();
+      trapCursorStyle = null;
+      cursor.active = false;
+      cursorMode = "wander";
+      fleeGoal = null;
+      fleeCursorOrigin = null;
+      chooseGoal(performance.now());
+      body.vx *= 0.35;
+      body.vy *= 0.35;
+    }
+  }
+
+  function drawWebTrap() {
+    if (!trapped || !trapPoint) return;
+    const now = performance.now();
+    const pulse = 0.5 + Math.sin(now / 115) * 0.12;
+
+    // The web stays attached to the point where the shot landed.
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(191, 207, 255, .82)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(body.x, body.y);
+    ctx.quadraticCurveTo(
+      (body.x + trapPoint.x) * 0.5 + Math.sin(now / 180) * 9,
+      (body.y + trapPoint.y) * 0.5 + Math.cos(now / 210) * 9,
+      trapPoint.x,
+      trapPoint.y
+    );
+    ctx.stroke();
+
+    const dx = trapPoint.x - body.x;
+    const dy = trapPoint.y - body.y;
+    const length = Math.hypot(dx, dy) || 1;
+    const nx = -dy / length;
+    const ny = dx / length;
+    ctx.strokeStyle = "rgba(210, 220, 255, .42)";
+    ctx.lineWidth = 1;
+    for (let i = -2; i <= 2; i++) {
+      ctx.beginPath();
+      ctx.moveTo(trapPoint.x, trapPoint.y);
+      ctx.lineTo(trapPoint.x - dx * 0.13 + nx * i * 7, trapPoint.y - dy * 0.13 + ny * i * 7);
+      ctx.stroke();
+    }
+
+    // Draw a frozen pointer glyph at the impact point, not at the live mouse.
+    ctx.translate(trapPoint.x, trapPoint.y);
+    ctx.fillStyle = "rgba(35, 45, 77, .96)";
+    ctx.strokeStyle = "#f4f6ff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 23);
+    ctx.lineTo(6, 17);
+    ctx.lineTo(11, 27);
+    ctx.lineTo(16, 24);
+    ctx.lineTo(11, 14);
+    ctx.lineTo(20, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(224, 232, 255, ${pulse})`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.arc(8, 12, 25 + Math.sin(now / 150) * 2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#f08a9a";
+    ctx.font = "600 11px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`Клики: ${trapClicksRemaining}`, 27, 4);
+    ctx.restore();
   }
 
   function updateBody(dt, now) {
@@ -707,6 +830,7 @@
 
   function drawSpider() {
     ctx.clearRect(0, 0, width, height);
+    drawWebTrap();
     legs.forEach(drawLeg);
 
     ctx.save();
@@ -825,6 +949,8 @@
     window.removeEventListener("resize", resize);
     window.removeEventListener("pointermove", trackCursor);
     window.removeEventListener("pointerdown", startDragging);
+    window.removeEventListener("pointerdown", handleTrapClick, true);
+    if (trapCursorStyle) trapCursorStyle.remove();
     window.removeEventListener("pointerup", stopDragging);
     window.removeEventListener("pointercancel", stopDragging);
     window.removeEventListener("pointerleave", clearCursor);
@@ -854,6 +980,7 @@
   drawSpider();
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("pointermove", trackCursor, { passive: true });
+  window.addEventListener("pointerdown", handleTrapClick, true);
   window.addEventListener("pointerdown", startDragging);
   window.addEventListener("pointerup", stopDragging);
   window.addEventListener("pointercancel", stopDragging);
