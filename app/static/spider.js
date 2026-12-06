@@ -73,6 +73,7 @@
   let followStartedAt = 0;
   let lastWebShotAt = -Infinity;
   let webShotUsedForFlee = false;
+  let webShot = null;
 
   const body = {
     x: innerWidth * 0.52,
@@ -390,6 +391,7 @@
         fleeGoal = null;
         fleeCursorOrigin = null;
         webShotUsedForFlee = false;
+        webShot = null;
         followStartedAt = 0;
       }
       return;
@@ -410,6 +412,7 @@
       fleeGoal = null;
       fleeCursorOrigin = null;
       webShotUsedForFlee = false;
+      webShot = null;
       followStartedAt = 0;
       return;
     } else if (cursorMode === "wander") {
@@ -443,13 +446,11 @@
         fleeCursorOrigin = { x: cursor.x, y: cursor.y };
       }
 
-      // A spider that is being followed during its escape may shoot a web.
+      // After being followed, turn the abdomen toward the cursor before firing.
       if (!webShotUsedForFlee && d < 300) {
         if (!followStartedAt) followStartedAt = now;
-        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= 10000) {
-          fireWebShot(now);
-        }
-      } else {
+        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= 10000) beginWebShot(now);
+      } else if (!webShot) {
         followStartedAt = 0;
       }
     } else {
@@ -458,16 +459,22 @@
     }
   }
 
-  function fireWebShot(now) {
-    if (trapped || !cursor.active) return;
-    trapped = true;
-    trapPoint = { x: cursor.x, y: cursor.y };
-    trapClicksRemaining = 6;
-    lastWebShotAt = now;
+  function beginWebShot(now) {
+    if (trapped || !cursor.active || webShot) return;
     webShotUsedForFlee = true;
     followStartedAt = 0;
+    webShot = { phase: "turn", startedAt: now, projectile: null, fadeStartedAt: 0 };
+  }
 
-    // Hide the real pointer only while the decorative, fixed cursor is shown.
+  function activateWebTrap(now, impactPoint) {
+    if (trapped) return;
+    trapped = true;
+    trapPoint = { ...impactPoint };
+    trapClicksRemaining = 6;
+    lastWebShotAt = now;
+    webShot = null;
+
+    // Hide the real pointer only after the projectile catches it.
     trapCursorStyle = document.createElement("style");
     trapCursorStyle.dataset.spiderTrapCursor = "true";
     document.body.classList.add("spider-trap-active");
@@ -479,6 +486,79 @@
       }
     `;
     document.head.appendChild(trapCursorStyle);
+  }
+
+  function updateWebShot(now, dt) {
+    if (!webShot) return;
+    if (webShot.phase === "turn") {
+      const rearAngle = Math.atan2(cursor.y - body.y, cursor.x - body.x);
+      const error = Math.atan2(Math.sin(rearAngle - (body.angle + Math.PI)), Math.cos(rearAngle - (body.angle + Math.PI)));
+      if (Math.abs(error) < 0.16 || now - webShot.startedAt > 1150) {
+        const origin = { x: body.x - Math.cos(body.angle) * 13, y: body.y - Math.sin(body.angle) * 13 };
+        const target = { x: cursor.x, y: cursor.y };
+        const dx = target.x - origin.x, dy = target.y - origin.y;
+        const length = Math.hypot(dx, dy) || 1;
+        webShot.phase = "flight";
+        webShot.projectile = {
+          x: origin.x, y: origin.y, previousX: origin.x, previousY: origin.y,
+          vx: dx / length * 560, vy: dy / length * 560, target,
+          startedAt: now, expiresAt: now + clamp(length / 560 * 1000 + 180, 420, 1550)
+        };
+      }
+      return;
+    }
+    if (webShot.phase === "flight") {
+      const shot = webShot.projectile;
+      shot.previousX = shot.x; shot.previousY = shot.y;
+      shot.x += shot.vx * dt; shot.y += shot.vy * dt;
+      const sx = shot.x - shot.previousX, sy = shot.y - shot.previousY;
+      const len2 = sx * sx + sy * sy;
+      const t = len2 > 0 ? clamp(((cursor.x-shot.previousX)*sx + (cursor.y-shot.previousY)*sy)/len2, 0, 1) : 0;
+      const nearest = { x: shot.previousX + sx*t, y: shot.previousY + sy*t };
+      if (cursor.active && distance(nearest, cursor) < 21) {
+        activateWebTrap(now, { x: cursor.x, y: cursor.y });
+        return;
+      }
+      if (now >= shot.expiresAt || distance(shot, shot.target) < 12 ||
+          shot.x < -30 || shot.x > width+30 || shot.y < -30 || shot.y > height+30) {
+        webShot.phase = "fade";
+        webShot.fadeStartedAt = now;
+      }
+      return;
+    }
+    if (webShot.phase === "fade" && now - webShot.fadeStartedAt > 280) webShot = null;
+  }
+
+  function drawWebShot(now) {
+    if (!webShot) return;
+    ctx.save();
+    ctx.lineCap = "round";
+    if (webShot.phase === "turn") {
+      const p = clamp((now-webShot.startedAt)/700, 0, 1);
+      const rx = body.x - Math.cos(body.angle)*13, ry = body.y - Math.sin(body.angle)*13;
+      ctx.strokeStyle = "rgba(190, 207, 255, " + (0.25+p*0.5) + ")";
+      ctx.lineWidth = 1.5; ctx.setLineDash([3,5]);
+      ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(cursor.x,cursor.y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(190,207,255,.9)";
+      ctx.beginPath(); ctx.arc(rx,ry,3+p*2,0,Math.PI*2); ctx.fill();
+    } else if (webShot.projectile) {
+      const shot = webShot.projectile;
+      const alpha = webShot.phase === "fade" ? 1-clamp((now-webShot.fadeStartedAt)/280,0,1) : 1;
+      const angle = Math.atan2(shot.y-shot.previousY, shot.x-shot.previousX);
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = "rgba(205,218,255,.95)"; ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(shot.x-Math.cos(angle)*18,shot.y-Math.sin(angle)*18);
+      ctx.lineTo(shot.x,shot.y); ctx.stroke();
+      ctx.translate(shot.x,shot.y); ctx.rotate(angle);
+      ctx.strokeStyle = "rgba(224,233,255,.9)"; ctx.lineWidth = 1.15;
+      ctx.beginPath();
+      ctx.moveTo(-8,-7);ctx.lineTo(8,7);ctx.moveTo(-8,7);ctx.lineTo(8,-7);
+      ctx.moveTo(-10,0);ctx.lineTo(10,0);ctx.moveTo(0,-9);ctx.lineTo(0,9);
+      ctx.stroke();ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.stroke();
+    }
+    ctx.restore();
   }
 
   function blockTrapInteraction(event) {
@@ -664,10 +744,14 @@
     if (body.y < margin || body.y > height - margin) body.goal.y = clamp(body.goal.y, margin, height - margin);
 
     if (Math.hypot(body.vx, body.vy) > 4) {
-      const targetAngle = Math.atan2(body.vy, body.vx);
-      let delta = Math.atan2(Math.sin(targetAngle - body.angle), Math.cos(targetAngle - body.angle));
-      // Limit angular velocity so the body cannot snap toward a new heading.
-      const turnAmount = clamp(delta * (1 - Math.exp(-dt * 3)), -config.maxTurnSpeed * dt, config.maxTurnSpeed * dt);
+      let targetAngle = Math.atan2(body.vy, body.vx);
+      let turnSpeed = config.maxTurnSpeed;
+      if (webShot && webShot.phase === "turn" && cursor.active) {
+        targetAngle = Math.atan2(cursor.y-body.y,cursor.x-body.x)-Math.PI;
+        turnSpeed = 4.2;
+      }
+      let delta = Math.atan2(Math.sin(targetAngle-body.angle),Math.cos(targetAngle-body.angle));
+      const turnAmount = clamp(delta*(1-Math.exp(-dt*(webShot && webShot.phase==="turn" ? 7 : 3))),-turnSpeed*dt,turnSpeed*dt);
       body.angle += turnAmount;
     }
   }
@@ -903,8 +987,10 @@
 
   function drawSpider() {
     ctx.clearRect(0, 0, width, height);
+    const now = performance.now();
+    drawWebShot(now);
     drawWebTrap();
-    drawReturningCursor(performance.now());
+    drawReturningCursor(now);
     legs.forEach(drawLeg);
 
     ctx.save();
@@ -955,6 +1041,7 @@
     }
     updateCursorBehavior(now);
     updateBody(dt, now);
+    updateWebShot(now, dt);
     updateLegs(dt);
     drawSpider();
     frameId = requestAnimationFrame(frame);
