@@ -61,6 +61,7 @@
   let fleeGoal = null;
   let fleeCursorOrigin = null;
   let crouchBlend = 0;
+  let crouchPoseActive = false;
 
   const body = {
     x: innerWidth * 0.52,
@@ -465,26 +466,52 @@
 
   function updateLegs(dt) {
     const crouching = cursorMode === "crouch";
-    const crouchTarget = crouching ? 1 : 0;
-    crouchBlend = mix(crouchBlend, crouchTarget, 1 - Math.exp(-dt * 9));
 
-    if (crouchBlend > 0.001) {
+    if (crouching && !crouchPoseActive) {
+      // Drop word anchors before folding the legs; they must not pull feet
+      // back toward text positions after the cursor-triggered crouch.
       for (const leg of legs) {
-        const hip = hipFor(leg);
+        leg.anchor = null;
+        leg.lastAnchor = null;
+        leg.from = null;
+        leg.to = null;
+        leg.step = 1;
+        leg.crouchFrom = { ...leg.foot };
+      }
+      crouchPoseActive = true;
+    } else if (!crouching && crouchPoseActive) {
+      // Resume from the tucked pose without restoring any stale word anchors.
+      for (const leg of legs) {
+        leg.anchor = null;
+        leg.lastAnchor = null;
+        leg.from = null;
+        leg.to = null;
+        leg.step = 1;
+        leg.crouchFrom = null;
+      }
+      crouchPoseActive = false;
+    }
+
+    crouchBlend = mix(crouchBlend, crouching ? 1 : 0, 1 - Math.exp(-dt * 9));
+
+    if (crouching) {
+      for (const leg of legs) {
         const forwardX = Math.cos(body.angle);
         const forwardY = Math.sin(body.angle);
         const sideX = -forwardY * leg.side;
         const sideY = forwardX * leg.side;
+        const longitudinal = [4, 0, -4][leg.index];
         const tucked = {
-          x: body.x + forwardX * ([4, 0, -4][leg.index]) + sideX * (config.bodyRadius + 8),
-          y: body.y + forwardY * ([4, 0, -4][leg.index]) + sideY * (config.bodyRadius + 8)
+          x: body.x + forwardX * longitudinal + sideX * (config.bodyRadius + 8),
+          y: body.y + forwardY * longitudinal + sideY * (config.bodyRadius + 8)
         };
-        leg.foot.x = mix(leg.foot.x, tucked.x, crouchBlend);
-        leg.foot.y = mix(leg.foot.y, tucked.y, crouchBlend);
+        const from = leg.crouchFrom || leg.foot;
+        leg.foot.x = mix(from.x, tucked.x, crouchBlend);
+        leg.foot.y = mix(from.y, tucked.y, crouchBlend);
         leg.step = 1;
         leg.lift = 0;
       }
-      if (crouchBlend > 0.98) return;
+      return;
     }
 
     // Finish the current pair together and keep all planted feet anchored.
@@ -511,9 +538,9 @@
       }
     }
 
-    // Finish the current step, but do not begin another one while startled.
+    // Never start another pair while the current pair is in flight.
     if (diagonalPairs.some(pair => pair.some(leg => leg.step < 1))) return;
-    if (cursorMode === "freeze" || cursorMode === "crouch") return;
+    if (cursorMode === "freeze") return;
 
     const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
     const metrics = diagonalPairs.map(pair => pair.map(leg => {
@@ -527,14 +554,9 @@
       };
     }));
 
-    // A badly stretched leg can interrupt the normal sequence, but its
-    // diagonal partner moves with it so the gait remains paired.
     let pairIndex = metrics.findIndex(pair => pair.some(item => item.overextended || item.urgent));
     let urgent = pairIndex !== -1;
 
-    // Keep the diagonal sequence, but skip pairs that have not reached
-    // their stride threshold yet. This prevents the whole gait from pausing
-    // just because the next pair happens to be less stretched.
     if (!urgent) {
       for (let offset = 0; offset < diagonalPairs.length; offset++) {
         const candidateIndex = (nextPairIndex + offset) % diagonalPairs.length;
