@@ -89,7 +89,7 @@ function restoreViewScroll(view = activeView) {
       if (element) nextY = window.scrollY + element.getBoundingClientRect().top - Number(anchor.offset || 0);
     }
     nextY = Math.max(0, Math.min(nextY, maxScroll));
-    window.scrollTo(0, nextY);
+    if (Math.abs(window.scrollY - nextY) > 1) window.scrollTo(0, nextY);
     if (height === previousHeight) stableFrames++;
     else stableFrames = 0;
     previousHeight = height;
