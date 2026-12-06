@@ -7,7 +7,8 @@
  * declared license. This prototype only reads visible text geometry.
  */
 (() => {
-  if (window.__devRoadmapSpider) return;
+  function startSpider() {
+    if (window.__devRoadmapSpider) return;
 
   const canvas = document.createElement("canvas");
   canvas.className = "dom-spider-overlay";
@@ -504,4 +505,9 @@
   frameId = requestAnimationFrame(frame);
 
   window.__devRoadmapSpider = { stop: cleanup };
+  }
+
+  // The main app dispatches this only after its initial data and scroll
+  // restoration are complete, keeping DOM scanning off the startup path.
+  window.addEventListener("devroadmap:ui-ready", startSpider, { once: true });
 })();
