@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
-from pathlib import Path
 import json
+import logging
+from pathlib import Path
 import uuid
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse
@@ -64,6 +65,9 @@ def health():
     return {"status": "ok", "service": "devroadmap"}
 
 
+logger = logging.getLogger(__name__)
+
+
 @app.get("/api/subjects")
 def list_subjects():
     subjects_dir = BASE_DIR.parent / "data" / "subjects"
@@ -71,8 +75,43 @@ def list_subjects():
     for curriculum_path in sorted(subjects_dir.glob("*.json")):
         if curriculum_path.name.startswith("_"):
             continue
-        with curriculum_path.open("r", encoding="utf-8") as curriculum_file:
-            curriculum = json.load(curriculum_file)
+
+        try:
+            with curriculum_path.open("r", encoding="utf-8") as curriculum_file:
+                curriculum = json.load(curriculum_file)
+        except json.JSONDecodeError as error:
+            logger.exception("Некорректный JSON в файле предмета %s", curriculum_path.name)
+            raise HTTPException(
+                status_code=500,
+                detail=(
+                    f"Файл предмета '{curriculum_path.name}' содержит некорректный JSON "
+                    f"(строка {error.lineno}, столбец {error.colno})."
+                ),
+            ) from error
+        except (OSError, UnicodeDecodeError) as error:
+            logger.exception("Не удалось прочитать файл предмета %s", curriculum_path.name)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Не удалось прочитать файл предмета '{curriculum_path.name}'.",
+            ) from error
+
+        if not isinstance(curriculum, dict):
+            logger.error("Корень JSON предмета %s должен быть объектом", curriculum_path.name)
+            raise HTTPException(
+                status_code=500,
+                detail=f"Файл предмета '{curriculum_path.name}' должен содержать JSON-объект.",
+            )
+
+        if any(
+            not isinstance(curriculum.get(field), str) or not curriculum[field].strip()
+            for field in ("id", "title")
+        ):
+            logger.error("В файле предмета %s отсутствует корректное поле id или title", curriculum_path.name)
+            raise HTTPException(
+                status_code=500,
+                detail=f"В файле предмета '{curriculum_path.name}' отсутствует корректное поле id или title.",
+            )
+
         subjects.append({
             "id": curriculum["id"],
             "title": curriculum["title"],
