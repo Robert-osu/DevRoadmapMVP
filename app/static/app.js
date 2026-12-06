@@ -63,6 +63,9 @@ function restoreViewScroll(view = activeView) {
   const target = Math.max(0, Number(typeof saved === "object" ? saved.y : saved) || 0);
   const anchor = saved && typeof saved === "object" ? saved.anchor : null;
   restoringScroll = true;
+  // Keep the header state fixed during restoration. Toggling it on every
+  // correction changes the page height and makes the anchor chase itself.
+  updateHeroCompactState(target);
 
   // Recalculate the target from a stable content element as the page finishes rendering.
   let stableFrames = 0;
@@ -79,16 +82,13 @@ function restoreViewScroll(view = activeView) {
     }
     nextY = Math.max(0, Math.min(nextY, maxScroll));
     window.scrollTo(0, nextY);
-    // Scroll restoration is programmatic; sync the sticky header explicitly
-    // instead of relying on the browser to emit a scroll event.
-    updateHeroCompactState(nextY);
-
     if (height === previousHeight) stableFrames++;
     else stableFrames = 0;
     previousHeight = height;
 
     if ((stableFrames >= 4 && maxScroll >= nextY) || performance.now() - startedAt > 4000) {
       restoringScroll = false;
+      updateHeroCompactState(window.scrollY);
       return;
     }
     window.setTimeout(() => window.requestAnimationFrame(attempt), 50);
@@ -1087,13 +1087,15 @@ const heroElement = document.querySelector(".hero");
 function updateHeroCompactState(scrollPosition = window.scrollY) {
   if (heroElement) heroElement.classList.toggle("is-compact", scrollPosition > 90);
 }
-window.addEventListener("scroll", updateHeroCompactState, {passive:true});
+window.addEventListener("scroll", () => {
+  if (!restoringScroll) updateHeroCompactState();
+}, {passive:true});
 
 // Wheel fires before the browser's default scroll update. Predict the resulting
 // position so the compact header reacts on the same input, then let scroll()
 // reconcile the class with the actual position.
 window.addEventListener("wheel", event => {
-  if (event.ctrlKey || !heroElement) return;
+  if (event.ctrlKey || restoringScroll || !heroElement) return;
   const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE
     ? 16
     : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
