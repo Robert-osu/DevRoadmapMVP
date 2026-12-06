@@ -86,8 +86,8 @@
 .rarity-surface-common{--rarity-ink:#947315}.rarity-surface-uncommon{--rarity-ink:#31834b}.rarity-surface-rare{--rarity-ink:#3268b2}.rarity-surface-epic{--rarity-ink:#8148b5}.rarity-surface-legendary{--rarity-ink:#c56a19}.rarity-surface-mythic{--rarity-ink:#c43d46}
 .collection-card-content{display:flex;flex:1;flex-direction:column;justify-content:center;text-align:center;padding:12px 5px}
 .collection-card-symbol{font-size:30px;color:var(--rarity-ink);margin-bottom:10px;text-shadow:0 2px 10px var(--rarity-glow)}
-.collection-card-content h3{font-size:15px;line-height:1.45;margin:0;overflow-wrap:anywhere}
-.collection-card-content p{font-size:10px;color:#778191;line-height:1.4;margin:10px 0 0}
+.collection-card-content h3{font-family:var(--font-card-list);font-size:15px;line-height:1.45;margin:0;overflow-wrap:anywhere}
+.collection-card-content p{font-family:var(--font-card-list);font-size:10px;color:#778191;line-height:1.4;margin:10px 0 0}
 .collection-card-badges{display:flex;flex-wrap:wrap;gap:5px}
 .collection-card .flashcard-manager-actions button{background:#ffffffaa}
 .collection-card .flashcard-manager-actions{gap:4px}
@@ -223,6 +223,7 @@
   max-height: 118px;
   overflow: hidden;
   overflow-wrap: anywhere;
+  font-family: var(--font-card-list);
   font-size: 13px;
   line-height: 1.4;
 }
@@ -259,6 +260,7 @@
 .card-zoom-body section { margin-bottom: 22px; }
 .card-zoom-content {
   margin-top: 10px;
+  font-family: var(--font-review-card);
   font-size: 15px;
   line-height: 1.65;
   overflow-wrap: anywhere;
