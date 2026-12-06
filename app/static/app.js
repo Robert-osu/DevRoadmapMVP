@@ -657,6 +657,7 @@ async function refreshFlashcards() {
   state.dueCards = due;
   state.cardSummary = summary;
   renderFlashcardStats(summary);
+  renderFlashcardManager();
   $("flashcard-due-count").textContent = summary.due;
   if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
     state.currentCard = due[0] || null;
@@ -1021,6 +1022,9 @@ window.addEventListener("scroll", () => {
 }, {passive:true});
 window.addEventListener("pagehide", saveCurrentScroll);
 refreshFlashcards().catch(error => {
+  console.error("Не удалось загрузить карточки:", error);
+  $("flashcard-manager-list").innerHTML = '<div class="empty">Не удалось загрузить карточки: '+esc(error.message)+'</div>';
+  $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
 });
 window.setInterval(() => {
   if (state.currentCard || !state.flashcards.length) return;
