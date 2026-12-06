@@ -1030,3 +1030,58 @@
     padding-left: 7px;
   }
 }
+
+
+/* Make the seven-row mosaic fill the complete hero height. */
+.hero-mosaic {
+  top: 0;
+  bottom: 0;
+  height: auto;
+  transform: none;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  align-content: stretch;
+}
+.hero-mosaic .mosaic-cell {
+  aspect-ratio: auto;
+}
+.hero-mosaic .mosaic-wave-layer {
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  align-content: stretch;
+}
+@media (max-width: 560px) {
+  .hero {
+    min-height: 220px;
+    height: auto;
+    align-items: stretch;
+  }
+  .hero-mosaic { --mosaic-cols: 18; }
+  .hero-current {
+    width: 100%;
+    max-width: none;
+    min-width: 0;
+    align-self: stretch;
+  }
+  .hero-current-copy {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .hero-current-progress {
+    flex: 0 0 54px;
+    min-width: 0;
+  }
+  .hero-mosaic .mosaic-wave-layer .mosaic-wave-cell {
+    aspect-ratio: auto;
+  }
+}
+@media (max-width: 440px) {
+  .hero-mosaic { --mosaic-cols: 13; }
+}
+@media (max-width: 380px) {
+  .hero {
+    min-height: 235px;
+    height: auto;
+  }
+  .hero-mosaic { --mosaic-cols: 9; }
+  .hero-current { gap: 8px; }
+  .hero-current-progress { flex-basis: 48px; }
+}
