@@ -133,6 +133,8 @@ function topicCard(t, index) {
   return '<article class="topic-card" data-id="'+t.id+'"><div class="topic-number">'+String(index+1).padStart(2,"0")+'</div><div class="topic-main"><h3>'+esc(t.title)+'</h3><p>'+esc(t.description)+'</p></div><div class="topic-meta"><span class="category">'+esc(t.category)+'</span><span class="status '+t.status+'">'+statusLabels[t.status]+'</span></div></article>';
 }
 function renderTopics() {
+  $("topic-list").setAttribute("aria-busy", "false");
+  $("topic-list").classList.remove("loading-shell");
   const filter = $("stage-filter").value;
   const topics = state.topics.filter(t => filter === "all" || t.stage === filter);
   $("topic-list").innerHTML = stageOrder.filter(stage => filter === "all" || stage === filter).map(stage => {
@@ -265,6 +267,8 @@ if (heroMosaic) {
   }
 }
 function renderProgress(progress) {
+  $("progress-details").setAttribute("aria-busy", "false");
+  $("progress-details").classList.remove("loading-shell");
   const visibleStages = stageOrder.filter(stage => (progress.stages[stage]?.total || 0) > 0);
   $("progress-details").innerHTML = visibleStages.length
     ? visibleStages.map(stage => {
