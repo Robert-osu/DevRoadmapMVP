@@ -982,3 +982,51 @@
   -webkit-user-select: auto;
   user-select: auto;
 }
+
+/* Keep the hero copy inside the mosaic on narrow viewports. */
+@media (max-width: 560px) {
+  .hero {
+    min-height: 220px;
+  }
+  .hero-mosaic {
+    --mosaic-cols: 14;
+  }
+  .hero-current,
+  .hero-current-copy {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .hero-current-copy {
+    overflow-wrap: anywhere;
+  }
+  .hero-topline,
+  .hero-level-row {
+    flex-wrap: wrap;
+  }
+  .hero p {
+    max-width: 100%;
+  }
+  .hero-current-progress span {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 380px) {
+  .hero {
+    min-height: 235px;
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+  .hero-mosaic {
+    --mosaic-cols: 12;
+  }
+  .hero-current {
+    gap: 8px;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+  .hero-current-progress {
+    min-width: 48px;
+    padding-left: 7px;
+  }
+}
