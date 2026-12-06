@@ -1080,6 +1080,13 @@ refreshFlashcards().catch(error => {
   $("flashcard-manager-list").innerHTML = '<div class="empty">Не удалось загрузить карточки: '+esc(error.message)+'</div>';
   $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
 });
+const heroElement = document.querySelector(".hero");
+function updateHeroCompactState() {
+  if (heroElement) heroElement.classList.toggle("is-compact", window.scrollY > 90);
+}
+window.addEventListener("scroll", updateHeroCompactState, {passive:true});
+updateHeroCompactState();
+
 window.addEventListener("scroll", () => {
   if (restoringScroll) return;
   const viewAtScroll = activeView;
