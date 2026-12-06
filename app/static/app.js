@@ -7,6 +7,7 @@ const UI_STATE_KEY = "devroadmap-ui-state";
 const validViews = ["roadmap", "progress", "cards"];
 let savedUiState = {view:"roadmap", stage:"all", scroll:{}};
 let activeView = "roadmap";
+let flashcardsLoadPromise = null;
 let scrollSaveTimer = null;
 function readUiState() {
   try {
@@ -105,7 +106,10 @@ function activateView(view, restoreScroll = true) {
     button.setAttribute("aria-pressed", String(active));
   });
   validViews.forEach(name => $(name + "-view").classList.toggle("hidden", name !== view));
-  if (view === "cards") renderFlashcardManager();
+  if (view === "cards") {
+    renderFlashcardManager();
+    ensureFlashcardsLoaded().catch(() => {});
+  }
   savedUiState.view = view;
   saveUiState();
   if (restoreScroll) restoreViewScroll(view);
@@ -706,6 +710,27 @@ $("flashcard-manager-list").addEventListener("click", async event => {
 
 function openFlashcardPanel() {
   $("flashcard-panel").classList.remove("hidden");
+  ensureFlashcardsLoaded().catch(() => {});
+}
+function handleFlashcardLoadError(error) {
+  console.error("Не удалось загрузить карточки:", error);
+  state.flashcardsLoaded = false;
+  $("flashcard-stats").setAttribute("aria-busy", "false");
+  $("flashcard-manager-list").setAttribute("aria-busy", "false");
+  $("flashcard-stats").classList.remove("loading-shell");
+  $("flashcard-manager-list").classList.remove("loading-shell");
+  $("flashcard-stats").innerHTML = '<div class="flashcard-stats-loading">Не удалось загрузить статистику</div>';
+  $("flashcard-manager-list").innerHTML = '<div class="empty">Не удалось загрузить карточки: '+esc(error.message)+'</div>';
+  $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
+}
+function ensureFlashcardsLoaded() {
+  if (state.flashcardsLoaded) return Promise.resolve();
+  if (!flashcardsLoadPromise) {
+    flashcardsLoadPromise = refreshFlashcards()
+      .catch(error => { handleFlashcardLoadError(error); throw error; })
+      .finally(() => { flashcardsLoadPromise = null; });
+  }
+  return flashcardsLoadPromise;
 }
 function closeFlashcardPanel() {
   $("flashcard-panel").classList.add("hidden");
@@ -1083,17 +1108,7 @@ loadSubjects().then(async () => {
   console.error("Не удалось загрузить roadmap:", error);
   $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
 });
-refreshFlashcards().catch(error => {
-  console.error("Не удалось загрузить карточки:", error);
-  state.flashcardsLoaded = true;
-  $("flashcard-stats").setAttribute("aria-busy", "false");
-  $("flashcard-manager-list").setAttribute("aria-busy", "false");
-  $("flashcard-stats").classList.remove("loading-shell");
-  $("flashcard-manager-list").classList.remove("loading-shell");
-  $("flashcard-stats").innerHTML = '<div class="flashcard-stats-loading">Не удалось загрузить статистику</div>';
-  $("flashcard-manager-list").innerHTML = '<div class="empty">Не удалось загрузить карточки: '+esc(error.message)+'</div>';
-  $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
-});
+// Карточки загружаются только при первом открытии их раздела или панели повторения.
 const heroElement = document.querySelector(".hero");
 function updateHeroCompactState(scrollPosition = window.scrollY) {
   if (heroElement) heroElement.classList.toggle("is-compact", scrollPosition > 90);
@@ -1134,7 +1149,7 @@ window.addEventListener("pagehide", () => {
 });
 // Карточки загружаются вместе с остальными данными перед восстановлением прокрутки.
 window.setInterval(() => {
-  if (state.currentCard || !state.flashcards.length) return;
+  if (!state.flashcardsLoaded || state.currentCard || !state.flashcards.length) return;
   const nextDue = Math.min(...state.flashcards
     .map(card => new Date(card.next_due).getTime())
     .filter(timestamp => Number.isFinite(timestamp)));
