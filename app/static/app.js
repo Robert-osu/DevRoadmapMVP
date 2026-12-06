@@ -665,14 +665,19 @@ $("save-flashcard").addEventListener("click", async () => {
     saveButton.disabled = false;
   }
 });
+let cardZoomCooldownUntil = 0;
 function openCardZoom(card) {
   const dialog = $("card-zoom-dialog");
+  if (dialog.open || Date.now() < cardZoomCooldownUntil) return;
   $("card-zoom-title").textContent = card.category || "Карточка";
   $("card-zoom-question").innerHTML = card.question_is_html ? card.question : esc(card.question);
   $("card-zoom-answer").innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
   dialog.showModal();
 }
 const cardZoomDialog = $("card-zoom-dialog");
+cardZoomDialog.addEventListener("close", () => {
+  cardZoomCooldownUntil = Date.now() + 300;
+});
 cardZoomDialog.addEventListener("click", event => {
   // Keep dialog clicks away from delegated card-opening handlers outside it.
   event.stopPropagation();
