@@ -490,6 +490,7 @@
 
   function syncAnimationState() {
     const shouldPause = document.hidden || motionPreference.matches;
+    if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
 
     paused = shouldPause;
@@ -503,7 +504,6 @@
       frameId = requestAnimationFrame(frame);
     }
 
-    if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
   }
 
   function cleanup() {
