@@ -1,12 +1,16 @@
+// Scroll position is restored by the application after its data has rendered.
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
 const state = {
   topics: [], subjects: [], currentSubject: null, subjectId: "backend", selected: null, flashcards: [], dueCards: [], cardSummary: null,
-  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection"
+  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false
 };
 const $ = (id) => document.getElementById(id);
 const UI_STATE_KEY = "devroadmap-ui-state";
-const validViews = ["roadmap", "practice", "progress", "cards"];
+const validViews = ["roadmap", "progress", "cards"];
 let savedUiState = {view:"roadmap", stage:"all", scroll:{}};
 let activeView = "roadmap";
+let flashcardsLoadPromise = null;
 let scrollSaveTimer = null;
 function readUiState() {
   try {
@@ -15,7 +19,9 @@ function readUiState() {
       savedUiState = {
         view: validViews.includes(stored.view) ? stored.view : "roadmap",
         stage: ["all", ...stageOrder].includes(stored.stage) ? stored.stage : "all",
-        scroll: stored.scroll && typeof stored.scroll === "object" ? stored.scroll : {}
+        scroll: stored.scroll && typeof stored.scroll === "object"
+          ? Object.fromEntries(Object.entries(stored.scroll).filter(([view]) => validViews.includes(view)))
+          : {}
       };
     }
   } catch (_) {}
@@ -25,7 +31,6 @@ function saveUiState() {
 }
 const scrollAnchorSelectors = {
   roadmap: ".topic-card",
-  practice: ".topic-card",
   progress: ".progress-row",
   cards: ".collection-card, .flashcard-manager-item"
 };
@@ -48,15 +53,18 @@ function getScrollAnchor(view) {
     offset: rect.top
   };
 }
+let restoringScroll = false;
+let scrollRestorePending = true;
+let restoreScrollToken = 0;
 function saveCurrentScroll(view = activeView) {
+  // Never replace the last known position with a temporary reload/restore position.
+  if (scrollRestorePending || restoringScroll) return;
   savedUiState.scroll[view] = {
     y: Math.max(0, window.scrollY || window.pageYOffset || 0),
     anchor: getScrollAnchor(view)
   };
   saveUiState();
 }
-let restoringScroll = false;
-let restoreScrollToken = 0;
 function restoreViewScroll(view = activeView) {
   const token = ++restoreScrollToken;
   const saved = savedUiState.scroll[view];
@@ -81,14 +89,16 @@ function restoreViewScroll(view = activeView) {
       if (element) nextY = window.scrollY + element.getBoundingClientRect().top - Number(anchor.offset || 0);
     }
     nextY = Math.max(0, Math.min(nextY, maxScroll));
-    window.scrollTo(0, nextY);
+    if (Math.abs(window.scrollY - nextY) > 1) window.scrollTo(0, nextY);
     if (height === previousHeight) stableFrames++;
     else stableFrames = 0;
     previousHeight = height;
 
     if ((stableFrames >= 4 && maxScroll >= nextY) || performance.now() - startedAt > 4000) {
       restoringScroll = false;
+      scrollRestorePending = false;
       updateHeroCompactState(window.scrollY);
+      window.dispatchEvent(new Event("devroadmap:ui-ready"));
       return;
     }
     window.setTimeout(() => window.requestAnimationFrame(attempt), 50);
@@ -104,7 +114,10 @@ function activateView(view, restoreScroll = true) {
     button.setAttribute("aria-pressed", String(active));
   });
   validViews.forEach(name => $(name + "-view").classList.toggle("hidden", name !== view));
-  if (view === "cards") renderFlashcardManager();
+  if (view === "cards") {
+    renderFlashcardManager();
+    ensureFlashcardsLoaded().catch(() => {});
+  }
   savedUiState.view = view;
   saveUiState();
   if (restoreScroll) restoreViewScroll(view);
@@ -132,6 +145,8 @@ function topicCard(t, index) {
   return '<article class="topic-card" data-id="'+t.id+'"><div class="topic-number">'+String(index+1).padStart(2,"0")+'</div><div class="topic-main"><h3>'+esc(t.title)+'</h3><p>'+esc(t.description)+'</p></div><div class="topic-meta"><span class="category">'+esc(t.category)+'</span><span class="status '+t.status+'">'+statusLabels[t.status]+'</span></div></article>';
 }
 function renderTopics() {
+  $("topic-list").setAttribute("aria-busy", "false");
+  $("topic-list").classList.remove("loading-shell");
   const filter = $("stage-filter").value;
   const topics = state.topics.filter(t => filter === "all" || t.stage === filter);
   $("topic-list").innerHTML = stageOrder.filter(stage => filter === "all" || stage === filter).map(stage => {
@@ -143,11 +158,6 @@ function renderTopics() {
     $("topic-list").innerHTML = '<div class="empty subject-empty"><strong>Пока здесь пусто</strong><span>В этом предмете ещё нет учебных тем.</span></div>';
   }
   $("topic-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
-}
-function renderPractice() {
-  const topics = state.topics.filter(t => t.practice);
-  $("practice-list").innerHTML = topics.length ? topics.map((t,i)=>topicCard(t,i)).join("") : '<div class="empty subject-empty"><strong>Практических заданий пока нет</strong><span>Они появятся, когда в предмет добавят темы.</span></div>';
-  $("practice-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
 const heroMosaic = $("hero-mosaic");
 const MOSAIC_GAP = 3;
@@ -269,6 +279,8 @@ if (heroMosaic) {
   }
 }
 function renderProgress(progress) {
+  $("progress-details").setAttribute("aria-busy", "false");
+  $("progress-details").classList.remove("loading-shell");
   const visibleStages = stageOrder.filter(stage => (progress.stages[stage]?.total || 0) > 0);
   $("progress-details").innerHTML = visibleStages.length
     ? visibleStages.map(stage => {
@@ -292,12 +304,31 @@ function renderProgress(progress) {
   document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
   updateHeroMosaic(overallPercent);
 }
+let roadmapRefreshRequestId = 0;
+
 async function refresh() {
-  const query = "?subject_id=" + encodeURIComponent(state.subjectId);
-  const [topics, progress] = await Promise.all([api("/api/topics" + query), api("/api/progress" + query)]);
+  const requestId = ++roadmapRefreshRequestId;
+  const subjectId = state.subjectId;
+  const query = "?subject_id=" + encodeURIComponent(subjectId);
+  let topics;
+  let progress;
+
+  try {
+    [topics, progress] = await Promise.all([
+      api("/api/topics" + query),
+      api("/api/progress" + query)
+    ]);
+  } catch (error) {
+    // Ignore errors from requests that no longer represent the selected subject.
+    if (requestId !== roadmapRefreshRequestId || subjectId !== state.subjectId) return;
+    throw error;
+  }
+
+  // A newer refresh may have completed while these requests were in flight.
+  if (requestId !== roadmapRefreshRequestId || subjectId !== state.subjectId) return;
+
   state.topics = topics;
   renderTopics();
-  renderPractice();
   renderProgress(progress);
 }
 function openTopic(id) {
@@ -397,6 +428,7 @@ function renderFlashcardStats(summary) {
     '<div class="flashcard-stats-foot">Новых: <b>'+ (summary.new || 0) +'</b> · Сегодня повторено: <b>'+ (summary.reviewed_today || 0) +'</b></div>';
 }
 function renderFlashcardManager() {
+  if (!state.flashcardsLoaded) return;
   renderFlashcardStats(state.cardSummary);
   const list = $("flashcard-manager-list");
   list.classList.toggle("collection-view", state.cardView === "collection");
@@ -483,7 +515,7 @@ $("clear-flashcards").addEventListener("click", async () => {
     const result = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(result.detail || "Не удалось очистить коллекцию");
     await refreshFlashcards();
-    renderFlashcardManager();
+
     status.textContent = "Коллекция очищена. Удалено карточек: " + result.deleted + ".";
   } catch (error) {
     status.textContent = error.message;
@@ -565,7 +597,7 @@ $("import-flashcards-file").addEventListener("change", async event => {
       if (!response.ok) throw new Error(result.detail || "Не удалось импортировать файл");
     }
     await refreshFlashcards();
-    renderFlashcardManager();
+
     status.textContent = "Импорт завершён: добавлено " + result.created +
       ", обновлено " + result.updated + ", пропущено " + result.skipped + ".";
     if (isApkg) status.textContent += " Аудиофайлов: " + (result.audio_files || 0) + ", изображений: " + (result.image_files || 0) + ".";
@@ -625,7 +657,7 @@ $("save-flashcard").addEventListener("click", async () => {
       : "/api/flashcards";
     await api(path, {method: state.editingCardId ? "PATCH" : "POST", body: JSON.stringify(payload)});
     await refreshFlashcards();
-    renderFlashcardManager();
+
     $("flashcard-editor").close();
   } catch (error) {
     $("flashcard-editor-message").textContent = error.message;
@@ -633,13 +665,33 @@ $("save-flashcard").addEventListener("click", async () => {
     saveButton.disabled = false;
   }
 });
+let cardZoomCooldownUntil = 0;
 function openCardZoom(card) {
   const dialog = $("card-zoom-dialog");
+  if (dialog.open || Date.now() < cardZoomCooldownUntil) return;
   $("card-zoom-title").textContent = card.category || "Карточка";
   $("card-zoom-question").innerHTML = card.question_is_html ? card.question : esc(card.question);
   $("card-zoom-answer").innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
   dialog.showModal();
 }
+const cardZoomDialog = $("card-zoom-dialog");
+cardZoomDialog.addEventListener("close", () => {
+  cardZoomCooldownUntil = Date.now() + 300;
+});
+cardZoomDialog.addEventListener("click", event => {
+  // Keep dialog clicks away from delegated card-opening handlers outside it.
+  event.stopPropagation();
+
+  const image = event.target.closest(".card-zoom-content img");
+  if (image) {
+    event.preventDefault();
+    openImageZoom(image.getAttribute("src"), image.getAttribute("alt") || "");
+    return;
+  }
+
+  // A click on the native dialog backdrop is retargeted to the dialog itself.
+  if (event.target === cardZoomDialog && cardZoomDialog.open) cardZoomDialog.close();
+});
 function openImageZoom(src, alt = "") {
   if (!src || !src.startsWith("/anki-media/")) return;
   const preview = $("image-zoom-src");
@@ -657,7 +709,7 @@ imageZoomDialog.addEventListener("click", event => {
   if (event.target === imageZoomDialog) imageZoomDialog.close();
 });
 document.addEventListener("click", event => {
-  const image = event.target.closest("#card-zoom-dialog img, #review-card img");
+  const image = event.target.closest("#review-card img");
   if (image) {
     event.preventDefault();
     event.stopPropagation();
@@ -697,7 +749,7 @@ $("flashcard-manager-list").addEventListener("click", async event => {
       await api("/api/flashcards/"+id, {method:"DELETE"});
       if (state.currentCard?.id === id) state.currentCard = null;
       await refreshFlashcards();
-      renderFlashcardManager();
+
     } catch (error) {
       $("flashcard-manager-list").insertAdjacentHTML("afterbegin", '<p class="empty">'+esc(error.message)+'</p>');
     }
@@ -706,6 +758,27 @@ $("flashcard-manager-list").addEventListener("click", async event => {
 
 function openFlashcardPanel() {
   $("flashcard-panel").classList.remove("hidden");
+  ensureFlashcardsLoaded().catch(() => {});
+}
+function handleFlashcardLoadError(error) {
+  console.error("Не удалось загрузить карточки:", error);
+  state.flashcardsLoaded = false;
+  $("flashcard-stats").setAttribute("aria-busy", "false");
+  $("flashcard-manager-list").setAttribute("aria-busy", "false");
+  $("flashcard-stats").classList.remove("loading-shell");
+  $("flashcard-manager-list").classList.remove("loading-shell");
+  $("flashcard-stats").innerHTML = '<div class="flashcard-stats-loading">Не удалось загрузить статистику</div>';
+  $("flashcard-manager-list").innerHTML = '<div class="empty">Не удалось загрузить карточки: '+esc(error.message)+'</div>';
+  $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
+}
+function ensureFlashcardsLoaded() {
+  if (state.flashcardsLoaded) return Promise.resolve();
+  if (!flashcardsLoadPromise) {
+    flashcardsLoadPromise = refreshFlashcards()
+      .catch(error => { handleFlashcardLoadError(error); throw error; })
+      .finally(() => { flashcardsLoadPromise = null; });
+  }
+  return flashcardsLoadPromise;
 }
 function closeFlashcardPanel() {
   $("flashcard-panel").classList.add("hidden");
@@ -720,7 +793,11 @@ async function refreshFlashcards() {
   state.flashcards = cards;
   state.dueCards = due;
   state.cardSummary = summary;
-  renderFlashcardStats(summary);
+  state.flashcardsLoaded = true;
+  $("flashcard-stats").setAttribute("aria-busy", "false");
+  $("flashcard-manager-list").setAttribute("aria-busy", "false");
+  $("flashcard-stats").classList.remove("loading-shell");
+  $("flashcard-manager-list").classList.remove("loading-shell");
   renderFlashcardManager();
   $("flashcard-due-count").textContent = summary.due;
   if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
@@ -1073,16 +1150,16 @@ loadSubjects().then(async () => {
   $("stage-filter").value = savedUiState.stage;
   activateView(savedUiState.view, false);
   await refresh();
+  // The cards view has its own lazy request. Wait for its real content before
+  // measuring page height and restoring the saved scroll position.
+  if (activeView === "cards") await ensureFlashcardsLoaded().catch(() => {});
   restoreViewScroll(activeView);
 }).catch(error => {
   console.error("Не удалось загрузить roadmap:", error);
-  $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
+  $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить список предметов: '+esc(error.message)+'</div>';
+  window.dispatchEvent(new Event("devroadmap:ui-ready"));
 });
-refreshFlashcards().catch(error => {
-  console.error("Не удалось загрузить карточки:", error);
-  $("flashcard-manager-list").innerHTML = '<div class="empty">Не удалось загрузить карточки: '+esc(error.message)+'</div>';
-  $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
-});
+// Карточки загружаются только при первом открытии их раздела или панели повторения.
 const heroElement = document.querySelector(".hero");
 function updateHeroCompactState(scrollPosition = window.scrollY) {
   if (heroElement) heroElement.classList.toggle("is-compact", scrollPosition > 90);
@@ -1121,9 +1198,15 @@ window.addEventListener("pagehide", () => {
   if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
   saveCurrentScroll();
 });
-// Карточки загружаются вместе с остальными данными перед восстановлением прокрутки.
+ document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") {
+    if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
+    saveCurrentScroll();
+  }
+});
+// Фоновая проверка расписания работает только после первой загрузки колоды.
 window.setInterval(() => {
-  if (state.currentCard || !state.flashcards.length) return;
+  if (!state.flashcardsLoaded || state.currentCard || !state.flashcards.length) return;
   const nextDue = Math.min(...state.flashcards
     .map(card => new Date(card.next_due).getTime())
     .filter(timestamp => Number.isFinite(timestamp)));

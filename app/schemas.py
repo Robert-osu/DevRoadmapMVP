@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from typing import Literal
 
 
@@ -7,6 +7,20 @@ class TopicUpdate(BaseModel):
     status: str | None = Field(default=None, pattern="^(not_started|learning|practice|verified)$")
     notes: str | None = None
     github_url: str | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_null_values(cls, data):
+        if isinstance(data, dict):
+            for field in ("status", "notes", "github_url"):
+                if field in data and data[field] is None:
+                    raise ValueError(f"{field} не может быть null")
+        return data
+
+    @field_validator("status", "notes", "github_url", mode="before")
+    @classmethod
+    def strip_strings(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class TopicOut(BaseModel):
@@ -50,6 +64,21 @@ class FlashcardUpdate(BaseModel):
     stage: Literal["Junior", "Middle", "Senior"] | None = None
     topic_id: int | None = None
     github_url: str | None = Field(default=None, max_length=500)
+
+    @model_validator(mode="before")
+    @classmethod
+    def reject_null_values(cls, data):
+        if isinstance(data, dict):
+            non_nullable = ("question", "answer", "example", "category", "github_url")
+            for field in non_nullable:
+                if field in data and data[field] is None:
+                    raise ValueError(f"{field} не может быть null")
+        return data
+
+    @field_validator("question", "answer", "category", "github_url", mode="before")
+    @classmethod
+    def strip_strings(cls, value):
+        return value.strip() if isinstance(value, str) else value
 
 
 class FlashcardOut(BaseModel):

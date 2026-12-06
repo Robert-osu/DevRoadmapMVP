@@ -4,15 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DevRoadmap</title>
-  <link rel="stylesheet" href="/static/styles.css?v=subject-picker-2">
+  <meta name="theme-color" content="#111b54">
+  <link rel="icon" type="image/png" href="/static/icon.png?v=app-icon-1">
+  <link rel="apple-touch-icon" href="/static/icon.png?v=app-icon-1">
+  <link rel="stylesheet" href="/static/styles.css?v=initial-shell-1">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
+  <script src="/static/app.js?v=subject-errors-1" defer></script>
+  <script src="/static/spider.js?v=stationary-preload-1" defer></script>
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand"><span class="brand-mark">D</span><div><b>DevRoadmap</b><small>Backend journey</small></div></div>
+    <div class="brand"><img class="brand-mark" src="/static/icon.png" alt=""><div><b>DevRoadmap</b><small>Backend journey</small></div></div>
     <nav>
       <button class="nav-item active" data-view="roadmap"><span>▦</span> Roadmap</button>
-      <button class="nav-item" data-view="practice"><span>⌘</span> Практика</button>
       <button class="nav-item" data-view="progress"><span>◷</span> Прогресс</button>
       <button class="nav-item" data-view="cards"><span>▤</span> Карточки</button>
     </nav>
@@ -25,7 +29,7 @@
       <div class="hero-current">
         <div class="hero-current-copy">
           <div class="hero-topline"><div class="eyebrow light">BACKEND DEVELOPER · ПУТЬ ДО SENIOR</div></div>
-          <div class="hero-level-row"><h2 id="current-stage">Junior</h2><span id="current-stage-count">0 из 5 проверено</span></div>
+          <div class="hero-level-row"><h2 id="current-stage">Загрузка…</h2><span id="current-stage-count">Загружаем прогресс…</span></div>
           <p>Закрепляй инженерные концепции на реальном проекте Mine3d.</p>
           <div class="current-subject-control">
             <span>Область изучения</span>
@@ -34,7 +38,7 @@
             </div>
           </div>
         </div>
-        <div class="hero-current-progress"><strong id="overall-percent">0%</strong><span>общий прогресс</span></div>
+        <div class="hero-current-progress"><strong id="overall-percent">—</strong><span>общий прогресс</span></div>
       </div>
       
     </section>
@@ -42,18 +46,22 @@
       <div class="section-heading"><div><div class="eyebrow">LEARNING PATH</div><h2>Компетенции</h2></div>
         <div class="roadmap-filters"><select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
       </div>
-      <div id="topic-list" class="topic-list"><div class="loading">Загружаем roadmap…</div></div>
-    </section>
-    <section class="content-section hidden" id="practice-view">
-      <div class="section-heading"><div><div class="eyebrow">REAL PROJECT</div><h2>Практика на Mine3d</h2></div></div>
-      <p class="muted">Каждая тема содержит практическое задание. Добавляй ссылку на файл или коммит, когда применишь знания в проекте.</p>
-      <div id="practice-list" class="topic-list"></div>
+      <div id="topic-list" class="topic-list loading-shell" aria-busy="true">
+        <div class="skeleton-topic" aria-hidden="true"><span class="skeleton-block skeleton-number"></span><span class="skeleton-topic-copy"><span class="skeleton-block skeleton-title"></span><span class="skeleton-block skeleton-description"></span></span><span class="skeleton-topic-meta"><span class="skeleton-block skeleton-chip"></span><span class="skeleton-block skeleton-status"></span></span></div>
+        <div class="skeleton-topic" aria-hidden="true"><span class="skeleton-block skeleton-number"></span><span class="skeleton-topic-copy"><span class="skeleton-block skeleton-title"></span><span class="skeleton-block skeleton-description"></span></span><span class="skeleton-topic-meta"><span class="skeleton-block skeleton-chip"></span><span class="skeleton-block skeleton-status"></span></span></div>
+        <div class="skeleton-topic" aria-hidden="true"><span class="skeleton-block skeleton-number"></span><span class="skeleton-topic-copy"><span class="skeleton-block skeleton-title"></span><span class="skeleton-block skeleton-description"></span></span><span class="skeleton-topic-meta"><span class="skeleton-block skeleton-chip"></span><span class="skeleton-block skeleton-status"></span></span></div>
+        <div class="skeleton-topic" aria-hidden="true"><span class="skeleton-block skeleton-number"></span><span class="skeleton-topic-copy"><span class="skeleton-block skeleton-title"></span><span class="skeleton-block skeleton-description"></span></span><span class="skeleton-topic-meta"><span class="skeleton-block skeleton-chip"></span><span class="skeleton-block skeleton-status"></span></span></div>
+        <div class="skeleton-topic" aria-hidden="true"><span class="skeleton-block skeleton-number"></span><span class="skeleton-topic-copy"><span class="skeleton-block skeleton-title"></span><span class="skeleton-block skeleton-description"></span></span><span class="skeleton-topic-meta"><span class="skeleton-block skeleton-chip"></span><span class="skeleton-block skeleton-status"></span></span></div>
+        <div class="skeleton-topic" aria-hidden="true"><span class="skeleton-block skeleton-number"></span><span class="skeleton-topic-copy"><span class="skeleton-block skeleton-title"></span><span class="skeleton-block skeleton-description"></span></span><span class="skeleton-topic-meta"><span class="skeleton-block skeleton-chip"></span><span class="skeleton-block skeleton-status"></span></span></div>
+      </div>
     </section>
     <section class="content-section hidden" id="cards-view">
       <div class="section-heading cards-heading"><div><div class="eyebrow">SPACED REPETITION</div><h2>Карточки</h2></div></div>
       <p class="muted">Создавай вопросы и ответы для повторения. Расписание повторений управляется автоматически. Импортируй и экспортируй колоды Anki в формате .apkg вместе с изображениями и аудио или используй TSV для текстовых карточек.</p>
-      <div id="flashcard-stats" class="flashcard-stats" aria-live="polite">
-        <div class="flashcard-stats-loading">Загружаем статистику…</div>
+      <div id="flashcard-stats" class="flashcard-stats loading-shell" aria-live="polite" aria-busy="true">
+        <div class="skeleton-stats-head" aria-hidden="true"><span><i class="skeleton-block skeleton-title"></i><i class="skeleton-block skeleton-stat-total"></i></span><i class="skeleton-block skeleton-stat-percent"></i></div>
+        <i class="skeleton-block skeleton-stats-track"></i>
+        <div class="skeleton-stats-grid"><i class="skeleton-block skeleton-stat-item"></i><i class="skeleton-block skeleton-stat-item"></i><i class="skeleton-block skeleton-stat-item"></i></div>
       </div>
       <div class="cards-heading-actions">
         <div class="view-switch" role="group" aria-label="Вид карточек"><button type="button" class="view-switch-button active" data-card-view="collection" aria-pressed="true">▦ Коллекция</button><button type="button" class="view-switch-button" data-card-view="list" aria-pressed="false">☷ Список</button></div>
@@ -62,11 +70,22 @@
       </div>
       <p id="flashcard-transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
       <progress id="flashcard-upload-progress" class="transfer-progress" max="100" value="0" hidden></progress>
-      <div id="flashcard-manager-list" class="flashcard-manager-list"><div class="loading">Загружаем карточки…</div></div>
+      <div id="flashcard-manager-list" class="flashcard-manager-list loading-shell" aria-busy="true">
+        <div class="skeleton-card" aria-hidden="true"><i class="skeleton-block skeleton-card-label"></i><i class="skeleton-block skeleton-card-symbol"></i><i class="skeleton-block skeleton-card-question"></i><i class="skeleton-block skeleton-card-footer"></i></div>
+        <div class="skeleton-card" aria-hidden="true"><i class="skeleton-block skeleton-card-label"></i><i class="skeleton-block skeleton-card-symbol"></i><i class="skeleton-block skeleton-card-question"></i><i class="skeleton-block skeleton-card-footer"></i></div>
+        <div class="skeleton-card" aria-hidden="true"><i class="skeleton-block skeleton-card-label"></i><i class="skeleton-block skeleton-card-symbol"></i><i class="skeleton-block skeleton-card-question"></i><i class="skeleton-block skeleton-card-footer"></i></div>
+        <div class="skeleton-card" aria-hidden="true"><i class="skeleton-block skeleton-card-label"></i><i class="skeleton-block skeleton-card-symbol"></i><i class="skeleton-block skeleton-card-question"></i><i class="skeleton-block skeleton-card-footer"></i></div>
+        <div class="skeleton-card" aria-hidden="true"><i class="skeleton-block skeleton-card-label"></i><i class="skeleton-block skeleton-card-symbol"></i><i class="skeleton-block skeleton-card-question"></i><i class="skeleton-block skeleton-card-footer"></i></div>
+        <div class="skeleton-card" aria-hidden="true"><i class="skeleton-block skeleton-card-label"></i><i class="skeleton-block skeleton-card-symbol"></i><i class="skeleton-block skeleton-card-question"></i><i class="skeleton-block skeleton-card-footer"></i></div>
+      </div>
     </section>
     <section class="content-section hidden" id="progress-view">
       <div class="section-heading"><div><div class="eyebrow">YOUR DEVELOPMENT</div><h2>Прогресс обучения</h2></div></div>
-      <div id="progress-details" class="progress-details"></div>
+      <div id="progress-details" class="progress-details loading-shell" aria-busy="true">
+        <div class="skeleton-progress" aria-hidden="true"><i class="skeleton-block skeleton-progress-title"></i><i class="skeleton-block skeleton-progress-track"></i></div>
+        <div class="skeleton-progress" aria-hidden="true"><i class="skeleton-block skeleton-progress-title"></i><i class="skeleton-block skeleton-progress-track"></i></div>
+        <div class="skeleton-progress" aria-hidden="true"><i class="skeleton-block skeleton-progress-title"></i><i class="skeleton-block skeleton-progress-track"></i></div>
+      </div>
       <div class="note-box"><b>Как читать прогресс</b><p>Процент показывает долю тем со статусом «Проверено». Это трекер учебного плана, а не объективная оценка уровня разработчика. Коммуникацию, наставничество и ответственность по одному репозиторию измерить нельзя.</p></div>
     </section>
   </main>
@@ -152,8 +171,5 @@
     </div>
   </dialog>
 
-
-  <script src="/static/app.js?v=flashcard-layout-1"></script>
-  <script src="/static/spider.js?v=spider-prototype-2"></script>
 </body>
 </html>
