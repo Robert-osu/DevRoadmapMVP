@@ -1136,6 +1136,9 @@
   aspect-ratio: 1;
 }
 
+/* Prevent scroll anchoring from feeding layout changes back into scrollY. */
+html { overflow-anchor: none; }
+
 /* Compact sticky progress header while browsing the roadmap. */
 .hero,
 .hero-mosaic,
