@@ -1140,12 +1140,19 @@
 html { overflow-anchor: none; }
 
 /* Compact sticky progress header while browsing the roadmap. */
-.hero,
-.hero-mosaic,
-.hero-current,
+/* Keep the size change out of the animation pipeline: animating min-height,
+   padding, gap and font-size forces repeated layout while scrolling. */
+.hero {
+  transition: none;
+}
+.hero-mosaic {
+  transition: opacity .16s ease;
+}
+.hero-current {
+  transition: opacity .16s ease, transform .16s ease;
+}
 .hero-current-progress strong {
-  transition: min-height .28s ease, padding .28s ease, opacity .28s ease,
-    transform .28s ease, gap .28s ease, font-size .28s ease;
+  transition: opacity .16s ease;
 }
 .hero.is-compact {
   min-height: 66px;
