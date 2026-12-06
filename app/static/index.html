@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>DevRoadmap</title>
-  <link rel="stylesheet" href="/static/styles.css?v=flashcard-layout-1">
+  <link rel="stylesheet" href="/static/styles.css?v=subject-picker-2">
+  <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
 </head>
 <body>
   <aside class="sidebar">
@@ -26,6 +27,12 @@
           <div class="hero-topline"><div class="eyebrow light">BACKEND DEVELOPER · ПУТЬ ДО SENIOR</div></div>
           <div class="hero-level-row"><h2 id="current-stage">Junior</h2><span id="current-stage-count">0 из 5 проверено</span></div>
           <p>Закрепляй инженерные концепции на реальном проекте Mine3d.</p>
+          <div class="current-subject-control">
+            <span>Область изучения</span>
+            <div class="subject-picker">
+              <select id="subject-select" aria-label="Выбрать область изучения"></select>
+            </div>
+          </div>
         </div>
         <div class="hero-current-progress"><strong id="overall-percent">0%</strong><span>общий прогресс</span></div>
       </div>
@@ -33,7 +40,7 @@
     </section>
     <section class="content-section" id="roadmap-view">
       <div class="section-heading"><div><div class="eyebrow">LEARNING PATH</div><h2>Компетенции</h2></div>
-        <select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select>
+        <div class="roadmap-filters"><select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
       </div>
       <div id="topic-list" class="topic-list"><div class="loading">Загружаем roadmap…</div></div>
     </section>
@@ -63,6 +70,7 @@
       <div class="note-box"><b>Как читать прогресс</b><p>Процент показывает долю тем со статусом «Проверено». Это трекер учебного плана, а не объективная оценка уровня разработчика. Коммуникацию, наставничество и ответственность по одному репозиторию измерить нельзя.</p></div>
     </section>
   </main>
+
 
   <button class="flashcard-launcher" id="flashcard-launcher" type="button">
     <span class="launcher-icon">▤</span><b id="flashcard-due-count">0</b>
@@ -146,5 +154,6 @@
 
 
   <script src="/static/app.js?v=flashcard-layout-1"></script>
+  <script src="/static/spider.js?v=spider-prototype-2"></script>
 </body>
 </html>

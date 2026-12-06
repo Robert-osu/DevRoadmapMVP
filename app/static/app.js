@@ -1,9 +1,116 @@
 const state = {
-  topics: [], selected: null, flashcards: [], dueCards: [], cardSummary: null,
+  topics: [], subjects: [], currentSubject: null, subjectId: "backend", selected: null, flashcards: [], dueCards: [], cardSummary: null,
   currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection"
 };
 const $ = (id) => document.getElementById(id);
+const UI_STATE_KEY = "devroadmap-ui-state";
+const validViews = ["roadmap", "practice", "progress", "cards"];
+let savedUiState = {view:"roadmap", stage:"all", scroll:{}};
+let activeView = "roadmap";
+let scrollSaveTimer = null;
+function readUiState() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(UI_STATE_KEY) || "{}");
+    if (stored && typeof stored === "object") {
+      savedUiState = {
+        view: validViews.includes(stored.view) ? stored.view : "roadmap",
+        stage: ["all", ...stageOrder].includes(stored.stage) ? stored.stage : "all",
+        scroll: stored.scroll && typeof stored.scroll === "object" ? stored.scroll : {}
+      };
+    }
+  } catch (_) {}
+}
+function saveUiState() {
+  try { localStorage.setItem(UI_STATE_KEY, JSON.stringify(savedUiState)); } catch (_) {}
+}
+const scrollAnchorSelectors = {
+  roadmap: ".topic-card",
+  practice: ".topic-card",
+  progress: ".progress-row",
+  cards: ".collection-card, .flashcard-manager-item"
+};
+function getScrollAnchor(view) {
+  const selector = scrollAnchorSelectors[view];
+  if (!selector) return null;
+  const candidates = [...document.querySelectorAll(selector)];
+  const element = candidates.find(item => {
+    const rect = item.getBoundingClientRect();
+    return rect.bottom > 0 && rect.top < window.innerHeight;
+  });
+  if (!element) return null;
+  const rect = element.getBoundingClientRect();
+  const matchedSelector = element.matches(".topic-card") ? ".topic-card"
+    : element.matches(".progress-row") ? ".progress-row"
+    : element.matches(".collection-card") ? ".collection-card" : ".flashcard-manager-item";
+  return {
+    selector: matchedSelector,
+    index: candidates.filter(item => item.matches(matchedSelector)).indexOf(element),
+    offset: rect.top
+  };
+}
+function saveCurrentScroll(view = activeView) {
+  savedUiState.scroll[view] = {
+    y: Math.max(0, window.scrollY || window.pageYOffset || 0),
+    anchor: getScrollAnchor(view)
+  };
+  saveUiState();
+}
+let restoringScroll = false;
+let restoreScrollToken = 0;
+function restoreViewScroll(view = activeView) {
+  const token = ++restoreScrollToken;
+  const saved = savedUiState.scroll[view];
+  const target = Math.max(0, Number(typeof saved === "object" ? saved.y : saved) || 0);
+  const anchor = saved && typeof saved === "object" ? saved.anchor : null;
+  restoringScroll = true;
+  // Keep the header state fixed during restoration. Toggling it on every
+  // correction changes the page height and makes the anchor chase itself.
+  updateHeroCompactState(target);
+
+  // Recalculate the target from a stable content element as the page finishes rendering.
+  let stableFrames = 0;
+  let previousHeight = -1;
+  const startedAt = performance.now();
+  const attempt = () => {
+    if (token !== restoreScrollToken || view !== activeView) return;
+    const height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+    const maxScroll = Math.max(0, height - window.innerHeight);
+    let nextY = target;
+    if (anchor && typeof anchor.selector === "string" && Number.isInteger(anchor.index)) {
+      const element = document.querySelectorAll(anchor.selector)[anchor.index];
+      if (element) nextY = window.scrollY + element.getBoundingClientRect().top - Number(anchor.offset || 0);
+    }
+    nextY = Math.max(0, Math.min(nextY, maxScroll));
+    window.scrollTo(0, nextY);
+    if (height === previousHeight) stableFrames++;
+    else stableFrames = 0;
+    previousHeight = height;
+
+    if ((stableFrames >= 4 && maxScroll >= nextY) || performance.now() - startedAt > 4000) {
+      restoringScroll = false;
+      updateHeroCompactState(window.scrollY);
+      return;
+    }
+    window.setTimeout(() => window.requestAnimationFrame(attempt), 50);
+  };
+  window.requestAnimationFrame(attempt);
+}
+function activateView(view, restoreScroll = true) {
+  if (!validViews.includes(view)) view = "roadmap";
+  activeView = view;
+  document.querySelectorAll(".nav-item[data-view]").forEach(button => {
+    const active = button.dataset.view === view;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  validViews.forEach(name => $(name + "-view").classList.toggle("hidden", name !== view));
+  if (view === "cards") renderFlashcardManager();
+  savedUiState.view = view;
+  saveUiState();
+  if (restoreScroll) restoreViewScroll(view);
+}
 const stageOrder = ["Junior", "Middle", "Senior"];
+readUiState();
 const statusLabels = {not_started:"Не начато", learning:"Изучаю", practice:"Практикую", verified:"Проверено"};
 
 async function api(path, options={}) {
@@ -32,35 +139,80 @@ function renderTopics() {
     if (!group.length) return "";
     return '<div class="eyebrow" style="margin:17px 2px 8px">'+stage.toUpperCase()+'</div>'+group.map((t,i)=>topicCard(t,i)).join("");
   }).join("");
+  if (!topics.length) {
+    $("topic-list").innerHTML = '<div class="empty subject-empty"><strong>Пока здесь пусто</strong><span>В этом предмете ещё нет учебных тем.</span></div>';
+  }
   $("topic-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
 function renderPractice() {
   const topics = state.topics.filter(t => t.practice);
-  $("practice-list").innerHTML = topics.map((t,i)=>topicCard(t,i)).join("");
+  $("practice-list").innerHTML = topics.length ? topics.map((t,i)=>topicCard(t,i)).join("") : '<div class="empty subject-empty"><strong>Практических заданий пока нет</strong><span>Они появятся, когда в предмет добавят темы.</span></div>';
   $("practice-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
 const heroMosaic = $("hero-mosaic");
-const MOSAIC_COLS = Math.max(1, Number(getComputedStyle(heroMosaic).getPropertyValue("--mosaic-cols")) || 64);
-const MOSAIC_ROWS = 6;
+const MOSAIC_GAP = 3;
+const MOSAIC_TARGET_CELL = 14;
+let MOSAIC_COLS = 0;
+let MOSAIC_ROWS = 0;
+let mosaicCellSize = 0;
 const mosaicCells = [];
 let mosaicWaveTimer = null;
 let lastMosaicWaveAt = 0;
-if (heroMosaic) {
+let currentMosaicProgress = 0;
+
+function rebuildHeroMosaic() {
+  if (!heroMosaic) return;
+  const style = getComputedStyle(heroMosaic);
+  const width = heroMosaic.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+  const height = heroMosaic.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+  if (width <= 0 || height <= 0) return;
+
+  const cols = Math.max(1, Math.floor((width + MOSAIC_GAP) / (MOSAIC_TARGET_CELL + MOSAIC_GAP)));
+  const rows = Math.max(1, Math.floor((height + MOSAIC_GAP) / (MOSAIC_TARGET_CELL + MOSAIC_GAP)));
+  const cellWidth = (width - MOSAIC_GAP * (cols - 1)) / cols;
+  const cellHeight = (height - MOSAIC_GAP * (rows - 1)) / rows;
+  const cellSize = Math.min(cellWidth, cellHeight);
+  if (cols === MOSAIC_COLS && rows === MOSAIC_ROWS && Math.abs(cellSize - mosaicCellSize) < .1) return;
+
+  MOSAIC_COLS = cols;
+  MOSAIC_ROWS = rows;
+  mosaicCellSize = cellSize;
+  heroMosaic.querySelectorAll(".mosaic-wave-layer").forEach(layer => layer.remove());
+  mosaicCells.length = 0;
+  heroMosaic.querySelectorAll(".mosaic-cell").forEach(cell => cell.remove());
   heroMosaic.style.setProperty("--mosaic-cols", MOSAIC_COLS);
+  heroMosaic.style.setProperty("--mosaic-rows", MOSAIC_ROWS);
+  heroMosaic.style.setProperty("--mosaic-cell-size", mosaicCellSize.toFixed(2) + "px");
+
+  const fragment = document.createDocumentFragment();
   for (let col = 0; col < MOSAIC_COLS; col++) {
     for (let row = 0; row < MOSAIC_ROWS; row++) {
       const cell = document.createElement("span");
       cell.className = "mosaic-cell";
       cell.dataset.col = col;
       cell.dataset.row = row;
-      heroMosaic.appendChild(cell);
+      fragment.appendChild(cell);
       mosaicCells.push(cell);
     }
   }
+  heroMosaic.appendChild(fragment);
+  updateHeroMosaic(currentMosaicProgress);
 }
+
+if (heroMosaic) {
+  if ("ResizeObserver" in window) {
+    const mosaicResizeObserver = new ResizeObserver(rebuildHeroMosaic);
+    mosaicResizeObserver.observe(heroMosaic);
+  } else {
+    window.addEventListener("resize", rebuildHeroMosaic, {passive:true});
+  }
+  rebuildHeroMosaic();
+}
+
 function updateHeroMosaic(percent) {
-  const progress = Math.max(0, Math.min(100, Number(percent) || 0));
-  const filledColumns = progress / 100 * MOSAIC_COLS;
+  currentMosaicProgress = Math.max(0, Math.min(100, Number(percent) || 0));
+  if (!MOSAIC_COLS) return;
+  const filledColumns = currentMosaicProgress / 100 * MOSAIC_COLS;
   mosaicCells.forEach(cell => {
     const col = Number(cell.dataset.col);
     const amount = Math.max(0, Math.min(1, filledColumns - col));
@@ -117,24 +269,32 @@ if (heroMosaic) {
   }
 }
 function renderProgress(progress) {
-  $("progress-details").innerHTML = stageOrder.map(stage => {
-    const p = progress.stages[stage], percent = p.total ? Math.round(p.verified/p.total*100) : 0;
-    return '<div class="progress-row"><div class="progress-row-head"><span>'+stage+'</span><span>'+p.verified+' из '+p.total+' <small>· '+percent+'%</small></span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div></div>';
-  }).join("");
+  const visibleStages = stageOrder.filter(stage => (progress.stages[stage]?.total || 0) > 0);
+  $("progress-details").innerHTML = visibleStages.length
+    ? visibleStages.map(stage => {
+        const p = progress.stages[stage], percent = Math.round(p.verified/p.total*100);
+        return '<div class="progress-row"><div class="progress-row-head"><span>'+stage+'</span><span>'+p.verified+' из '+p.total+' <small>· '+percent+'%</small></span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div></div>';
+      }).join("")
+    : '<div class="empty subject-empty"><strong>Пока нет этапов</strong><span>Этапы прогресса появятся вместе с первыми темами.</span></div>';
   const currentStage = stageOrder.find(stage => {
     const item = progress.stages[stage];
     return item.total > 0 && item.verified < item.total;
-  }) || [...stageOrder].reverse().find(stage => progress.stages[stage].total > 0) || stageOrder[0];
-  const current = progress.stages[currentStage];
-  $("current-stage").textContent = currentStage;
-  $("current-stage-count").textContent = current.verified+" из "+current.total+" проверено";
+  }) || [...stageOrder].reverse().find(stage => (progress.stages[stage]?.total || 0) > 0);
+  const current = currentStage ? progress.stages[currentStage] : null;
+  const hasTopics = progress.total > 0;
+  $("current-stage").textContent = hasTopics ? currentStage : "Пока пусто";
+  $("current-stage-count").textContent = hasTopics ? current.verified+" из "+current.total+" проверено" : "Темы ещё не добавлены";
+  const subjectTitle = state.currentSubject?.title || "Обучение";
+  document.querySelector(".hero-topline .eyebrow").textContent = subjectTitle.toUpperCase();
+  document.querySelector(".hero-current-copy > p").textContent = state.currentSubject?.description || "Добавь первую тему, чтобы начать формировать учебный план.";
   const overallPercent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
   $("overall-percent").textContent = overallPercent+"%";
   document.querySelector(".hero").style.setProperty("--progress", overallPercent+"%");
   updateHeroMosaic(overallPercent);
 }
 async function refresh() {
-  const [topics, progress] = await Promise.all([api("/api/topics"), api("/api/progress")]);
+  const query = "?subject_id=" + encodeURIComponent(state.subjectId);
+  const [topics, progress] = await Promise.all([api("/api/topics" + query), api("/api/progress" + query)]);
   state.topics = topics;
   renderTopics();
   renderPractice();
@@ -175,12 +335,41 @@ $("save-topic").addEventListener("click", async () => {
     $("save-message").textContent = error.message;
   }
 });
-$("stage-filter").addEventListener("change", renderTopics);
-document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click",()=>{
-  document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b===button));
-  const view = button.dataset.view;
-  ["roadmap","practice","progress","cards"].forEach(name=>$(name+"-view").classList.toggle("hidden",name!==view));
-  if (view === "cards") renderFlashcardManager();
+$("stage-filter").addEventListener("change", () => {
+  savedUiState.stage = $("stage-filter").value;
+  saveUiState();
+  renderTopics();
+});
+$("subject-select").addEventListener("change", async event => {
+  state.subjectId = event.target.value;
+  state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
+  try { localStorage.setItem("devroadmap-subject", state.subjectId); } catch (_) {}
+  $("stage-filter").value = "all";
+  savedUiState.stage = "all";
+  saveUiState();
+  try {
+    await refresh();
+  } catch (error) {
+    $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить предмет: '+esc(error.message)+'</div>';
+  }
+});
+async function loadSubjects() {
+  state.subjects = await api("/api/subjects");
+  const select = $("subject-select");
+  select.innerHTML = state.subjects.map(subject => '<option value="'+esc(subject.id)+'">' + esc(subject.title) + '</option>').join("");
+  let savedSubjectId = "";
+  try { savedSubjectId = localStorage.getItem("devroadmap-subject") || ""; } catch (_) {}
+  if (state.subjects.some(subject => subject.id === savedSubjectId)) {
+    state.subjectId = savedSubjectId;
+  } else if (!state.subjects.some(subject => subject.id === state.subjectId)) {
+    state.subjectId = state.subjects.find(subject => subject.id === "backend")?.id || state.subjects[0]?.id || "blank";
+  }
+  select.value = state.subjectId;
+  state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
+}
+document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => {
+  saveCurrentScroll();
+  activateView(button.dataset.view);
 }));
 function renderFlashcardStats(summary) {
   const container = $("flashcard-stats");
@@ -532,6 +721,7 @@ async function refreshFlashcards() {
   state.dueCards = due;
   state.cardSummary = summary;
   renderFlashcardStats(summary);
+  renderFlashcardManager();
   $("flashcard-due-count").textContent = summary.due;
   if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
     state.currentCard = due[0] || null;
@@ -879,11 +1069,59 @@ $("review-ratings").addEventListener("click",async event=>{
   }
 });
 
-refresh().catch(error => {
+loadSubjects().then(async () => {
+  $("stage-filter").value = savedUiState.stage;
+  activateView(savedUiState.view, false);
+  await refresh();
+  restoreViewScroll(activeView);
+}).catch(error => {
+  console.error("Не удалось загрузить roadmap:", error);
   $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
 });
 refreshFlashcards().catch(error => {
+  console.error("Не удалось загрузить карточки:", error);
+  $("flashcard-manager-list").innerHTML = '<div class="empty">Не удалось загрузить карточки: '+esc(error.message)+'</div>';
+  $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
 });
+const heroElement = document.querySelector(".hero");
+function updateHeroCompactState(scrollPosition = window.scrollY) {
+  if (heroElement) heroElement.classList.toggle("is-compact", scrollPosition > 90);
+}
+window.addEventListener("scroll", () => {
+  if (!restoringScroll) updateHeroCompactState();
+}, {passive:true});
+
+// Wheel fires before the browser's default scroll update. Predict the resulting
+// position so the compact header reacts on the same input, then let scroll()
+// reconcile the class with the actual position.
+window.addEventListener("wheel", event => {
+  if (event.ctrlKey || restoringScroll || !heroElement) return;
+  const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE
+    ? 16
+    : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+      ? window.innerHeight
+      : 1;
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const predictedScroll = Math.min(maxScroll, Math.max(0, window.scrollY + event.deltaY * unit));
+  updateHeroCompactState(predictedScroll);
+}, {passive:true});
+
+updateHeroCompactState();
+
+window.addEventListener("scroll", () => {
+  if (restoringScroll) return;
+  const viewAtScroll = activeView;
+  if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
+  scrollSaveTimer = window.setTimeout(() => {
+    scrollSaveTimer = null;
+    if (!restoringScroll) saveCurrentScroll(viewAtScroll);
+  }, 120);
+}, {passive:true});
+window.addEventListener("pagehide", () => {
+  if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
+  saveCurrentScroll();
+});
+// Карточки загружаются вместе с остальными данными перед восстановлением прокрутки.
 window.setInterval(() => {
   if (state.currentCard || !state.flashcards.length) return;
   const nextDue = Math.min(...state.flashcards
