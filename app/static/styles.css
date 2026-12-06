@@ -1289,3 +1289,27 @@ html { overflow-anchor: none; }
 .font-preview-cards{font-family:var(--font-card-list)}
 .settings-saved{margin:0;color:#748092;font-size: var(--font-md)}
 @media(max-width:850px){.nav-item[data-view="settings"]{font-size: var(--font-hidden);text-align:center;padding:13px 5px}.nav-item[data-view="settings"] span{font-size: var(--font-xl);width:auto}}
+
+/* Keep the hero's document-flow footprint stable while its visible content compacts.
+   The mosaic keeps the same measured box, so ResizeObserver does not rebuild its cells
+   merely because the user scrolled. */
+.hero {
+  --hero-reserved-height: 180px;
+  box-sizing: border-box;
+  height: var(--hero-reserved-height);
+  min-height: var(--hero-reserved-height);
+}
+.hero.is-compact {
+  height: var(--hero-reserved-height);
+  min-height: var(--hero-reserved-height);
+  align-items: flex-start;
+}
+.hero.is-compact .hero-mosaic {
+  clip-path: inset(0 0 calc(100% - 66px) 0);
+}
+@media (max-width: 560px) {
+  .hero { --hero-reserved-height: 220px; }
+}
+@media (max-width: 380px) {
+  .hero { --hero-reserved-height: 235px; }
+}
