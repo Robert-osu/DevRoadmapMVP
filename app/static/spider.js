@@ -472,11 +472,17 @@
     document.head.appendChild(trapCursorStyle);
   }
 
-  function handleTrapClick(event) {
-    if (!trapped || event.button !== 0) return;
+  function blockTrapInteraction(event) {
+    if (!trapped) return;
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation();
+  }
+
+  function handleTrapClick(event) {
+    if (!trapped) return;
+    blockTrapInteraction(event);
+    if (event.button !== 0) return;
 
     trapClicksRemaining = Math.max(0, trapClicksRemaining - 1);
     if (trapClicksRemaining === 0) {
@@ -554,7 +560,7 @@
     ctx.fillStyle = "#f08a9a";
     ctx.font = "600 11px system-ui, sans-serif";
     ctx.textAlign = "left";
-    ctx.fillText(`Клики: ${trapClicksRemaining}`, 27, 4);
+    ctx.fillText("Кликай!", 27, 4);
     ctx.restore();
   }
 
@@ -954,6 +960,12 @@
     window.removeEventListener("pointermove", trackCursor);
     window.removeEventListener("pointerdown", startDragging);
     window.removeEventListener("pointerdown", handleTrapClick, true);
+    window.removeEventListener("pointerup", blockTrapInteraction, true);
+    window.removeEventListener("click", blockTrapInteraction, true);
+    window.removeEventListener("mousedown", blockTrapInteraction, true);
+    window.removeEventListener("mouseup", blockTrapInteraction, true);
+    window.removeEventListener("auxclick", blockTrapInteraction, true);
+    window.removeEventListener("contextmenu", blockTrapInteraction, true);
     if (trapCursorStyle) trapCursorStyle.remove();
     window.removeEventListener("pointerup", stopDragging);
     window.removeEventListener("pointercancel", stopDragging);
@@ -985,6 +997,12 @@
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("pointermove", trackCursor, { passive: true });
   window.addEventListener("pointerdown", handleTrapClick, true);
+  window.addEventListener("pointerup", blockTrapInteraction, true);
+  window.addEventListener("click", blockTrapInteraction, true);
+  window.addEventListener("mousedown", blockTrapInteraction, true);
+  window.addEventListener("mouseup", blockTrapInteraction, true);
+  window.addEventListener("auxclick", blockTrapInteraction, true);
+  window.addEventListener("contextmenu", blockTrapInteraction, true);
   window.addEventListener("pointerdown", startDragging);
   window.addEventListener("pointerup", stopDragging);
   window.addEventListener("pointercancel", stopDragging);
