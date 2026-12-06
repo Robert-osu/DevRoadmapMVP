@@ -45,6 +45,8 @@
   let lastScan = 0;
   let lastFrame = performance.now();
   let frameId = 0;
+  let uiReady = false;
+  let restoredState = false;
   const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   let paused = document.hidden || motionPreference.matches;
 
@@ -591,9 +593,10 @@
     if (paused && frameId) {
       cancelAnimationFrame(frameId);
       frameId = 0;
-    } else if (!paused && !frameId) {
+    } else if (!paused && uiReady && !frameId) {
       scanWords();
-      chooseGoal(lastFrame);
+      if (!restoredState) chooseGoal(lastFrame);
+      lastScan = lastFrame;
       frameId = requestAnimationFrame(frame);
     }
 
@@ -611,20 +614,33 @@
     delete window.__devRoadmapSpider;
   }
 
+  function activateSpider() {
+    if (uiReady) return;
+    uiReady = true;
+    scanWords();
+    if (!restoredState) chooseGoal(lastFrame);
+    lastScan = performance.now();
+    lastFrame = lastScan;
+    if (!paused && !frameId) frameId = requestAnimationFrame(frame);
+  }
+
   resize();
-  scanWords();
-  if (!restoreState()) chooseGoal(performance.now());
+  restoredState = restoreState();
+  if (!restoredState) chooseGoal(performance.now());
+  // Draw one stationary frame immediately. DOM scanning and animation wait
+  // until the app has finished its initial data and scroll restoration.
+  drawSpider();
   window.addEventListener("resize", resize, { passive: true });
   document.addEventListener("visibilitychange", syncAnimationState);
   window.addEventListener("pagehide", saveState);
   motionPreference.addEventListener("change", syncAnimationState);
+  window.addEventListener("devroadmap:ui-ready", activateSpider, { once: true });
   saveTimer = window.setInterval(saveState, saveIntervalMs);
-  if (!paused) frameId = requestAnimationFrame(frame);
 
   window.__devRoadmapSpider = { stop: cleanup };
   }
 
-  // The main app dispatches this only after its initial data and scroll
-  // restoration are complete, keeping DOM scanning off the startup path.
-  window.addEventListener("devroadmap:ui-ready", startSpider, { once: true });
+  // Initialize the lightweight static spider immediately; defer text geometry
+  // scanning and continuous animation until the main UI is ready.
+  startSpider();
 })();
