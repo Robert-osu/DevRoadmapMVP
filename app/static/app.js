@@ -15,7 +15,9 @@ function readUiState() {
       savedUiState = {
         view: validViews.includes(stored.view) ? stored.view : "roadmap",
         stage: ["all", ...stageOrder].includes(stored.stage) ? stored.stage : "all",
-        scroll: stored.scroll && typeof stored.scroll === "object" ? stored.scroll : {}
+        scroll: stored.scroll && typeof stored.scroll === "object"
+          ? Object.fromEntries(Object.entries(stored.scroll).filter(([view]) => validViews.includes(view)))
+          : {}
       };
     }
   } catch (_) {}
