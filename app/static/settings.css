@@ -36,6 +36,7 @@
   font-style: normal; font-weight: 700; font-display: swap;
 }
 :root {
+  --ui-font-scale: 1;
   --font-main: system-ui, sans-serif;
   --font-headings: system-ui, sans-serif;
   --font-review-card: "Comic Cards", monospace;
@@ -47,36 +48,36 @@
 /* Central typography scale.
    Shared interface sizes live here; adjust them without editing component styles. */
 :root {
-  --font-hidden: 0;
-  --font-xs: 8px;
-  --font-sm: 10px;
-  --font-md: 12px;
-  --font-base: 14px;
-  --font-lg: 16px;
-  --font-xl: 18px;
-  --font-2xl: 20px;
-  --font-3xl: 22px;
-  --font-4xl: 24px;
-  --font-5xl: 26px;
-  --font-symbol: 30px;
-  --font-display: 34px;
+  --font-hidden: calc(0px * var(--ui-font-scale));
+  --font-xs: calc(8px * var(--ui-font-scale));
+  --font-sm: calc(10px * var(--ui-font-scale));
+  --font-md: calc(12px * var(--ui-font-scale));
+  --font-base: calc(14px * var(--ui-font-scale));
+  --font-lg: calc(16px * var(--ui-font-scale));
+  --font-xl: calc(18px * var(--ui-font-scale));
+  --font-2xl: calc(20px * var(--ui-font-scale));
+  --font-3xl: calc(22px * var(--ui-font-scale));
+  --font-4xl: calc(24px * var(--ui-font-scale));
+  --font-5xl: calc(26px * var(--ui-font-scale));
+  --font-symbol: calc(30px * var(--ui-font-scale));
+  --font-display: calc(34px * var(--ui-font-scale));
 
   /* Review-card text has its own intentionally distinct scale. */
-  --review-question-large: 26px;
-  --review-question-medium: 24px;
-  --review-question-small: 22px;
-  --review-answer-large: 20px;
-  --review-answer-medium: 19px;
-  --review-answer-small: 18px;
+  --review-question-large: calc(26px * var(--ui-font-scale));
+  --review-question-medium: calc(24px * var(--ui-font-scale));
+  --review-question-small: calc(22px * var(--ui-font-scale));
+  --review-answer-large: calc(20px * var(--ui-font-scale));
+  --review-answer-medium: calc(19px * var(--ui-font-scale));
+  --review-answer-small: calc(18px * var(--ui-font-scale));
 }
 
 @media (max-width: 560px) {
   :root {
-    --review-question-large: 23px;
-    --review-question-medium: 22px;
-    --review-question-small: 20px;
-    --review-answer-large: 18px;
-    --review-answer-medium: 17px;
-    --review-answer-small: 16px;
+    --review-question-large: calc(23px * var(--ui-font-scale));
+    --review-question-medium: calc(22px * var(--ui-font-scale));
+    --review-question-small: calc(20px * var(--ui-font-scale));
+    --review-answer-large: calc(18px * var(--ui-font-scale));
+    --review-answer-medium: calc(17px * var(--ui-font-scale));
+    --review-answer-small: calc(16px * var(--ui-font-scale));
   }
 }
