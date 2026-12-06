@@ -41,7 +41,8 @@
     // Keep DOM geometry work bounded and avoid rescanning too often.
     scanInterval: 1800,
     maxTextNodes: 1200,
-    maxWords: 450
+    maxWords: 450,
+    webOvershootDistance: 150
   };
 
   let width = 0;
@@ -504,9 +505,13 @@
         // A short, visible pause after aiming gives the player time to react.
         if (now - webShot.alignedAt < 420) return;
         const origin = { x: body.x - Math.cos(body.angle) * 13, y: body.y - Math.sin(body.angle) * 13 };
-        const target = { x: cursor.x, y: cursor.y };
-        const dx = target.x - origin.x, dy = target.y - origin.y;
+        const dx = cursor.x - origin.x, dy = cursor.y - origin.y;
         const length = Math.hypot(dx, dy) || 1;
+        // Continue the web past the cursor so the projectile does not stop at its position.
+        const target = {
+          x: cursor.x + dx / length * config.webOvershootDistance,
+          y: cursor.y + dy / length * config.webOvershootDistance
+        };
         webShot.phase = "flight";
         webShot.projectile = {
           x: origin.x, y: origin.y, previousX: origin.x, previousY: origin.y,
@@ -547,8 +552,16 @@
       const rx = body.x - Math.cos(body.angle)*13, ry = body.y - Math.sin(body.angle)*13;
       ctx.strokeStyle = "rgba(190, 207, 255, " + (0.25+p*0.5) + ")";
       ctx.lineWidth = 1.5; ctx.setLineDash([3,5]);
-      ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(cursor.x,cursor.y); ctx.stroke();
+      const aimDx = cursor.x - rx, aimDy = cursor.y - ry;
+      const aimLength = Math.hypot(aimDx, aimDy) || 1;
+      const aimEnd = {
+        x: cursor.x + aimDx / aimLength * config.webOvershootDistance,
+        y: cursor.y + aimDy / aimLength * config.webOvershootDistance
+      };
+      ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(aimEnd.x,aimEnd.y); ctx.stroke();
       ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(190,207,255,.7)";
+      ctx.beginPath(); ctx.arc(aimEnd.x, aimEnd.y, 4, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = "rgba(190,207,255,.9)";
       ctx.beginPath(); ctx.arc(rx,ry,3+p*2,0,Math.PI*2); ctx.fill();
     } else if (webShot.projectile) {
