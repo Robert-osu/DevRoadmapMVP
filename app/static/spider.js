@@ -638,8 +638,9 @@
     legs.forEach(drawLeg);
 
     ctx.save();
-    ctx.translate(body.x, body.y);
+    ctx.translate(body.x, body.y + crouchBlend * 3);
     ctx.rotate(body.angle + Math.PI / 2);
+    ctx.scale(1 - crouchBlend * 0.08, 1 - crouchBlend * 0.2);
 
     ctx.fillStyle = "rgba(35, 45, 77, .96)";
     ctx.strokeStyle = "#8b9bd4";
