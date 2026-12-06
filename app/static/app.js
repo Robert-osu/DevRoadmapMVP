@@ -1082,7 +1082,14 @@ refreshFlashcards().catch(error => {
 });
 const heroElement = document.querySelector(".hero");
 function updateHeroCompactState() {
-  if (heroElement) heroElement.classList.toggle("is-compact", window.scrollY > 90);
+  if (!heroElement) return;
+  const scrollY = window.scrollY;
+  const isCompact = heroElement.classList.contains("is-compact");
+  if (!isCompact && scrollY > 110) {
+    heroElement.classList.add("is-compact");
+  } else if (isCompact && scrollY < 50) {
+    heroElement.classList.remove("is-compact");
+  }
 }
 window.addEventListener("scroll", updateHeroCompactState, {passive:true});
 updateHeroCompactState();
