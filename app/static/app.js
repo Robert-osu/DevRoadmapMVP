@@ -1110,6 +1110,9 @@ loadSubjects().then(async () => {
   $("stage-filter").value = savedUiState.stage;
   activateView(savedUiState.view, false);
   await refresh();
+  // The cards view has its own lazy request. Wait for its real content before
+  // measuring page height and restoring the saved scroll position.
+  if (activeView === "cards") await ensureFlashcardsLoaded().catch(() => {});
   restoreViewScroll(activeView);
 }).catch(error => {
   console.error("Не удалось загрузить roadmap:", error);
