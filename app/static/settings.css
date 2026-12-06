@@ -1,0 +1,21 @@
+/* Central typography settings.
+   Change a font stack here to update the corresponding interface areas. */
+:root {
+  /* Main interface: navigation, labels, descriptions, form controls and body text. */
+  --font-main: system-ui, sans-serif;
+
+  /* Main headings and bold interface headings (h1-h3 and b elements). */
+  --font-headings: system-ui, sans-serif;
+
+  /* Text inside the floating flashcard review experience. */
+  --font-review-card: system-ui, sans-serif;
+
+  /* Titles in the flashcard manager list and collection. */
+  --font-card-list: system-ui, sans-serif;
+
+  /* Flashcard statistics: totals, percentages and statistic values. */
+  --font-statistics: system-ui, sans-serif;
+
+  /* Large overall progress value in the hero panel. */
+  --font-progress: system-ui, sans-serif;
+}
