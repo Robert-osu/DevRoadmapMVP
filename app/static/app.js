@@ -1081,10 +1081,26 @@ refreshFlashcards().catch(error => {
   $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
 });
 const heroElement = document.querySelector(".hero");
-function updateHeroCompactState() {
-  if (heroElement) heroElement.classList.toggle("is-compact", window.scrollY > 90);
+function updateHeroCompactState(scrollPosition = window.scrollY) {
+  if (heroElement) heroElement.classList.toggle("is-compact", scrollPosition > 90);
 }
 window.addEventListener("scroll", updateHeroCompactState, {passive:true});
+
+// Wheel fires before the browser's default scroll update. Predict the resulting
+// position so the compact header reacts on the same input, then let scroll()
+// reconcile the class with the actual position.
+window.addEventListener("wheel", event => {
+  if (event.ctrlKey || !heroElement) return;
+  const unit = event.deltaMode === WheelEvent.DOM_DELTA_LINE
+    ? 16
+    : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+      ? window.innerHeight
+      : 1;
+  const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+  const predictedScroll = Math.min(maxScroll, Math.max(0, window.scrollY + event.deltaY * unit));
+  updateHeroCompactState(predictedScroll);
+}, {passive:true});
+
 updateHeroCompactState();
 
 window.addEventListener("scroll", () => {
