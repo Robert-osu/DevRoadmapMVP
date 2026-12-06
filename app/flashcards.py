@@ -828,11 +828,11 @@ def create_apkg_upload(filename: str, size: int):
 @router.post("/import/apkg/uploads/{upload_id}/chunks")
 async def append_apkg_upload_chunk(upload_id: str, request: Request):
     cleanup_apkg_uploads()
+    chunk = await request.body()
     with APKG_UPLOAD_LOCK:
         upload = APKG_UPLOADS.get(upload_id)
         if not upload or upload["state"] != "uploading":
             raise HTTPException(status_code=404, detail="Загрузка не найдена или уже завершена")
-        chunk = await request.body()
         if not chunk or len(chunk) > APKG_UPLOAD_CHUNK_SIZE:
             raise HTTPException(status_code=400, detail="Некорректный размер части файла")
         if upload["received_size"] + len(chunk) > upload["expected_size"]:
