@@ -66,6 +66,7 @@
   const dragOffset = { x: 0, y: 0 };
   let trapped = false;
   let trapPoint = null;
+  let returningCursor = null;
   let trapClicksRemaining = 0;
   let trapInteractionUntil = 0;
   let trapCursorStyle = null;
@@ -495,11 +496,15 @@
     trapClicksRemaining = Math.max(0, trapClicksRemaining - 1);
     if (trapClicksRemaining === 0) {
       trapped = false;
-      trapInteractionUntil = performance.now() + 1000;
+      const releasedAt = performance.now();
+      trapInteractionUntil = releasedAt + 1000;
+      returningCursor = {
+        from: { ...trapPoint },
+        to: { x: cursor.x, y: cursor.y },
+        startedAt: releasedAt,
+        duration: 560
+      };
       trapPoint = null;
-      document.body.classList.remove("spider-trap-active");
-      if (trapCursorStyle) trapCursorStyle.remove();
-      trapCursorStyle = null;
       cursor.active = false;
       cursorMode = "wander";
       fleeGoal = null;
@@ -585,6 +590,41 @@
     ctx.fillStyle = "#ffffff";
     ctx.fillText(hint, hintX, hintY + 4);
     ctx.restore();
+  }
+
+
+  function drawReturningCursor(now) {
+    if (!returningCursor) return;
+    const progress = Math.min(1, (now - returningCursor.startedAt) / returningCursor.duration);
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const x = returningCursor.from.x + (returningCursor.to.x - returningCursor.from.x) * eased;
+    const y = returningCursor.from.y + (returningCursor.to.y - returningCursor.from.y) * eased;
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = 1 - progress * 0.12;
+    ctx.fillStyle = "rgba(35, 45, 77, .96)";
+    ctx.strokeStyle = "#f4f6ff";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 23);
+    ctx.lineTo(6, 17);
+    ctx.lineTo(11, 27);
+    ctx.lineTo(16, 24);
+    ctx.lineTo(11, 14);
+    ctx.lineTo(20, 13);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    if (progress >= 1) {
+      returningCursor = null;
+      document.body.classList.remove("spider-trap-active");
+      if (trapCursorStyle) trapCursorStyle.remove();
+      trapCursorStyle = null;
+    }
   }
 
   function updateBody(dt, now) {
@@ -864,6 +904,7 @@
   function drawSpider() {
     ctx.clearRect(0, 0, width, height);
     drawWebTrap();
+    drawReturningCursor(performance.now());
     legs.forEach(drawLeg);
 
     ctx.save();
@@ -991,6 +1032,7 @@
     window.removeEventListener("auxclick", blockTrapInteraction, true);
     window.removeEventListener("contextmenu", blockTrapInteraction, true);
     if (trapCursorStyle) trapCursorStyle.remove();
+    returningCursor = null;
     document.body.classList.remove("spider-trap-active");
     window.removeEventListener("pointerup", stopDragging);
     window.removeEventListener("pointercancel", stopDragging);
