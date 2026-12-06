@@ -1156,7 +1156,7 @@ loadSubjects().then(async () => {
   restoreViewScroll(activeView);
 }).catch(error => {
   console.error("Не удалось загрузить roadmap:", error);
-  $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
+  $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить список предметов: '+esc(error.message)+'</div>';
   window.dispatchEvent(new Event("devroadmap:ui-ready"));
 });
 // Карточки загружаются только при первом открытии их раздела или панели повторения.
