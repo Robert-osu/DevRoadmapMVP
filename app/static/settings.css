@@ -1,3 +1,20 @@
+/* Comic True Mono: Comic Mono-style typeface with complete Russian Cyrillic coverage.
+   Font files are served by jsDelivr; font-display keeps system fallback visible while loading. */
+@font-face {
+  font-family: "Comic True Mono";
+  src: url("https://cdn.jsdelivr.net/gh/CptIdea/ComicTrueMono@main/fonts/ttf/ComicTrueMono-Regular.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Comic True Mono";
+  src: url("https://cdn.jsdelivr.net/gh/CptIdea/ComicTrueMono@main/fonts/ttf/ComicTrueMono-Bold.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+}
+
 /* Central typography settings.
    Change a font stack here to update the corresponding interface areas. */
 :root {
@@ -7,11 +24,11 @@
   /* Main headings and bold interface headings (h1-h3 and b elements). */
   --font-headings: system-ui, sans-serif;
 
-  /* Text inside the floating flashcard review experience. */
-  --font-review-card: system-ui, sans-serif;
+  /* Text inside review cards and the enlarged card viewer. Uses Comic True Mono with Cyrillic support. */
+  --font-review-card: "Comic True Mono", monospace;
 
-  /* Titles in the flashcard manager list and collection. */
-  --font-card-list: system-ui, sans-serif;
+  /* Titles and text in the flashcard collection and manager list. */
+  --font-card-list: "Comic True Mono", monospace;
 
   /* Flashcard statistics: totals, percentages and statistic values. */
   --font-statistics: system-ui, sans-serif;
