@@ -588,7 +588,8 @@
           pairIndex = index;
         }
       });
-      urgent = pairIndex !== undefined;
+      urgent = pairIndex !== undefined && worstStretch > 0.38;
+      if (!urgent) pairIndex = undefined;
     } else {
       pairIndex = metrics.findIndex(pair => pair.some(item => item.overextended || item.urgent));
       urgent = pairIndex !== -1;
