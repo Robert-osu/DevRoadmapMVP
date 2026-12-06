@@ -1278,3 +1278,14 @@ html { overflow-anchor: none; }
 @media (prefers-reduced-motion: reduce) {
   .skeleton-block { animation: none; background: #edf0f5; }
 }
+
+/* Typography preferences */
+.settings-panel{display:grid;gap:18px;max-width:760px}
+.settings-group{padding:20px;border:1px solid var(--line);border-radius:13px;background:#fff;box-shadow:0 5px 18px rgba(28,36,48,.035)}
+.settings-group .field-label{margin-top:0}
+.settings-group .full-input{max-width:100%}
+.settings-help{margin:9px 0 13px;color:var(--muted);font-size:12px;line-height:1.55}
+.font-preview{display:grid;gap:7px;padding:13px 15px;border:1px solid #edf0f5;border-radius:9px;background:#f8f9fc;font-family:var(--font-main);font-size:13px;overflow-wrap:anywhere}
+.font-preview-cards{font-family:var(--font-card-list)}
+.settings-saved{margin:0;color:#748092;font-size:11px}
+@media(max-width:850px){.nav-item[data-view="settings"]{font-size:0;text-align:center;padding:13px 5px}.nav-item[data-view="settings"] span{font-size:18px;width:auto}}
