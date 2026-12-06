@@ -45,8 +45,8 @@ function activateView(view, restoreScroll = true) {
   saveUiState();
   if (restoreScroll) restoreViewScroll(view);
 }
-readUiState();
 const stageOrder = ["Junior", "Middle", "Senior"];
+readUiState();
 const statusLabels = {not_started:"Не начато", learning:"Изучаю", practice:"Практикую", verified:"Проверено"};
 
 async function api(path, options={}) {
