@@ -11,12 +11,11 @@ from .database import get_db
 from .flashcards import router as flashcards_router
 from .models import Topic
 from .schemas import TopicOut, TopicUpdate
+from .startup import initialize_database
 
 BASE_DIR = Path(__file__).resolve().parent
 ANKI_MEDIA_DIR = BASE_DIR.parent / "data" / "anki_media"
 ANKI_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-from .startup import initialize_database
-
 initialize_database()
 
 app = FastAPI(title="DevRoadmap API", version="0.2.0", description="Персональный backend roadmap с практикой на Mine3d")
