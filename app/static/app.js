@@ -23,13 +23,38 @@ function readUiState() {
 function saveUiState() {
   try { localStorage.setItem(UI_STATE_KEY, JSON.stringify(savedUiState)); } catch (_) {}
 }
-function saveCurrentScroll() {
-  savedUiState.scroll[activeView] = Math.max(0, window.scrollY || window.pageYOffset || 0);
+function saveCurrentScroll(view = activeView) {
+  savedUiState.scroll[view] = Math.max(0, window.scrollY || window.pageYOffset || 0);
   saveUiState();
 }
+let restoringScroll = false;
+let restoreScrollToken = 0;
 function restoreViewScroll(view = activeView) {
-  const top = Number(savedUiState.scroll[view]) || 0;
-  window.requestAnimationFrame(() => window.requestAnimationFrame(() => window.scrollTo(0, top)));
+  const token = ++restoreScrollToken;
+  const target = Math.max(0, Number(savedUiState.scroll[view]) || 0);
+  restoringScroll = true;
+
+  // Wait until async content has settled enough for the saved position to exist.
+  let stableFrames = 0;
+  let previousHeight = -1;
+  const startedAt = performance.now();
+  const attempt = () => {
+    if (token !== restoreScrollToken || view !== activeView) return;
+    const height = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+    const maxScroll = Math.max(0, height - window.innerHeight);
+    window.scrollTo(0, Math.min(target, maxScroll));
+
+    if (height === previousHeight) stableFrames++;
+    else stableFrames = 0;
+    previousHeight = height;
+
+    if ((stableFrames >= 4 && maxScroll >= target) || performance.now() - startedAt > 3000) {
+      restoringScroll = false;
+      return;
+    }
+    window.setTimeout(() => window.requestAnimationFrame(attempt), 50);
+  };
+  window.requestAnimationFrame(attempt);
 }
 function activateView(view, restoreScroll = true) {
   if (!validViews.includes(view)) view = "roadmap";
@@ -1009,23 +1034,22 @@ loadSubjects().then(async () => {
   $("stage-filter").value = savedUiState.stage;
   activateView(savedUiState.view, false);
   await refresh();
+  await refreshFlashcards();
   restoreViewScroll(activeView);
 }).catch(error => {
   $("topic-list").innerHTML = '<div class="empty">Не удалось загрузить roadmap: '+esc(error.message)+'. Проверь, что backend запущен.</div>';
 });
 window.addEventListener("scroll", () => {
+  if (restoringScroll) return;
+  const viewAtScroll = activeView;
   if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
   scrollSaveTimer = window.setTimeout(() => {
     scrollSaveTimer = null;
-    saveCurrentScroll();
-  }, 180);
+    if (!restoringScroll) saveCurrentScroll(viewAtScroll);
+  }, 120);
 }, {passive:true});
-window.addEventListener("pagehide", saveCurrentScroll);
-refreshFlashcards().catch(error => {
-  console.error("Не удалось загрузить карточки:", error);
-  $("flashcard-manager-list").innerHTML = '<div class="empty">Не удалось загрузить карточки: '+esc(error.message)+'</div>';
-  $("flashcard-transfer-status").textContent = "Не удалось загрузить карточки: " + error.message;
-});
+window.addEventListener("pagehide", () => {\n  if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);\n  saveCurrentScroll();\n});
+// Карточки загружаются вместе с остальными данными перед восстановлением прокрутки.
 window.setInterval(() => {
   if (state.currentCard || !state.flashcards.length) return;
   const nextDue = Math.min(...state.flashcards
