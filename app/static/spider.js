@@ -386,7 +386,7 @@
     }
 
     if (d <= config.cursorFleeRadius ||
-        (cursorMode === "crouch" && d <= config.cursorNoticeRadius)) {
+        (cursorMode === "crouch" && d <= config.cursorReleaseRadius)) {
       cursorMode = "flee";
     } else if (d > config.cursorReleaseRadius) {
       cursorMode = "wander";
