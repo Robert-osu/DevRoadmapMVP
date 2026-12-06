@@ -45,7 +45,8 @@
   let lastScan = 0;
   let lastFrame = performance.now();
   let frameId = 0;
-  let paused = false;
+  const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
+  let paused = document.hidden || motionPreference.matches;
 
   const body = {
     x: innerWidth * 0.52,
@@ -487,20 +488,29 @@
     frameId = requestAnimationFrame(frame);
   }
 
-  function onVisibilityChange() {
-    paused = document.hidden;
+  function syncAnimationState() {
+    const shouldPause = document.hidden || motionPreference.matches;
+    if (shouldPause === paused) return;
+
+    paused = shouldPause;
     lastFrame = performance.now();
-    if (!paused && !frameId) frameId = requestAnimationFrame(frame);
     if (paused && frameId) {
       cancelAnimationFrame(frameId);
       frameId = 0;
+    } else if (!paused && !frameId) {
+      scanWords();
+      chooseGoal(lastFrame);
+      frameId = requestAnimationFrame(frame);
     }
+
+    if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
   }
 
   function cleanup() {
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
-    document.removeEventListener("visibilitychange", onVisibilityChange);
+    document.removeEventListener("visibilitychange", syncAnimationState);
+    motionPreference.removeEventListener("change", syncAnimationState);
     canvas.remove();
     delete window.__devRoadmapSpider;
   }
@@ -509,8 +519,9 @@
   scanWords();
   chooseGoal(performance.now());
   window.addEventListener("resize", resize, { passive: true });
-  document.addEventListener("visibilitychange", onVisibilityChange);
-  frameId = requestAnimationFrame(frame);
+  document.addEventListener("visibilitychange", syncAnimationState);
+  motionPreference.addEventListener("change", syncAnimationState);
+  if (!paused) frameId = requestAnimationFrame(frame);
 
   window.__devRoadmapSpider = { stop: cleanup };
   }
