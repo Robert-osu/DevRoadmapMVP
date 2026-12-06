@@ -462,6 +462,7 @@
   function beginWebShot(now) {
     if (trapped || !cursor.active || webShot) return;
     webShotUsedForFlee = true;
+    lastWebShotAt = now;
     followStartedAt = 0;
     webShot = { phase: "turn", startedAt: now, projectile: null, fadeStartedAt: 0 };
   }
