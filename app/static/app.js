@@ -672,6 +672,11 @@ function openCardZoom(card) {
   $("card-zoom-answer").innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
   dialog.showModal();
 }
+const cardZoomDialog = $("card-zoom-dialog");
+cardZoomDialog.addEventListener("click", event => {
+  // A click on the native dialog backdrop is retargeted to the dialog itself.
+  if (event.target === cardZoomDialog && cardZoomDialog.open) cardZoomDialog.close();
+});
 function openImageZoom(src, alt = "") {
   if (!src || !src.startsWith("/anki-media/")) return;
   const preview = $("image-zoom-src");
