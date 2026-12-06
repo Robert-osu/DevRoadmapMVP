@@ -674,6 +674,16 @@ function openCardZoom(card) {
 }
 const cardZoomDialog = $("card-zoom-dialog");
 cardZoomDialog.addEventListener("click", event => {
+  // Keep dialog clicks away from delegated card-opening handlers outside it.
+  event.stopPropagation();
+
+  const image = event.target.closest(".card-zoom-content img");
+  if (image) {
+    event.preventDefault();
+    openImageZoom(image.getAttribute("src"), image.getAttribute("alt") || "");
+    return;
+  }
+
   // A click on the native dialog backdrop is retargeted to the dialog itself.
   if (event.target === cardZoomDialog && cardZoomDialog.open) cardZoomDialog.close();
 });
@@ -694,7 +704,7 @@ imageZoomDialog.addEventListener("click", event => {
   if (event.target === imageZoomDialog) imageZoomDialog.close();
 });
 document.addEventListener("click", event => {
-  const image = event.target.closest("#card-zoom-dialog img, #review-card img");
+  const image = event.target.closest("#review-card img");
   if (image) {
     event.preventDefault();
     event.stopPropagation();
