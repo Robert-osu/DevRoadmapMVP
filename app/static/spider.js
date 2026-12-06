@@ -494,7 +494,13 @@
     if (webShot.phase === "turn") {
       const rearAngle = Math.atan2(cursor.y - body.y, cursor.x - body.x);
       const error = Math.atan2(Math.sin(rearAngle - (body.angle + Math.PI)), Math.cos(rearAngle - (body.angle + Math.PI)));
-      if (Math.abs(error) < 0.16) {
+      if (Math.abs(error) < 0.2) {
+        if (!webShot.alignedAt) {
+          webShot.alignedAt = now;
+          return;
+        }
+        // A short, visible pause after aiming gives the player time to react.
+        if (now - webShot.alignedAt < 420) return;
         const origin = { x: body.x - Math.cos(body.angle) * 13, y: body.y - Math.sin(body.angle) * 13 };
         const target = { x: cursor.x, y: cursor.y };
         const dx = target.x - origin.x, dy = target.y - origin.y;
@@ -502,8 +508,8 @@
         webShot.phase = "flight";
         webShot.projectile = {
           x: origin.x, y: origin.y, previousX: origin.x, previousY: origin.y,
-          vx: dx / length * 560, vy: dy / length * 560, target,
-          startedAt: now, expiresAt: now + clamp(length / 560 * 1000 + 180, 420, 1550)
+          vx: dx / length * 280, vy: dy / length * 280, target,
+          startedAt: now, expiresAt: now + clamp(length / 280 * 1000 + 260, 650, 2600)
         };
       }
       return;
@@ -516,7 +522,7 @@
       const len2 = sx * sx + sy * sy;
       const t = len2 > 0 ? clamp(((cursor.x-shot.previousX)*sx + (cursor.y-shot.previousY)*sy)/len2, 0, 1) : 0;
       const nearest = { x: shot.previousX + sx*t, y: shot.previousY + sy*t };
-      if (cursor.active && distance(nearest, cursor) < 21) {
+      if (cursor.active && distance(nearest, cursor) < 13) {
         activateWebTrap(now, { x: cursor.x, y: cursor.y });
         return;
       }
