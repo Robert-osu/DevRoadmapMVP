@@ -935,7 +935,8 @@
 .hero-current-copy {
   flex: 1 1 auto;
   min-width: 0;
-  text-shadow: 0 1px 8px rgba(8,14,29,.55);
+  /* Keep lettering readable over both empty and progress-filled mosaic cells. */
+  text-shadow: 0 1px 2px rgba(3,8,20,.98), 0 2px 5px rgba(3,8,20,.95), 0 0 12px rgba(3,8,20,.82);
 }
 .hero-current-progress {
   flex: 0 0 auto;
@@ -944,7 +945,7 @@
   border-left: 1px solid rgba(220,230,255,.3);
   text-align: left;
   align-items: flex-start;
-  text-shadow: 0 1px 8px rgba(8,14,29,.55);
+  text-shadow: 0 1px 2px rgba(3,8,20,.98), 0 2px 5px rgba(3,8,20,.95), 0 0 12px rgba(3,8,20,.82);
 }
 .hero-current-progress strong {
   font-size: 34px;
