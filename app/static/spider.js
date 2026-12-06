@@ -32,6 +32,12 @@
     stepLeadSeconds: 0.3,
     stepLeadFraction: 0.3,
     stepPlacementFraction: 0.85,
+    cursorNoticeRadius: 145,
+    cursorReleaseRadius: 205,
+    cursorFleeRadius: 62,
+    cursorCrouchRadius: 19,
+    cursorFreezeMin: 480,
+    cursorFreezeMax: 720,
     // Keep DOM geometry work bounded and avoid rescanning too often.
     scanInterval: 1800,
     maxTextNodes: 1200,
@@ -49,6 +55,12 @@
   let restoredState = false;
   const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   let paused = document.hidden || motionPreference.matches;
+  const cursor = { x: 0, y: 0, active: false, lastMoveAt: 0 };
+  let cursorMode = "wander";
+  let cursorFreezeUntil = 0;
+  let fleeGoal = null;
+  let fleeCursorOrigin = null;
+  let crouchBlend = 0;
 
   const body = {
     x: innerWidth * 0.52,
@@ -356,17 +368,86 @@
     leg.step = 0;
   }
 
+  function updateCursorBehavior(now) {
+    if (!cursor.active) {
+      if (cursorMode !== "wander") {
+        cursorMode = "wander";
+        fleeGoal = null;
+        fleeCursorOrigin = null;
+      }
+      return;
+    }
+
+    const d = distance(body, cursor);
+    if (d <= config.cursorCrouchRadius) {
+      cursorMode = "crouch";
+      fleeGoal = null;
+      return;
+    }
+
+    if (d <= config.cursorFleeRadius) {
+      cursorMode = "flee";
+    } else if (d > config.cursorReleaseRadius) {
+      cursorMode = "wander";
+      fleeGoal = null;
+      fleeCursorOrigin = null;
+      return;
+    } else if (cursorMode === "wander") {
+      cursorMode = "freeze";
+      cursorFreezeUntil = now + random(config.cursorFreezeMin, config.cursorFreezeMax);
+    }
+
+    if (cursorMode === "freeze" && now >= cursorFreezeUntil) {
+      cursorMode = "flee";
+    }
+
+    if (cursorMode === "flee") {
+      const cursorMoved = !fleeCursorOrigin || distance(cursor, fleeCursorOrigin) > 34;
+      if (!fleeGoal || cursorMoved || distance(body, fleeGoal) < 42) {
+        let dx = body.x - cursor.x;
+        let dy = body.y - cursor.y;
+        let length = Math.hypot(dx, dy);
+        if (length < 1) {
+          const angle = random(0, Math.PI * 2);
+          dx = Math.cos(angle);
+          dy = Math.sin(angle);
+          length = 1;
+        }
+        dx /= length;
+        dy /= length;
+        const escapeDistance = Math.max(220, Math.min(width, height) * 0.32);
+        fleeGoal = {
+          x: clamp(body.x + dx * escapeDistance, 40, Math.max(41, width - 40)),
+          y: clamp(body.y + dy * escapeDistance, 48, Math.max(49, height - 48))
+        };
+        fleeCursorOrigin = { x: cursor.x, y: cursor.y };
+      }
+    }
+  }
+
   function updateBody(dt, now) {
-    if (now > body.nextGoalAt || distance(body, body.goal) < 20) chooseGoal(now);
-    const dx = body.goal.x - body.x;
-    const dy = body.goal.y - body.y;
-    const d = Math.hypot(dx, dy) || 1;
-    const speed = config.bodySpeed * clamp(d / 90, 0.35, 1);
-    const blend = 1 - Math.exp(-dt * 2.8);
-    body.vx = mix(body.vx, dx / d * speed, blend);
-    body.vy = mix(body.vy, dy / d * speed, blend);
-    body.x += body.vx * dt;
-    body.y += body.vy * dt;
+    if (cursorMode === "crouch" || cursorMode === "freeze") {
+      const damping = 1 - Math.exp(-dt * (cursorMode === "crouch" ? 11 : 7));
+      body.vx = mix(body.vx, 0, damping);
+      body.vy = mix(body.vy, 0, damping);
+      body.x += body.vx * dt;
+      body.y += body.vy * dt;
+    } else {
+      if (cursorMode === "wander" && (now > body.nextGoalAt || distance(body, body.goal) < 20)) {
+        chooseGoal(now);
+      }
+      const target = cursorMode === "flee" && fleeGoal ? fleeGoal : body.goal;
+      const dx = target.x - body.x;
+      const dy = target.y - body.y;
+      const d = Math.hypot(dx, dy) || 1;
+      const fleeBoost = cursorMode === "flee" ? 1.65 : 1;
+      const speed = config.bodySpeed * fleeBoost * clamp(d / 90, 0.35, 1);
+      const blend = 1 - Math.exp(-dt * (cursorMode === "flee" ? 4.8 : 2.8));
+      body.vx = mix(body.vx, dx / d * speed, blend);
+      body.vy = mix(body.vy, dy / d * speed, blend);
+      body.x += body.vx * dt;
+      body.y += body.vy * dt;
+    }
 
     const margin = 36;
     if (body.x < margin || body.x > width - margin) body.goal.x = clamp(body.goal.x, margin, width - margin);
@@ -382,6 +463,29 @@
   }
 
   function updateLegs(dt) {
+    const crouching = cursorMode === "crouch";
+    const crouchTarget = crouching ? 1 : 0;
+    crouchBlend = mix(crouchBlend, crouchTarget, 1 - Math.exp(-dt * 9));
+
+    if (crouchBlend > 0.001) {
+      for (const leg of legs) {
+        const hip = hipFor(leg);
+        const forwardX = Math.cos(body.angle);
+        const forwardY = Math.sin(body.angle);
+        const sideX = -forwardY * leg.side;
+        const sideY = forwardX * leg.side;
+        const tucked = {
+          x: body.x + forwardX * ([4, 0, -4][leg.index]) + sideX * (config.bodyRadius + 8),
+          y: body.y + forwardY * ([4, 0, -4][leg.index]) + sideY * (config.bodyRadius + 8)
+        };
+        leg.foot.x = mix(leg.foot.x, tucked.x, crouchBlend);
+        leg.foot.y = mix(leg.foot.y, tucked.y, crouchBlend);
+        leg.step = 1;
+        leg.lift = 0;
+      }
+      if (crouchBlend > 0.98) return;
+    }
+
     // Finish the current pair together and keep all planted feet anchored.
     for (const leg of legs) {
       if (leg.step < 1) {
@@ -406,8 +510,9 @@
       }
     }
 
-    // Never start another pair while the current pair is in flight.
+    // Finish the current step, but do not begin another one while startled.
     if (diagonalPairs.some(pair => pair.some(leg => leg.step < 1))) return;
+    if (cursorMode === "freeze" || cursorMode === "crouch") return;
 
     const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
     const metrics = diagonalPairs.map(pair => pair.map(leg => {
@@ -576,6 +681,7 @@
       scanWords();
       lastScan = now;
     }
+    updateCursorBehavior(now);
     updateBody(dt, now);
     updateLegs(dt);
     drawSpider();
@@ -602,11 +708,25 @@
 
   }
 
+  function trackCursor(event) {
+    cursor.x = event.clientX;
+    cursor.y = event.clientY;
+    cursor.active = true;
+    cursor.lastMoveAt = performance.now();
+  }
+
+  function clearCursor() {
+    cursor.active = false;
+  }
+
   function cleanup() {
     saveState();
     window.clearInterval(saveTimer);
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
+    window.removeEventListener("pointermove", trackCursor);
+    window.removeEventListener("pointerleave", clearCursor);
+    window.removeEventListener("blur", clearCursor);
     document.removeEventListener("visibilitychange", syncAnimationState);
     window.removeEventListener("pagehide", saveState);
     motionPreference.removeEventListener("change", syncAnimationState);
@@ -631,6 +751,9 @@
   // until the app has finished its initial data and scroll restoration.
   drawSpider();
   window.addEventListener("resize", resize, { passive: true });
+  window.addEventListener("pointermove", trackCursor, { passive: true });
+  window.addEventListener("pointerleave", clearCursor, { passive: true });
+  window.addEventListener("blur", clearCursor);
   document.addEventListener("visibilitychange", syncAnimationState);
   window.addEventListener("pagehide", saveState);
   motionPreference.addEventListener("change", syncAnimationState);
