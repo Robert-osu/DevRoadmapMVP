@@ -466,6 +466,23 @@
 
   function updateLegs(dt) {
     const crouching = cursorMode === "crouch";
+    const fleeing = cursorMode === "flee";
+
+    if (fleeing) {
+      // During escape, feet must not remain attached to DOM word ranges.
+      // If a word-anchored step is already in flight, smoothly redirect it
+      // toward the leg's current body-relative placement instead of snapping.
+      for (const leg of legs) {
+        if (leg.anchor && leg.step < 1) {
+          leg.from = { ...leg.foot };
+          leg.to = idealFoot(leg);
+          leg.step = 0;
+          leg.duration = 0.12;
+        }
+        leg.anchor = null;
+        leg.lastAnchor = null;
+      }
+    }
 
     if (crouching && !crouchPoseActive) {
       // Drop word anchors before folding the legs; they must not pull feet
@@ -578,7 +595,7 @@
       const hip = hipFor(leg);
       const desired = stepTarget(leg);
       const exclude = leg.anchor || leg.lastAnchor;
-      const candidate = nearestWord(desired, leg.length * 0.55, exclude);
+      const candidate = fleeing ? null : nearestWord(desired, leg.length * 0.55, exclude);
       const candidateReachable = candidate && distance(candidate, hip) <= maxReach;
       targets.push(candidateReachable && distance(candidate, leg.foot) > 14 ? candidate : desired);
     }
