@@ -4,7 +4,7 @@ const state = {
 };
 const $ = (id) => document.getElementById(id);
 const UI_STATE_KEY = "devroadmap-ui-state";
-const validViews = ["roadmap", "practice", "progress", "cards"];
+const validViews = ["roadmap", "progress", "cards"];
 let savedUiState = {view:"roadmap", stage:"all", scroll:{}};
 let activeView = "roadmap";
 let scrollSaveTimer = null;
@@ -25,7 +25,6 @@ function saveUiState() {
 }
 const scrollAnchorSelectors = {
   roadmap: ".topic-card",
-  practice: ".topic-card",
   progress: ".progress-row",
   cards: ".collection-card, .flashcard-manager-item"
 };
@@ -143,11 +142,6 @@ function renderTopics() {
     $("topic-list").innerHTML = '<div class="empty subject-empty"><strong>Пока здесь пусто</strong><span>В этом предмете ещё нет учебных тем.</span></div>';
   }
   $("topic-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
-}
-function renderPractice() {
-  const topics = state.topics.filter(t => t.practice);
-  $("practice-list").innerHTML = topics.length ? topics.map((t,i)=>topicCard(t,i)).join("") : '<div class="empty subject-empty"><strong>Практических заданий пока нет</strong><span>Они появятся, когда в предмет добавят темы.</span></div>';
-  $("practice-list").querySelectorAll(".topic-card").forEach(card => card.addEventListener("click",()=>openTopic(Number(card.dataset.id))));
 }
 const heroMosaic = $("hero-mosaic");
 const MOSAIC_GAP = 3;
@@ -297,7 +291,6 @@ async function refresh() {
   const [topics, progress] = await Promise.all([api("/api/topics" + query), api("/api/progress" + query)]);
   state.topics = topics;
   renderTopics();
-  renderPractice();
   renderProgress(progress);
 }
 function openTopic(id) {
