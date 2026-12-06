@@ -32,8 +32,10 @@
     stepLeadSeconds: 0.3,
     stepLeadFraction: 0.3,
     stepPlacementFraction: 0.85,
-    scanInterval: 850,
-    maxWords: 900
+    // Keep DOM geometry work bounded and avoid rescanning too often.
+    scanInterval: 1800,
+    maxTextNodes: 1200,
+    maxWords: 450
   };
 
   let width = 0;
@@ -84,7 +86,13 @@
     const styleCache = new WeakMap();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     let node;
-    while ((node = walker.nextNode()) && next.length < config.maxWords) {
+    let visitedNodes = 0;
+    while (
+      (node = walker.nextNode()) &&
+      next.length < config.maxWords &&
+      visitedNodes < config.maxTextNodes
+    ) {
+      visitedNodes++;
       if (!isUsableTextNode(node, styleCache)) continue;
       const text = node.nodeValue || "";
       const matcher = /\S+/g;
