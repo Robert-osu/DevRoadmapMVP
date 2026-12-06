@@ -911,3 +911,60 @@
 @media(max-width:560px){.subject-picker{max-width:100%;min-width:0}.subject-picker select{max-width:100%;min-width:0}}
 
 
+
+
+/* Hero copy: remove the floating card and let the text sit directly on the mosaic. */
+.hero-current {
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 28px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.hero-current-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-shadow: 0 1px 8px rgba(8,14,29,.55);
+}
+.hero-current-progress {
+  flex: 0 0 auto;
+  min-width: 94px;
+  padding: 2px 0 2px 22px;
+  border-left: 1px solid rgba(220,230,255,.3);
+  text-align: left;
+  align-items: flex-start;
+  text-shadow: 0 1px 8px rgba(8,14,29,.55);
+}
+.hero-current-progress strong {
+  font-size: 34px;
+  letter-spacing: -1.5px;
+}
+.hero-current-progress span {
+  font-size: 10px;
+  letter-spacing: .3px;
+}
+@media(max-width:560px) {
+  .hero-current {
+    width: 100%;
+    max-width: none;
+    padding: 8px 5px;
+    gap: 12px;
+  }
+  .hero-current-progress {
+    min-width: 62px;
+    padding-left: 11px;
+  }
+  .hero-current-progress strong { font-size: 25px; }
+  .hero-current-progress span { font-size: 8px; }
+}
