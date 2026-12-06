@@ -387,6 +387,8 @@
         cursorMode = "wander";
         fleeGoal = null;
         fleeCursorOrigin = null;
+        webShotUsedForFlee = false;
+        followStartedAt = 0;
       }
       return;
     }
@@ -405,6 +407,8 @@
       cursorMode = "wander";
       fleeGoal = null;
       fleeCursorOrigin = null;
+      webShotUsedForFlee = false;
+      followStartedAt = 0;
       return;
     } else if (cursorMode === "wander") {
       cursorMode = "freeze";
