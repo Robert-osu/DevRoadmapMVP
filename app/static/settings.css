@@ -1,38 +1,43 @@
-/* Comic True Mono: Comic Mono-style typeface with complete Russian Cyrillic coverage.
-   Font files are served by jsDelivr; font-display keeps system fallback visible while loading. */
+/* Comic Mono Latin + Comic True Mono Cyrillic. Unicode ranges select a face per character. */
+@font-face {
+  font-family: "Comic Cards";
+  src: url("https://cdn.jsdelivr.net/gh/dtinth/comic-mono-font@master/ComicMono.ttf") format("truetype");
+  font-style: normal; font-weight: 400; font-display: swap;
+  unicode-range: U+0000-024F, U+1E00-1EFF;
+}
+@font-face {
+  font-family: "Comic Cards";
+  src: url("https://cdn.jsdelivr.net/gh/dtinth/comic-mono-font@master/ComicMono-Bold.ttf") format("truetype");
+  font-style: normal; font-weight: 700; font-display: swap;
+  unicode-range: U+0000-024F, U+1E00-1EFF;
+}
+@font-face {
+  font-family: "Comic Cards";
+  src: url("https://cdn.jsdelivr.net/gh/CptIdea/ComicTrueMono@main/fonts/ttf/ComicTrueMono-Regular.ttf") format("truetype");
+  font-style: normal; font-weight: 400; font-display: swap;
+  unicode-range: U+0400-052F, U+2DE0-2DFF, U+A640-A69F;
+}
+@font-face {
+  font-family: "Comic Cards";
+  src: url("https://cdn.jsdelivr.net/gh/CptIdea/ComicTrueMono@main/fonts/ttf/ComicTrueMono-Bold.ttf") format("truetype");
+  font-style: normal; font-weight: 700; font-display: swap;
+  unicode-range: U+0400-052F, U+2DE0-2DFF, U+A640-A69F;
+}
 @font-face {
   font-family: "Comic True Mono";
   src: url("https://cdn.jsdelivr.net/gh/CptIdea/ComicTrueMono@main/fonts/ttf/ComicTrueMono-Regular.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
+  font-style: normal; font-weight: 400; font-display: swap;
 }
 @font-face {
   font-family: "Comic True Mono";
   src: url("https://cdn.jsdelivr.net/gh/CptIdea/ComicTrueMono@main/fonts/ttf/ComicTrueMono-Bold.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 700;
-  font-display: swap;
+  font-style: normal; font-weight: 700; font-display: swap;
 }
-
-/* Central typography settings.
-   Change a font stack here to update the corresponding interface areas. */
 :root {
-  /* Main interface: navigation, labels, descriptions, form controls and body text. */
   --font-main: system-ui, sans-serif;
-
-  /* Main headings and bold interface headings (h1-h3 and b elements). */
   --font-headings: system-ui, sans-serif;
-
-  /* Text inside review cards and the enlarged card viewer. Uses Comic True Mono with Cyrillic support. */
-  --font-review-card: "Comic True Mono", monospace;
-
-  /* Titles and text in the flashcard collection and manager list. */
-  --font-card-list: "Comic True Mono", monospace;
-
-  /* Flashcard statistics: totals, percentages and statistic values. */
+  --font-review-card: "Comic Cards", monospace;
+  --font-card-list: "Comic Cards", monospace;
   --font-statistics: system-ui, sans-serif;
-
-  /* Large overall progress value in the hero panel. */
   --font-progress: system-ui, sans-serif;
 }
