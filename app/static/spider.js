@@ -1080,7 +1080,7 @@
   function syncAnimationState() {
     if (document.hidden) saveState();
     const shouldPause = document.hidden || motionPreference.matches;
-    if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
+    if (motionPreference.matches || editorActive) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
 
     paused = shouldPause;
