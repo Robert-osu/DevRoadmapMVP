@@ -475,7 +475,7 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
         if html_fields:
             question = plain_anki_text(question)
             answer = plain_anki_text(answer)
-        if not question or not answer:
+        if not question.strip() or not answer.strip():
             skipped += 1
             if len(errors) < 20:
                 errors.append(f"Строка {row_number}: нужны непустые Front и Back")
