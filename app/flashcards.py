@@ -224,33 +224,43 @@ VALID_RARITIES = set(RARITY_LEVELS)
 
 
 class AnkiTextParser(HTMLParser):
+    """Extract visible text without inventing whitespace from HTML layout tags."""
+
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
+        self.preserve_whitespace_depth = 0
 
     def handle_starttag(self, tag, attrs):
-        if tag in {"br", "p", "div", "li"}:
-            self.parts.append("\n")
+        if tag.lower() in {"pre", "code"}:
+            self.preserve_whitespace_depth += 1
 
     def handle_endtag(self, tag):
-        if tag in {"p", "div", "li"}:
-            self.parts.append("\n")
+        if tag.lower() in {"pre", "code"} and self.preserve_whitespace_depth:
+            self.preserve_whitespace_depth -= 1
 
     def handle_data(self, data):
-        self.parts.append(data)
+        # Pretty-printing whitespace between HTML elements is layout, not card text.
+        # Inside code/pre it is meaningful and must remain byte-for-byte intact.
+        if self.preserve_whitespace_depth or data.strip():
+            self.parts.append(data)
 
 
 def plain_anki_text(value: str) -> str:
     parser = AnkiTextParser()
     parser.feed(value or "")
-    return "".join(parser.parts).replace("\r", "").strip()
+    return "".join(parser.parts).replace("\r\n", "\n").replace("\r", "\n")
 
 
-def field_value(row: dict[str, str], *names: str) -> str:
-    lowered = {str(key).strip().lower(): (value or "").strip() for key, value in row.items() if key}
+def field_value(row: dict[str, str], *names: str, preserve_whitespace: bool = False) -> str:
+    lowered = {
+        str(key).strip().lower(): (value or "") if preserve_whitespace else (value or "").strip()
+        for key, value in row.items() if key
+    }
     for name in names:
-        if lowered.get(name.lower()):
-            return lowered[name.lower()]
+        value = lowered.get(name.lower(), "")
+        if value.strip():
+            return value
     return ""
 
 
@@ -460,8 +470,8 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
     for row_number, row in enumerate(reader, start=1):
         if not any((value or "").strip() for value in row.values() if value):
             continue
-        question = field_value(row, "Front", "Question", "Вопрос")
-        answer = field_value(row, "Back", "Answer", "Ответ")
+        question = field_value(row, "Front", "Question", "Вопрос", preserve_whitespace=True)
+        answer = field_value(row, "Back", "Answer", "Ответ", preserve_whitespace=True)
         if html_fields:
             question = plain_anki_text(question)
             answer = plain_anki_text(answer)
@@ -491,7 +501,7 @@ async def import_anki_cards(request: Request, db: Session = Depends(get_db)):
         if html_fields:
             category = plain_anki_text(category)
         category = category[:80] or "Общее"
-        example = field_value(row, "Example")
+        example = field_value(row, "Example", preserve_whitespace=True)
         github_url = field_value(row, "GitHub", "GitHub URL")
         topic_title = field_value(row, "Topic")
         if html_fields:
@@ -658,9 +668,12 @@ class SafeAnkiHTML(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.parts: list[str] = []
+        self.preserve_whitespace_depth = 0
 
     def handle_starttag(self, tag, attrs):
         tag = tag.lower()
+        if tag in {"pre", "code"}:
+            self.preserve_whitespace_depth += 1
         if tag not in ALLOWED_ANKI_TAGS:
             return
         if tag == "img":
@@ -677,11 +690,16 @@ class SafeAnkiHTML(HTMLParser):
 
     def handle_endtag(self, tag):
         tag = tag.lower()
+        if tag in {"pre", "code"} and self.preserve_whitespace_depth:
+            self.preserve_whitespace_depth -= 1
         if tag in ALLOWED_ANKI_TAGS and tag not in {"br", "hr", "img"}:
             self.parts.append(f"</{tag}>")
 
     def handle_data(self, data):
-        self.parts.append(html.escape(data))
+        # Ignore indentation used only to format the HTML source itself.
+        # Preserve all whitespace inside pre/code blocks and all actual text.
+        if self.preserve_whitespace_depth or data.strip():
+            self.parts.append(html.escape(data))
 
 
 def save_apkg_images(
