@@ -54,6 +54,7 @@
   let frameId = 0;
   let uiReady = false;
   let restoredState = false;
+  let editorActive = false;
   const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
   let paused = document.hidden || motionPreference.matches;
   const cursor = { x: 0, y: 0, active: false, lastMoveAt: 0 };
@@ -1079,7 +1080,7 @@
 
   function syncAnimationState() {
     if (document.hidden) saveState();
-    const shouldPause = document.hidden || motionPreference.matches;
+    const shouldPause = document.hidden || motionPreference.matches || editorActive;
     if (motionPreference.matches || editorActive) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
 
@@ -1156,10 +1157,26 @@
     window.removeEventListener("pointerleave", clearCursor);
     window.removeEventListener("blur", clearCursor);
     document.removeEventListener("visibilitychange", syncAnimationState);
+    document.removeEventListener("focusin", handleEditorFocus);
+    const editorDialog = document.getElementById("flashcard-editor");
+    if (editorDialog) editorDialog.removeEventListener("close", handleEditorClose);
     window.removeEventListener("pagehide", saveState);
     motionPreference.removeEventListener("change", syncAnimationState);
     canvas.remove();
     delete window.__devRoadmapSpider;
+  }
+
+  function handleEditorFocus(event) {
+    const editorDialog = document.getElementById("flashcard-editor");
+    if (!editorDialog || !editorDialog.open || !editorDialog.contains(event.target) || editorActive) return;
+    editorActive = true;
+    syncAnimationState();
+  }
+
+  function handleEditorClose() {
+    if (!editorActive) return;
+    editorActive = false;
+    syncAnimationState();
   }
 
   function activateSpider() {
@@ -1194,6 +1211,9 @@
   window.addEventListener("pointerleave", clearCursor, { passive: true });
   window.addEventListener("blur", clearCursor);
   document.addEventListener("visibilitychange", syncAnimationState);
+  document.addEventListener("focusin", handleEditorFocus);
+  const editorDialog = document.getElementById("flashcard-editor");
+  if (editorDialog) editorDialog.addEventListener("close", handleEditorClose);
   window.addEventListener("pagehide", saveState);
   motionPreference.addEventListener("change", syncAnimationState);
   window.addEventListener("devroadmap:ui-ready", activateSpider, { once: true });
