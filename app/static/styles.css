@@ -263,6 +263,7 @@
   font-family: var(--font-review-card);
   font-size: var(--font-lg);
   line-height: 1.65;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 .card-zoom-content img {
@@ -587,6 +588,7 @@
   width: 100%;
   min-width: 0;
   max-width: 100%;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 #flashcard-panel #review-answer-text * {
