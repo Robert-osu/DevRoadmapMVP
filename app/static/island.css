@@ -1,0 +1,3 @@
+/* Sidebar voxel island canvas. */
+.sidebar-island { contain: layout paint; }
+.sidebar-island canvas { outline: none; }
