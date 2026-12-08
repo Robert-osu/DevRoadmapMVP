@@ -512,22 +512,6 @@
         }
       }
 
-      // A dedicated 3x3 grassy walking area for the robot.
-      // Each tile is centered on the same coordinates used by the movement grid.
-      const robotGrid = { originX: -4.0, originZ: -.45, spacing: .72 };
-      const robotGroundColors = ["#83b65a", "#78a94f", "#8cba61", "#7eae53"];
-      for (let gridZ = 0; gridZ < 3; gridZ++) {
-        for (let gridX = 0; gridX < 3; gridX++) {
-          const x = robotGrid.originX + (gridX - 1) * robotGrid.spacing;
-          const z = robotGrid.originZ + (gridZ - 1) * robotGrid.spacing;
-          // A thin earthy base and a slightly raised grass surface make all nine
-          // cells readable while keeping the seams small enough for smooth walking.
-          addVoxel("#a8754e", x, -.075, z, .715, .12, .715);
-          addVoxel(robotGroundColors[(gridX + gridZ * 2) % robotGroundColors.length],
-            x, -.005, z, .695, .055, .695);
-        }
-      }
-
       // Winding ochre path, embedded in the grass rather than floating on top.
       const pathCells = [
         [-5, 1], [-4, 1], [-3, 1], [-2, 1], [-1, 0], [0, 0],
