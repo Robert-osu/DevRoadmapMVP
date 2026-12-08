@@ -61,7 +61,7 @@
     rafId = requestAnimationFrame(frame);
   }
 
-  let dayNight = null;
+  let dayNight = null;\n  let dayCycleStart = 0;
 
   function render(time = 0, dt = 0) {
     if (!renderer || !scene || !camera) return;
@@ -74,7 +74,7 @@
     if (dayNight) {
       // One complete day lasts four minutes. Lighting and sky are interpolated,
       // so there are no abrupt transitions between dawn, noon, dusk and night.
-      const phase = ((time / 240) % 1 + 1) % 1;
+      const phase = (((performance.now() - dayCycleStart) / 1000 / 240) % 1 + 1) % 1;
       const daylight = (Math.cos(phase * Math.PI * 2) + 1) * .5;
       const warm = Math.max(0, 1 - Math.abs(daylight - .48) / .28);
       const night = 1 - daylight;
@@ -142,7 +142,7 @@
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2));
       renderer.setClearColor(0x000000, 0);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;\n      dayCycleStart = performance.now();
 
       scene = new THREE.Scene();
       camera = new THREE.OrthographicCamera(-7.8, 7.8, 5.5, -5.5, .1, 60);
