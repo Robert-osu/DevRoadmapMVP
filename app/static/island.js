@@ -23,6 +23,7 @@
   let pets = [];
   let robot = null;
   let robotWalkableCells = [];
+  let robotEdgeTargets = [];
   let clouds = [];
   let pollen = [];
   let rafId = 0;
@@ -98,7 +99,7 @@
     return path.reverse();
   }
 
-  const ROBOT_POSITION_STORAGE_KEY = "devroadmap:island-robot-position:v1";
+  const ROBOT_POSITION_STORAGE_KEY = "devroadmap:island-robot-position:v2";
   const ROBOT_POSITION_SAVE_INTERVAL = 1000;
   let lastRobotPositionSave = 0;
 
@@ -370,18 +371,39 @@
       if (robot.mixer && !reducedMotion.matches) robot.mixer.update(dt);
       if (!reducedMotion.matches) {
         robot.stateTime -= dt;
-        if (robot.walking) {
+        if (robot.falling) {
+          robot.fallVelocity += 9.8 * dt;
+          robot.root.position.y -= robot.fallVelocity * dt;
+          if (robot.root.position.y < -8) {
+            robot.root.position.set(0, .02, 0);
+            robot.gridX = 0;
+            robot.gridZ = 0;
+            robot.target = { x: 0, z: 0 };
+            robot.path = [];
+            robot.falling = false;
+            robot.fallVelocity = 0;
+            robot.walking = false;
+            robot.moveSpeed = 0;
+            robot.stateTime = 1.8;
+            robot.switchAnimation("idle");
+          }
+        } else if (robot.walking) {
           const dx = robot.target.x - robot.root.position.x;
           const dz = robot.target.z - robot.root.position.z;
           const distance = Math.hypot(dx, dz);
           if (distance < .045) {
             robot.root.position.x = robot.target.x;
             robot.root.position.z = robot.target.z;
-            if (robot.path && robot.path.length) {
+            if (robot.target.fall) {
+              robot.walking = false;
+              robot.falling = true;
+              robot.fallVelocity = 0;
+              robot.path = [];
+            } else if (robot.path && robot.path.length) {
               const next = robot.path.shift();
               robot.gridX = next.x;
               robot.gridZ = next.z;
-              robot.target = { x: next.x, z: next.z };
+              robot.target = { x: next.x, z: next.z, fall: Boolean(next.fall) };
             } else {
               robot.walking = false;
               robot.moveSpeed = 0;
@@ -402,17 +424,27 @@
             robot.root.rotation.y += angleDelta * (1 - Math.exp(-dt * 7));
           }
         } else if (robot.stateTime <= 0 && robotWalkableCells.length) {
-          const destinations = robotWalkableCells.filter(({ x, z }) =>
-            x !== robot.gridX || z !== robot.gridZ
-          );
-          const destination = destinations[Math.floor(robot.random() * destinations.length)];
-          const path = findRobotPath(robot.gridX, robot.gridZ, destination.x, destination.z);
+          const shouldWalkOffEdge = robotEdgeTargets.length && robot.random() < .24;
+          let path = [];
+          if (shouldWalkOffEdge) {
+            const edge = robotEdgeTargets[Math.floor(robot.random() * robotEdgeTargets.length)];
+            path = findRobotPath(robot.gridX, robot.gridZ, edge.fromX, edge.fromZ);
+            if (path.length || (robot.gridX === edge.fromX && robot.gridZ === edge.fromZ)) {
+              path.push({ x: edge.x, z: edge.z, fall: true });
+            }
+          } else {
+            const destinations = robotWalkableCells.filter(({ x, z }) =>
+              x !== robot.gridX || z !== robot.gridZ
+            );
+            const destination = destinations[Math.floor(robot.random() * destinations.length)];
+            if (destination) path = findRobotPath(robot.gridX, robot.gridZ, destination.x, destination.z);
+          }
           if (path.length) {
             robot.path = path;
             const next = robot.path.shift();
             robot.gridX = next.x;
             robot.gridZ = next.z;
-            robot.target = { x: next.x, z: next.z };
+            robot.target = { x: next.x, z: next.z, fall: Boolean(next.fall) };
             robot.walking = true;
             robot.switchAnimation("walk");
           } else {
@@ -621,6 +653,12 @@
       ]);
       robotWalkableCells = robotWalkableCells.filter(({ x, z }) =>
         !blockedRobotCells.has(String(x) + "," + String(z))
+      );
+      const edgeDirections = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+      robotEdgeTargets = robotWalkableCells.flatMap(({ x, z }) =>
+        edgeDirections
+          .filter(([dx, dz]) => !inside(x + dx, z + dz))
+          .map(([dx, dz]) => ({ fromX: x, fromZ: z, x: x + dx, z: z + dz }))
       );
       pondCells.forEach(([x, z], i) => {
         addVoxel("#b6a982", x, -.055, z, .98, .17, .98);
@@ -905,7 +943,7 @@
 
       const root = new THREE.Group();
       root.name = "Mech_00";
-      root.position.set(-4, .02, 0);
+      root.position.set(0, .02, 0);
       root.scale.setScalar(.48);
       root.add(gltf.scene);
       island.add(root);
@@ -929,8 +967,8 @@
         root, mixer, actions, activeAction: null,
         walking: false, moveSpeed: 0, speed: 1.44, stateTime: 1.8,
         random: makeRandom(9041),
-        gridX: -4, gridZ: 0, path: [],
-        target: { x: -4, z: 0 },
+        gridX: 0, gridZ: 0, path: [], falling: false, fallVelocity: 0,
+        target: { x: 0, z: 0 },
         switchAnimation(name) {
           const next = this.actions[name] || this.actions.idle;
           if (!next || this.activeAction === next) return;
