@@ -376,16 +376,44 @@
         if (distance <= .035) {
           robot.root.position.x = robot.target.x;
           robot.root.position.z = robot.target.z;
-          robot.gridX = robot.target.x;
-          robot.gridZ = robot.target.z;
           robot.walking = false;
           robot.moveSpeed = 0;
-          robot.switchAnimation("idle");
-          saveRobotPosition(true);
+          if (robot.target.fall) {
+            robot.falling = true;
+            robot.fallVelocity = 0;
+            robot.fallStarted = false;
+            robot.switchAnimation("fall");
+          } else {
+            robot.gridX = robot.target.x;
+            robot.gridZ = robot.target.z;
+            robot.switchAnimation("idle");
+            saveRobotPosition(true);
+          }
         } else {
           const step = Math.min(distance, robot.speed * dt);
           robot.root.position.x += dx / distance * step;
           robot.root.position.z += dz / distance * step;
+        }
+      }
+      if (robot.falling) {
+        robot.fallVelocity += 9.8 * dt;
+        robot.root.position.y -= robot.fallVelocity * dt;
+        if (!robot.actions.fall && !reducedMotion.matches) {
+          // Fallback tumble while the model has no dedicated fall clip.
+          robot.root.rotation.x += 2.8 * dt;
+          robot.root.rotation.z += Math.sin(performance.now() * .008) * .8 * dt;
+        }
+        if (robot.root.position.y < -8) {
+          robot.root.position.set(0, .02, 0);
+          robot.root.rotation.x = 0;
+          robot.root.rotation.z = 0;
+          robot.gridX = 0;
+          robot.gridZ = 0;
+          robot.target = { x: 0, z: 0 };
+          robot.falling = false;
+          robot.fallVelocity = 0;
+          robot.switchAnimation("idle");
+          saveRobotPosition(true);
         }
       }
     }
@@ -889,9 +917,11 @@
       const mixer = new THREE.AnimationMixer(gltf.scene);
       const idle = gltf.animations.find((clip) => /idle/i.test(clip.name));
       const walk = gltf.animations.find((clip) => /walk|walking|run|move/i.test(clip.name));
+      const fall = gltf.animations.find((clip) => /fall|falling|death|drop/i.test(clip.name));
       const actions = {
         idle: idle ? mixer.clipAction(idle) : null,
-        walk: walk ? mixer.clipAction(walk) : null
+        walk: walk ? mixer.clipAction(walk) : null,
+        fall: fall ? mixer.clipAction(fall) : null
       };
       const makeRandom = (seed) => {
         let value = seed >>> 0;
@@ -926,8 +956,8 @@
           const nextX = robot.gridX + dx;
           const nextZ = robot.gridZ + dz;
           const canWalk = robotWalkableCells.some((cell) => cell.x === nextX && cell.z === nextZ);
-          if (!canWalk) return false;
-          robot.target = { x: nextX, z: nextZ };
+          // A command into empty space is intentional: walk one cell beyond the edge, then fall.
+          robot.target = { x: nextX, z: nextZ, fall: !canWalk };
           robot.walking = true;
           robot.moveSpeed = 0;
           robot.switchAnimation("walk");
