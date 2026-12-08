@@ -113,6 +113,39 @@
 
   let dayNight = null;
   let dayCycleStart = 0;
+  const DAY_CYCLE_DURATION_MS = 240000;
+  const DAY_PHASE_STORAGE_KEY = "devroadmap:island-day-phase:v1";
+  const DAY_PHASE_SAVE_INTERVAL = 5000;
+  let lastDayPhaseSave = 0;
+
+  function readSavedDayPhase() {
+    try {
+      const raw = localStorage.getItem(DAY_PHASE_STORAGE_KEY);
+      if (!raw) return 0;
+      const saved = JSON.parse(raw);
+      if (!saved || !Number.isFinite(saved.phase) || !Number.isFinite(saved.savedAt)) return 0;
+      const elapsed = Math.max(0, Date.now() - saved.savedAt);
+      return ((saved.phase + elapsed / DAY_CYCLE_DURATION_MS) % 1 + 1) % 1;
+    } catch (error) {
+      console.warn("Could not read saved island day phase:", error);
+      return 0;
+    }
+  }
+
+  function saveDayPhase(force = false) {
+    const now = performance.now();
+    if (!force && now - lastDayPhaseSave < DAY_PHASE_SAVE_INTERVAL) return;
+    const phase = (((now - dayCycleStart) / DAY_CYCLE_DURATION_MS) % 1 + 1) % 1;
+    try {
+      localStorage.setItem(DAY_PHASE_STORAGE_KEY, JSON.stringify({
+        phase,
+        savedAt: Date.now()
+      }));
+      lastDayPhaseSave = now;
+    } catch (error) {
+      console.warn("Could not save island day phase:", error);
+    }
+  }
 
   function render(time = 0, dt = 0) {
     if (!renderer || !scene || !camera) return;
@@ -125,7 +158,8 @@
     if (dayNight) {
       // One complete day lasts four minutes. Lighting and sky are interpolated,
       // so there are no abrupt transitions between dawn, noon, dusk and night.
-      const phase = (((performance.now() - dayCycleStart) / 1000 / 240) % 1 + 1) % 1;
+      const phase = (((performance.now() - dayCycleStart) / DAY_CYCLE_DURATION_MS) % 1 + 1) % 1;
+      saveDayPhase();
       const daylight = (Math.cos(phase * Math.PI * 2) + 1) * .5;
       const warm = Math.max(0, 1 - Math.abs(daylight - .48) / .28);
       const night = 1 - daylight;
@@ -225,7 +259,8 @@
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2));
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
-      dayCycleStart = performance.now();
+      const restoredDayPhase = readSavedDayPhase();
+      dayCycleStart = performance.now() - restoredDayPhase * DAY_CYCLE_DURATION_MS;
 
       scene = new THREE.Scene();
       camera = new THREE.OrthographicCamera(-7.8, 7.8, 5.5, -5.5, .1, 60);
@@ -754,6 +789,7 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       savePetPositions(true);
+      saveDayPhase(true);
       stopLoop();
     } else {
       startLoop();
@@ -779,6 +815,7 @@
   }
   window.addEventListener("pagehide", () => {
     savePetPositions(true);
+    saveDayPhase(true);
     disposed = true;
     stopLoop();
     if (renderer) renderer.dispose();
