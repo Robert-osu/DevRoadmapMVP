@@ -654,10 +654,12 @@
       robotWalkableCells = robotWalkableCells.filter(({ x, z }) =>
         !blockedRobotCells.has(String(x) + "," + String(z))
       );
+      const isIslandCell = (x, z) =>
+        x >= -6 && x <= 6 && z >= -5 && z <= 5 && inside(x, z);
       const edgeDirections = [[1, 0], [-1, 0], [0, 1], [0, -1]];
       robotEdgeTargets = robotWalkableCells.flatMap(({ x, z }) =>
         edgeDirections
-          .filter(([dx, dz]) => !inside(x + dx, z + dz))
+          .filter(([dx, dz]) => !isIslandCell(x + dx, z + dz))
           .map(([dx, dz]) => ({ fromX: x, fromZ: z, x: x + dx, z: z + dz }))
       );
       pondCells.forEach(([x, z], i) => {
