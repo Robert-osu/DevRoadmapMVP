@@ -403,12 +403,17 @@
           robot.root.position.x += dx / distance * step;
           robot.root.position.z += dz / distance * step;
           if (robot.target.fall) {
-            // Start leaning forward as soon as the robot commits to a step into empty space.
-            const stepLength = Math.hypot(robot.target.x - robot.gridX, robot.target.z - robot.gridZ) || 1;
-            const progress = clamp(1 - (distance - step) / stepLength, 0, 1);
-            robot.root.rotation.x = Math.max(robot.root.rotation.x, progress * .48);
+            // Lean along the actual step vector, not a fixed world axis.
+            const fallX = robot.target.x - robot.gridX;
+            const fallZ = robot.target.z - robot.gridZ;
+            const fallLength = Math.hypot(fallX, fallZ) || 1;
+            const progress = clamp(1 - (distance - step) / fallLength, 0, 1);
+            const tilt = progress * .48;
+            robot.root.rotation.x = fallZ / fallLength * tilt;
+            robot.root.rotation.z = -fallX / fallLength * tilt;
           } else {
             robot.root.rotation.x += (0 - robot.root.rotation.x) * (1 - Math.exp(-dt * 10));
+            robot.root.rotation.z += (0 - robot.root.rotation.z) * (1 - Math.exp(-dt * 10));
           }
         }
       }
@@ -421,11 +426,10 @@
         robot.root.position.x += fallDirection.x * 1.1 * dt;
         robot.root.position.z += fallDirection.z * 1.1 * dt;
         if (!reducedMotion.matches) {
-          // Keep the same local forward lean through the transition into the fall.
-          // Local +Z is the robot's forward direction, regardless of its world heading.
+          // Continue leaning along the same world-space direction as the last step.
           const tilt = Math.min(1.2, .48 + robot.fallTime * 1.8);
-          robot.root.rotation.x = Math.max(robot.root.rotation.x, tilt);
-          robot.root.rotation.z = 0;
+          robot.root.rotation.x = fallDirection.z * tilt;
+          robot.root.rotation.z = -fallDirection.x * tilt;
         }
         if (robot.root.position.y < -8) {
           robot.root.position.set(0, .02, 0);
