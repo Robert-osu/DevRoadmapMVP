@@ -11,6 +11,9 @@
   const canvas = document.getElementById("sidebar-island-canvas");
   if (!canvas) return;
   const holder = canvas.closest(".sidebar-island");
+  const originalNextSibling = canvas.nextSibling;
+  let activeViewport = holder;
+  let zoomOverlay = null;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let renderer;
   let scene;
@@ -278,17 +281,68 @@
   }
 
   function resize() {
-    if (!renderer || !holder) return;
-    const width = Math.max(1, Math.floor(holder.clientWidth));
-    const height = Math.max(1, Math.floor(holder.clientHeight - 17));
+    if (!renderer || !activeViewport) return;
+    const width = Math.max(1, Math.floor(activeViewport.clientWidth));
+    const height = Math.max(1, Math.floor(activeViewport.clientHeight - (activeViewport === holder ? 17 : 0)));
     renderer.setSize(width, height, false);
-    camera.left = -7.8;
-    camera.right = 7.8;
-    camera.top = 5.5;
-    camera.bottom = -5.5;
+    const halfHeight = 5.5;
+    const halfWidth = halfHeight * width / height;
+    camera.left = -halfWidth;
+    camera.right = halfWidth;
+    camera.top = halfHeight;
+    camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
     render(0);
   }
+
+  function createZoomOverlay() {
+    zoomOverlay = document.createElement("div");
+    zoomOverlay.className = "island-zoom-overlay";
+    zoomOverlay.hidden = true;
+    zoomOverlay.setAttribute("role", "dialog");
+    zoomOverlay.setAttribute("aria-modal", "true");
+    zoomOverlay.setAttribute("aria-label", "Увеличенный остров");
+    const closeButton = document.createElement("button");
+    closeButton.className = "island-zoom-close";
+    closeButton.type = "button";
+    closeButton.setAttribute("aria-label", "Закрыть увеличенный остров");
+    closeButton.textContent = "×";
+    zoomOverlay.append(closeButton);
+    document.body.append(zoomOverlay);
+    closeButton.addEventListener("click", closeZoom);
+    zoomOverlay.addEventListener("pointerdown", (event) => {
+      if (event.target === zoomOverlay) closeZoom();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !zoomOverlay.hidden) closeZoom();
+    });
+  }
+
+  function openZoom() {
+    if (!zoomOverlay || zoomOverlay.hidden) {
+      if (!zoomOverlay) createZoomOverlay();
+      zoomOverlay.hidden = false;
+      document.body.classList.add("island-zoom-open");
+      activeViewport = zoomOverlay;
+      zoomOverlay.append(canvas);
+      resize();
+      zoomOverlay.querySelector(".island-zoom-close").focus();
+    }
+  }
+
+  function closeZoom() {
+    if (!zoomOverlay || zoomOverlay.hidden) return;
+    holder.insertBefore(canvas, originalNextSibling);
+    zoomOverlay.hidden = true;
+    document.body.classList.remove("island-zoom-open");
+    activeViewport = holder;
+    resize();
+    const expandButton = holder.querySelector(".sidebar-island-expand");
+    if (expandButton) expandButton.focus();
+  }
+
+  const expandButton = holder.querySelector(".sidebar-island-expand");
+  if (expandButton) expandButton.addEventListener("click", openZoom);
 
   canvas.addEventListener("pointerdown", (event) => {
     if (event.button !== 0 || drag) return;
