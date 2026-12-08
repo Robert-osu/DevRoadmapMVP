@@ -256,6 +256,27 @@
        [0, -1, "#f5c875"], [1, 2, "#f3a2b8"], [4, -2, "#fff0d2"],
        [-4, -1, "#f5c875"]].forEach(([x, z, color]) => flower(x, z, color));
 
+      // Fuller meadow: little flowering patches, shrubs and a stepping-stone path.
+      [[-3.5, .1, "#f3a2b8"], [-2.6, -.8, "#fff0d2"], [-1.7, 2.4, "#e5b5e7"],
+       [.1, 3.45, "#f5c875"], [2.0, -2.5, "#f3a2b8"], [3.8, -1.1, "#fff0d2"],
+       [-4.4, 2.0, "#fff0d2"], [-.6, -3.0, "#f3a2b8"]]
+        .forEach(([x, z, color]) => flower(x, z, color));
+      for (const [x, z, scale] of [[-2.5, -2.7, .72], [-4.1, .3, .58], [.3, 2.7, .52]]) {
+        addVoxel("#548e4c", x, .39, z, .72 * scale, .48 * scale, .68 * scale);
+        addVoxel("#77ad58", x - .24 * scale, .58 * scale, z + .06, .48 * scale, .42 * scale, .48 * scale);
+        addVoxel("#8fbd65", x + .22 * scale, .55 * scale, z - .12, .46 * scale, .38 * scale, .44 * scale);
+      }
+      for (const [x, z] of [[-2.8, -3.4], [-2.2, -3.15], [-1.6, -2.9], [-1.0, -2.65]]) {
+        addVoxel("#b6a28a", x, .36, z, .42, .12, .32);
+        addVoxel("#d0b99a", x - .03, .43, z - .02, .29, .06, .22);
+      }
+      for (let i = 0; i < 16; i++) {
+        const x = (rand() - .5) * 9.2;
+        const z = (rand() - .5) * 6.8;
+        if (!inside(x, z, .88)) continue;
+        addVoxel(i % 3 ? "#78ad55" : "#8cbd62", x, .39 + rand() * .05, z, .07, .24 + rand() * .18, .07);
+      }
+
       // Tiny wooden hive and a short fence to give the island a lived-in feel.
       const structure = (color, x, y, z, sx, sy, sz) => addVoxel(color, x, y, z, sx, sy, sz);
       structure("#8b5e3d", -3.45, .25, -2.3, .9, .2, .8);
