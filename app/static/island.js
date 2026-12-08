@@ -193,13 +193,23 @@
       const daylight = (Math.cos(phase * Math.PI * 2) + 1) * .5;
       const warm = Math.max(0, 1 - Math.abs(daylight - .48) / .28);
       const night = 1 - daylight;
-      const sky = dayNight.colors.daySky.clone().lerp(dayNight.colors.nightSky, Math.pow(night, .92));
-      sky.lerp(dayNight.colors.dawnSky, warm * .34);
-      const horizon = dayNight.colors.dayHorizon.clone().lerp(dayNight.colors.nightHorizon, night);
-      horizon.lerp(dayNight.colors.dawnHorizon, warm * .72);
-      const skyHex = "#" + sky.getHexString();
-      const horizonHex = "#" + horizon.getHexString();
-      canvas.style.background = `radial-gradient(ellipse at 50% 68%, ${horizonHex} 0%, transparent 64%), linear-gradient(180deg, ${skyHex} 0%, ${horizonHex} 100%)`;
+      const sky = dayNight.skyScratch.copy(dayNight.colors.daySky)
+        .lerp(dayNight.colors.nightSky, Math.pow(night, .92))
+        .lerp(dayNight.colors.dawnSky, warm * .34);
+      const horizon = dayNight.horizonScratch.copy(dayNight.colors.dayHorizon)
+        .lerp(dayNight.colors.nightHorizon, night)
+        .lerp(dayNight.colors.dawnHorizon, warm * .72);
+      // The CSS backdrop does not need a style recalculation on every render.
+      if (time * 1000 - dayNight.lastSkyCssUpdate >= 100) {
+        const skyHex = "#" + sky.getHexString();
+        const horizonHex = "#" + horizon.getHexString();
+        const background = `radial-gradient(ellipse at 50% 68%, ${horizonHex} 0%, transparent 64%), linear-gradient(180deg, ${skyHex} 0%, ${horizonHex} 100%)`;
+        if (background !== dayNight.lastSkyCss) {
+          canvas.style.background = background;
+          dayNight.lastSkyCss = background;
+        }
+        dayNight.lastSkyCssUpdate = time * 1000;
+      }
 
       dayNight.hemi.color.copy(dayNight.colors.hemiDay).lerp(dayNight.colors.hemiNight, night);
       dayNight.hemi.groundColor.copy(dayNight.colors.groundDay).lerp(dayNight.colors.groundNight, night);
@@ -239,13 +249,24 @@
         const distance = Math.hypot(dx, dz);
         if (distance < .10) {
           pet.walking = false;
+          pet.moveSpeed = 0;
           pet.stateTime = 2.5 + pet.random() * 4.5;
           pet.switchAnimation("idle");
         } else {
-          const step = Math.min(distance, pet.speed * dt);
+          // Accelerate gently at the start and ease down as the pet reaches its target.
+          const desiredSpeed = Math.min(pet.speed, distance * 2.4);
+          pet.moveSpeed += (desiredSpeed - pet.moveSpeed) * (1 - Math.exp(-dt * 5));
+          const step = Math.min(distance, pet.moveSpeed * dt);
           pet.root.position.x += dx / distance * step;
           pet.root.position.z += dz / distance * step;
-          pet.root.rotation.y = Math.atan2(-dx, -dz);
+
+          // Turn along the shortest angular path instead of snapping instantly.
+          const targetRotation = Math.atan2(-dx, -dz);
+          const angleDelta = Math.atan2(
+            Math.sin(targetRotation - pet.root.rotation.y),
+            Math.cos(targetRotation - pet.root.rotation.y)
+          );
+          pet.root.rotation.y += angleDelta * (1 - Math.exp(-dt * 10));
         }
       } else if (pet.stateTime <= 0) {
         const angle = pet.random() * Math.PI * 2;
@@ -308,6 +329,10 @@
         hemi,
         sunLight: sun,
         cloudLight,
+        skyScratch: new THREE.Color(),
+        horizonScratch: new THREE.Color(),
+        lastSkyCssUpdate: -Infinity,
+        lastSkyCss: "",
         colors: {
           daySky: new THREE.Color("#83c7ed"),
           nightSky: new THREE.Color("#101b3d"),
@@ -697,6 +722,7 @@
           walking: false,
           stateTime: 2 + (spec.seed % 5),
           speed: .42 + (spec.seed % 4) * .07,
+          moveSpeed: 0,
           random: makeRandom(spec.seed),
           switchAnimation(name) {
             const next = this.actions[name];
@@ -739,7 +765,7 @@
     camera.top = halfHeight;
     camera.bottom = -halfHeight;
     camera.updateProjectionMatrix();
-    render(0);
+    render(performance.now() * 0.001);
   }
 
   function createZoomOverlay() {
