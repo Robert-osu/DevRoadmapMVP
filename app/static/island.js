@@ -98,6 +98,56 @@
     return path.reverse();
   }
 
+  const ROBOT_POSITION_STORAGE_KEY = "devroadmap:island-robot-position:v1";
+  const ROBOT_POSITION_SAVE_INTERVAL = 1000;
+  let lastRobotPositionSave = 0;
+
+  function readSavedRobotPosition() {
+    try {
+      const raw = localStorage.getItem(ROBOT_POSITION_STORAGE_KEY);
+      if (!raw) return null;
+      const saved = JSON.parse(raw);
+      return saved && Number.isFinite(saved.x) && Number.isFinite(saved.z) ? saved : null;
+    } catch (error) {
+      console.warn("Could not read saved island robot position:", error);
+      return null;
+    }
+  }
+
+  function restoreRobotPosition() {
+    if (!robot) return;
+    const saved = readSavedRobotPosition();
+    if (!saved) return;
+    const nearest = robotWalkableCells.reduce((best, cell) => {
+      const distance = Math.hypot(cell.x - saved.x, cell.z - saved.z);
+      return !best || distance < best.distance ? { cell, distance } : best;
+    }, null);
+    // Restore only positions that still belong to the current walkable island.
+    if (!nearest || nearest.distance > .8) return;
+    robot.root.position.x = saved.x;
+    robot.root.position.z = saved.z;
+    if (Number.isFinite(saved.rotationY)) robot.root.rotation.y = saved.rotationY;
+    robot.gridX = nearest.cell.x;
+    robot.gridZ = nearest.cell.z;
+    robot.target = { x: saved.x, z: saved.z };
+  }
+
+  function saveRobotPosition(force = false) {
+    if (!robot) return;
+    const now = performance.now();
+    if (!force && now - lastRobotPositionSave < ROBOT_POSITION_SAVE_INTERVAL) return;
+    try {
+      localStorage.setItem(ROBOT_POSITION_STORAGE_KEY, JSON.stringify({
+        x: robot.root.position.x,
+        z: robot.root.position.z,
+        rotationY: robot.root.rotation.y
+      }));
+      lastRobotPositionSave = now;
+    } catch (error) {
+      console.warn("Could not save island robot position:", error);
+    }
+  }
+
   const PET_POSITION_STORAGE_KEY = "devroadmap:island-pet-positions:v1";
   const PET_POSITION_SAVE_INTERVAL = 5000;
   let lastPetPositionSave = 0;
@@ -372,6 +422,7 @@
       }
     }
     savePetPositions();
+    saveRobotPosition();
     bees.forEach((bee, index) => {
       const phase = time * (index ? 0.82 : 1.05) + index * 2.4;
       bee.root.position.set(
@@ -888,6 +939,7 @@
           this.activeAction = next;
         }
       };
+      restoreRobotPosition();
       robot.switchAnimation("idle");
 
       console.info("Island robot loaded:", {
@@ -1014,6 +1066,7 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       savePetPositions(true);
+      saveRobotPosition(true);
       saveDayPhase(true);
       saveCameraPosition(true);
       stopLoop();
@@ -1041,6 +1094,7 @@
   }
   window.addEventListener("pagehide", () => {
     savePetPositions(true);
+    saveRobotPosition(true);
     saveDayPhase(true);
     saveCameraPosition(true);
     disposed = true;
