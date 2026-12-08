@@ -10,6 +10,61 @@
   const nodes = [startNode, moveNode];
   let dragState = null;
 
+  const PROGRAM_STORAGE_KEY = "devroadmap.robot-programmer.v1";
+
+  function saveProgram() {
+    const bounds = workspace.getBoundingClientRect();
+    const data = {
+      version: 1,
+      nodes: nodes.map((node) => {
+        const rect = node.getBoundingClientRect();
+        return {
+          id: node.id,
+          x: bounds.width ? (rect.left - bounds.left) / bounds.width : 0,
+          y: bounds.height ? (rect.top - bounds.top) / bounds.height : 0,
+          parameters: Object.fromEntries(
+            [...node.querySelectorAll("input, select, textarea")]
+              .filter((field) => field.id)
+              .map((field) => [field.id, field.value])
+          )
+        };
+      })
+    };
+
+    try {
+      localStorage.setItem(PROGRAM_STORAGE_KEY, JSON.stringify(data));
+    } catch (error) {
+      console.warn("Не удалось сохранить программу робота:", error);
+    }
+  }
+
+  function restoreProgram() {
+    try {
+      const raw = localStorage.getItem(PROGRAM_STORAGE_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (data?.version !== 1 || !Array.isArray(data.nodes)) return;
+
+      data.nodes.forEach((savedNode) => {
+        const node = nodes.find((item) => item.id === savedNode.id);
+        if (!node) return;
+        if (Number.isFinite(savedNode.x)) node.style.left = (Math.max(0, Math.min(1, savedNode.x)) * 100) + "%";
+        if (Number.isFinite(savedNode.y)) node.style.top = (Math.max(0, Math.min(1, savedNode.y)) * 100) + "%";
+
+        if (savedNode.parameters && typeof savedNode.parameters === "object") {
+          Object.entries(savedNode.parameters).forEach(([id, value]) => {
+            const field = node.querySelector("#" + CSS.escape(id));
+            if (field && typeof value === "string") field.value = value;
+          });
+        }
+      });
+    } catch (error) {
+      console.warn("Не удалось восстановить программу робота:", error);
+    }
+  }
+
+  restoreProgram();
+
   const runButton = document.getElementById("programmer-run-step");
   const status = document.getElementById("programmer-run-status");
   runButton?.addEventListener("click", () => {
@@ -71,9 +126,15 @@
       if (!dragState || dragState.node !== node || dragState.pointerId !== event.pointerId) return;
       node.classList.remove("is-dragging");
       dragState = null;
+      saveProgram();
     };
     handle.addEventListener("pointerup", finishDrag);
     handle.addEventListener("pointercancel", finishDrag);
+  });
+
+  workspace.querySelectorAll("input, select, textarea").forEach((field) => {
+    field.addEventListener("input", saveProgram);
+    field.addEventListener("change", saveProgram);
   });
 
   if ("ResizeObserver" in window) {
