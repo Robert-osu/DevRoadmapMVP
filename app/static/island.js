@@ -61,6 +61,8 @@
     rafId = requestAnimationFrame(frame);
   }
 
+  let dayNight = null;
+
   function render(time = 0, dt = 0) {
     if (!renderer || !scene || !camera) return;
     if (island && !drag && !reducedMotion.matches) {
@@ -68,11 +70,43 @@
     } else if (island) {
       island.rotation.y = yaw;
     }
+
+    if (dayNight) {
+      // One complete day lasts four minutes. Lighting and sky are interpolated,
+      // so there are no abrupt transitions between dawn, noon, dusk and night.
+      const phase = ((time / 240) % 1 + 1) % 1;
+      const daylight = (Math.cos(phase * Math.PI * 2) + 1) * .5;
+      const warm = Math.max(0, 1 - Math.abs(daylight - .48) / .28);
+      const night = 1 - daylight;
+      const sky = dayNight.colors.daySky.clone().lerp(dayNight.colors.nightSky, Math.pow(night, .92));
+      sky.lerp(dayNight.colors.dawnSky, warm * .34);
+      const horizon = dayNight.colors.dayHorizon.clone().lerp(dayNight.colors.nightHorizon, night);
+      horizon.lerp(dayNight.colors.dawnHorizon, warm * .72);
+      const skyHex = "#" + sky.getHexString();
+      const horizonHex = "#" + horizon.getHexString();
+      canvas.style.background = `radial-gradient(ellipse at 50% 68%, ${horizonHex} 0%, transparent 64%), linear-gradient(180deg, ${skyHex} 0%, ${horizonHex} 100%)`;
+
+      dayNight.hemi.color.copy(dayNight.colors.hemiDay).lerp(dayNight.colors.hemiNight, night);
+      dayNight.hemi.groundColor.copy(dayNight.colors.groundDay).lerp(dayNight.colors.groundNight, night);
+      dayNight.hemi.intensity = .62 + daylight * 1.28;
+      dayNight.sunLight.color.copy(dayNight.colors.sunDay).lerp(dayNight.colors.sunNight, night);
+      dayNight.sunLight.color.lerp(dayNight.colors.sunset, warm * .72);
+      dayNight.sunLight.intensity = .18 + daylight * 2.0;
+      dayNight.sunLight.position.set(-7 + Math.sin(phase * Math.PI * 2) * 5, 2 + daylight * 12, 7 + Math.cos(phase * Math.PI * 2) * 3);
+      dayNight.sunOrb.visible = daylight > .12;
+      dayNight.sunOrb.position.set(-8.7 + Math.sin(phase * Math.PI * 2) * 4, 1.0 + daylight * 5.2, -11);
+      dayNight.sunOrb.material.color.copy(dayNight.colors.sunOrbDay).lerp(dayNight.colors.sunOrbSet, warm);
+      dayNight.moon.visible = night > .38;
+      dayNight.moon.material.opacity = clamp((night - .25) * 1.5, 0, .82);
+      dayNight.moon.position.set(8.0 - Math.sin(phase * Math.PI * 2) * 2, 2.5 + night * 4.0, -10);
+      dayNight.cloudLight.color.copy(dayNight.colors.cloudDay).lerp(dayNight.colors.cloudNight, night * .72);
+    }
+
     clouds.forEach(({ root, origin, speed, phase }) => {
       root.position.x = origin.x + Math.sin(time * speed + phase) * .42;
       root.position.y = origin.y + Math.sin(time * speed * .8 + phase) * .10;
     });
-    pollen.forEach((particle, index) => {
+    pollen.forEach((particle) => {
       const phase = time * particle.speed + particle.phase;
       particle.mesh.position.set(
         particle.origin.x + Math.sin(phase) * .12,
@@ -115,10 +149,36 @@
       camera.position.set(13, 11, 15);
       camera.lookAt(0, .15, 0);
       updateCamera();
-      scene.add(new THREE.HemisphereLight(0xfff8e8, 0x8493a8, 2.0));
-      const sun = new THREE.DirectionalLight(0xfff0d4, 2.2);
+      const hemi = new THREE.HemisphereLight(0xfff8e8, 0x8493a8, 1.9);
+      scene.add(hemi);
+      const sun = new THREE.DirectionalLight(0xfff0d4, 2.0);
       sun.position.set(-7, 13, 9);
       scene.add(sun);
+      const cloudLight = new THREE.Color("#fffdf7");
+      dayNight = {
+        hemi,
+        sunLight: sun,
+        cloudLight,
+        colors: {
+          daySky: new THREE.Color("#83c7ed"),
+          nightSky: new THREE.Color("#101b3d"),
+          dayHorizon: new THREE.Color("#f5d9ad"),
+          nightHorizon: new THREE.Color("#27345a"),
+          dawnSky: new THREE.Color("#d78e9d"),
+          dawnHorizon: new THREE.Color("#f4a879"),
+          hemiDay: new THREE.Color("#fff8e8"),
+          hemiNight: new THREE.Color("#9aaedc"),
+          groundDay: new THREE.Color("#84936f"),
+          groundNight: new THREE.Color("#293653"),
+          sunDay: new THREE.Color("#fff0d4"),
+          sunNight: new THREE.Color("#9eafd9"),
+          sunset: new THREE.Color("#ff9b72"),
+          sunOrbDay: new THREE.Color("#ffe6a8"),
+          sunOrbSet: new THREE.Color("#ff9a72"),
+          cloudDay: new THREE.Color("#fffdf7"),
+          cloudNight: new THREE.Color("#9ba9c9")
+        }
+      };
 
       const random = (seed) => {
         let value = seed >>> 0;
@@ -133,6 +193,7 @@
       // Original Honeyblock Haven composition: clouds stay behind the island.
       const skyCloudMaterial = new THREE.MeshLambertMaterial({ color: "#fffdf7" });
       const cloudShadeMaterial = new THREE.MeshLambertMaterial({ color: "#e6f1e9" });
+      dayNight.cloudLight = skyCloudMaterial.color;
       const cloudGeometry = new THREE.BoxGeometry(1, 1, 1);
       const cloudSpecs = [
         [-7.35, 2.0, -2.9, 1.03],
@@ -166,6 +227,14 @@
       );
       sunOrb.position.set(-8.7, 5.6, -11);
       scene.add(sunOrb);
+      const moonMaterial = new THREE.MeshBasicMaterial({
+        color: "#dce7ff", transparent: true, opacity: 0, depthWrite: false
+      });
+      const moon = new THREE.Mesh(new THREE.SphereGeometry(.48, 12, 10), moonMaterial);
+      moon.position.set(8, 5, -10);
+      scene.add(moon);
+      dayNight.sunOrb = sunOrb;
+      dayNight.moon = moon;
 
       // Thirty-three quiet pollen motes, matching the source scene's atmosphere.
       const pollenGeometry = new THREE.SphereGeometry(.027, 5, 4);
