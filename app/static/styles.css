@@ -1315,3 +1315,54 @@ html { overflow-anchor: none; }
 @media (max-width: 380px) {
   .hero { --hero-reserved-height: 235px; }
 }
+
+
+/* Compact voxel island in the desktop sidebar. */
+.sidebar-island {
+  position: relative;
+  flex: 0 0 auto;
+  height: clamp(132px, 22vh, 190px);
+  min-height: 132px;
+  margin-top: auto;
+  overflow: hidden;
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at 50% 57%, rgba(255,255,255,.9), transparent 67%),
+    linear-gradient(180deg, #edf4ff 0%, #f5f7fc 68%, #eef2fa 100%);
+  isolation: isolate;
+}
+.sidebar-island canvas {
+  display: block;
+  width: 100%;
+  height: calc(100% - 17px);
+  touch-action: pan-y;
+  cursor: grab;
+}
+.sidebar-island canvas:active { cursor: grabbing; }
+.sidebar-island-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 5px;
+  color: #98a2b5;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-align: center;
+  pointer-events: none;
+}
+.sidebar-island.is-fallback::before {
+  content: "🏝️";
+  position: absolute;
+  inset: 0 0 12px;
+  display: grid;
+  place-items: center;
+  font-size: 76px;
+  filter: drop-shadow(0 10px 7px rgba(37,49,75,.18));
+}
+@media (max-width: 850px) {
+  .sidebar-island { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-island canvas { cursor: default; }
+}
