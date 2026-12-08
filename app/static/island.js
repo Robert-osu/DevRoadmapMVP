@@ -190,7 +190,6 @@
         if (!batches.has(color)) batches.set(color, []);
         batches.get(color).push({ x, y, z, sx, sy, sz });
       };
-      const pick = (items) => items[Math.floor(rand() * items.length)];
       const grass = ["#78a94f", "#83b65a", "#91bd64", "#6d9d49", "#86b45a"];
       const dirt = ["#a8754e", "#b68155", "#986944", "#c08a5b"];
       const rock = ["#827d7b", "#928985", "#77757a", "#a29a91"];
