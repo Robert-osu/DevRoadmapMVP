@@ -151,17 +151,17 @@
         clouds.push({ root, origin: { x: spec.x, y: spec.y }, speed: spec.speed, phase: spec.phase });
       }
 
-      const sun = new THREE.Mesh(
+      const sunOrb = new THREE.Mesh(
         new THREE.SphereGeometry(.72, 16, 12),
         new THREE.MeshBasicMaterial({ color: "#ffe7a8" })
       );
-      sun.position.set(-8.5, 7.0, -13);
-      scene.add(sun);
+      sunOrb.position.set(-8.5, 7.0, -13);
+      scene.add(sunOrb);
       const sunGlow = new THREE.Mesh(
         new THREE.SphereGeometry(1.12, 16, 12),
         new THREE.MeshBasicMaterial({ color: "#ffe8b5", transparent: true, opacity: .16, depthWrite: false })
       );
-      sunGlow.position.copy(sun.position);
+      sunGlow.position.copy(sunOrb.position);
       scene.add(sunGlow);
 
       // A few drifting pollen motes add depth without expensive particle effects.
