@@ -14,6 +14,7 @@
   const originalNextSibling = canvas.nextSibling;
   let activeViewport = holder;
   let zoomOverlay = null;
+  let zoomStepButton = null;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let renderer;
   let scene;
@@ -368,6 +369,10 @@
       }
     });
     if (robot) {
+      if (zoomStepButton) {
+        zoomStepButton.disabled = robot.walking || robot.falling;
+        zoomStepButton.textContent = robot.falling ? "Робот падает…" : robot.walking ? "Шаг выполняется…" : "Сделать шаг";
+      }
       if (robot.mixer && !reducedMotion.matches) robot.mixer.update(dt);
       if (robot.walking && !robot.falling) {
         const dx = robot.target.x - robot.root.position.x;
@@ -1032,7 +1037,15 @@
     closeButton.type = "button";
     closeButton.setAttribute("aria-label", "Закрыть увеличенный остров");
     // The close icon is drawn once by the CSS pseudo-elements.
-    zoomOverlay.append(closeButton);
+    zoomStepButton = document.createElement("button");
+    zoomStepButton.className = "island-zoom-step";
+    zoomStepButton.type = "button";
+    zoomStepButton.textContent = "Сделать шаг";
+    zoomStepButton.disabled = true;
+    zoomStepButton.addEventListener("click", () => {
+      if (window.DevRoadmapRobot) window.DevRoadmapRobot.stepForward();
+    });
+    zoomOverlay.append(closeButton, zoomStepButton);
     document.body.append(zoomOverlay);
     if ("ResizeObserver" in window) new ResizeObserver(resize).observe(zoomOverlay);
     closeButton.addEventListener("click", closeZoom);
