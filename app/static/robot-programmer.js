@@ -10,6 +10,18 @@
   const nodes = [startNode, moveNode];
   let dragState = null;
 
+  const runButton = document.getElementById("programmer-run-step");
+  const status = document.getElementById("programmer-run-status");
+  runButton?.addEventListener("click", () => {
+    const robot = window.DevRoadmapRobot;
+    if (!robot) {
+      status.textContent = "Робот ещё загружается";
+      return;
+    }
+    const started = robot.stepForward();
+    status.textContent = started ? "Шаг выполняется…" : "Впереди нет свободной клетки";
+  });
+
   function updateConnection() {
     const bounds = workspace.getBoundingClientRect();
     const start = startNode.querySelector(".program-node-port-output").getBoundingClientRect();
