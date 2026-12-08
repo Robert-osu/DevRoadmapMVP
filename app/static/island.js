@@ -367,93 +367,10 @@
         pet.switchAnimation("walk");
       }
     });
-    if (robot) {
-      if (robot.mixer && !reducedMotion.matches) robot.mixer.update(dt);
-      if (!reducedMotion.matches) {
-        robot.stateTime -= dt;
-        if (robot.falling) {
-          robot.fallVelocity += 9.8 * dt;
-          robot.root.position.y -= robot.fallVelocity * dt;
-          if (robot.root.position.y < -8) {
-            robot.root.position.set(0, .02, 0);
-            robot.gridX = 0;
-            robot.gridZ = 0;
-            robot.target = { x: 0, z: 0 };
-            robot.path = [];
-            robot.falling = false;
-            robot.fallVelocity = 0;
-            robot.walking = false;
-            robot.moveSpeed = 0;
-            robot.stateTime = 1.8;
-            robot.switchAnimation("idle");
-            saveRobotPosition(true);
-          }
-        } else if (robot.walking) {
-          const dx = robot.target.x - robot.root.position.x;
-          const dz = robot.target.z - robot.root.position.z;
-          const distance = Math.hypot(dx, dz);
-          if (distance < .045) {
-            robot.root.position.x = robot.target.x;
-            robot.root.position.z = robot.target.z;
-            if (robot.target.fall) {
-              robot.walking = false;
-              robot.falling = true;
-              robot.fallVelocity = 0;
-              robot.path = [];
-              robot.switchAnimation("idle");
-            } else if (robot.path && robot.path.length) {
-              const next = robot.path.shift();
-              robot.gridX = next.x;
-              robot.gridZ = next.z;
-              robot.target = { x: next.x, z: next.z, fall: Boolean(next.fall) };
-            } else {
-              robot.walking = false;
-              robot.moveSpeed = 0;
-              robot.stateTime = 1.4 + robot.random() * 2.2;
-              robot.switchAnimation("idle");
-            }
-          } else {
-            const desiredSpeed = Math.min(robot.speed, Math.sqrt(distance) * 1.15);
-            robot.moveSpeed += (desiredSpeed - robot.moveSpeed) * (1 - Math.exp(-dt * 3.8));
-            const step = Math.min(distance, robot.moveSpeed * dt);
-            robot.root.position.x += dx / distance * step;
-            robot.root.position.z += dz / distance * step;
-            const targetRotation = Math.atan2(dx, dz);
-            const angleDelta = Math.atan2(
-              Math.sin(targetRotation - robot.root.rotation.y),
-              Math.cos(targetRotation - robot.root.rotation.y)
-            );
-            robot.root.rotation.y += angleDelta * (1 - Math.exp(-dt * 7));
-          }
-        } else if (robot.stateTime <= 0 && robotWalkableCells.length) {
-          const shouldWalkOffEdge = robotEdgeTargets.length && robot.random() < .24;
-          let path = [];
-          if (shouldWalkOffEdge) {
-            const edge = robotEdgeTargets[Math.floor(robot.random() * robotEdgeTargets.length)];
-            path = findRobotPath(robot.gridX, robot.gridZ, edge.fromX, edge.fromZ);
-            if (path.length || (robot.gridX === edge.fromX && robot.gridZ === edge.fromZ)) {
-              path.push({ x: edge.x, z: edge.z, fall: true });
-            }
-          } else {
-            const destinations = robotWalkableCells.filter(({ x, z }) =>
-              x !== robot.gridX || z !== robot.gridZ
-            );
-            const destination = destinations[Math.floor(robot.random() * destinations.length)];
-            if (destination) path = findRobotPath(robot.gridX, robot.gridZ, destination.x, destination.z);
-          }
-          if (path.length) {
-            robot.path = path;
-            const next = robot.path.shift();
-            robot.gridX = next.x;
-            robot.gridZ = next.z;
-            robot.target = { x: next.x, z: next.z, fall: Boolean(next.fall) };
-            robot.walking = true;
-            robot.switchAnimation("walk");
-          } else {
-            robot.stateTime = .4;
-          }
-        }
-      }
+    if (robot && robot.mixer && !reducedMotion.matches) {
+      // Robot movement is controlled exclusively by the visual programmer.
+      // Keep the animation mixer running while the robot is stationary.
+      robot.mixer.update(dt);
     }
     savePetPositions();
     saveRobotPosition();
