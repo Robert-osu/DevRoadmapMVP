@@ -130,63 +130,56 @@
       const rand = random(1758);
       const pick = (items) => items[Math.floor(rand() * items.length)];
 
-      // Soft, layered sky: drifting voxel clouds and a warm distant sun.
-      const skyCloudMaterial = new THREE.MeshLambertMaterial({ color: "#fffdf5" });
-      const cloudShadeMaterial = new THREE.MeshLambertMaterial({ color: "#e3eee9" });
+      // Original Honeyblock Haven composition: clouds stay behind the island.
+      const skyCloudMaterial = new THREE.MeshLambertMaterial({ color: "#fffdf7" });
+      const cloudShadeMaterial = new THREE.MeshLambertMaterial({ color: "#e6f1e9" });
       const cloudGeometry = new THREE.BoxGeometry(1, 1, 1);
       const cloudSpecs = [
-        { x: -8.0, y: 3.5, z: -5.5, scale: 1.05, speed: .10, phase: .2 },
-        { x: -4.7, y: 5.1, z: -8.0, scale: .72, speed: .07, phase: 2.1 },
-        { x: 5.9, y: 4.2, z: -7.0, scale: 1.0, speed: .09, phase: 4.2 },
-        { x: 9.0, y: 2.7, z: -3.8, scale: .68, speed: .08, phase: 1.4 },
-        { x: 1.8, y: 5.9, z: -11.0, scale: .55, speed: .06, phase: 3.4 }
+        [-7.35, 2.0, -2.9, 1.03],
+        [-1.4, 3.6, -8.3, .68],
+        [5.6, 2.9, -4.6, 1.03],
+        [-9.6, 1.4, 2.9, .65],
+        [9.3, 1.2, 1.3, .67]
       ];
-      for (const spec of cloudSpecs) {
+      cloudSpecs.forEach(([x, y, z, scale], index) => {
         const root = new THREE.Group();
-        root.position.set(spec.x, spec.y, spec.z);
-        root.scale.setScalar(spec.scale);
-        const puff = (x, y, z, sx, sy, sz, shade = false) => {
+        root.position.set(x, y, z);
+        root.scale.setScalar(scale);
+        const puff = (px, py, pz, sx, sy, sz, shade = false) => {
           const mesh = new THREE.Mesh(cloudGeometry, shade ? cloudShadeMaterial : skyCloudMaterial);
-          mesh.position.set(x, y, z);
+          mesh.position.set(px, py, pz);
           mesh.scale.set(sx, sy, sz);
           root.add(mesh);
         };
-        puff(0, 0, 0, 2.15, .34, .82, true);
-        puff(-.35, .16, 0, 1.55, .48, .78);
-        puff(-.82, .04, .02, .92, .43, .75);
-        puff(.62, .10, .04, 1.08, .39, .72);
-        puff(-.10, .43, -.04, .88, .48, .72);
-        puff(.62, .34, -.02, .70, .38, .66);
+        puff(0, 0, 0, 2.0, .28, .78, true);
+        puff(-.48, .14, 0, 1.22, .48, .72);
+        puff(.35, .19, -.02, 1.25, .54, .76);
+        puff(.92, .08, .02, .92, .38, .68);
+        puff(-.08, .43, -.04, .82, .46, .68);
         scene.add(root);
-        clouds.push({ root, origin: { x: spec.x, y: spec.y }, speed: spec.speed, phase: spec.phase });
-      }
+        clouds.push({ root, origin: { x, y }, speed: .045 + index * .009, phase: index * 1.17 });
+      });
 
       const sunOrb = new THREE.Mesh(
-        new THREE.SphereGeometry(.72, 16, 12),
-        new THREE.MeshBasicMaterial({ color: "#ffe7a8" })
+        new THREE.SphereGeometry(.62, 12, 10),
+        new THREE.MeshBasicMaterial({ color: "#ffe6a8" })
       );
-      sunOrb.position.set(-8.5, 7.0, -13);
+      sunOrb.position.set(-8.7, 5.6, -11);
       scene.add(sunOrb);
-      const sunGlow = new THREE.Mesh(
-        new THREE.SphereGeometry(1.12, 16, 12),
-        new THREE.MeshBasicMaterial({ color: "#ffe8b5", transparent: true, opacity: .16, depthWrite: false })
-      );
-      sunGlow.position.copy(sunOrb.position);
-      scene.add(sunGlow);
 
-      // A few drifting pollen motes add depth without expensive particle effects.
-      const pollenGeometry = new THREE.SphereGeometry(.035, 6, 5);
-      const pollenMaterial = new THREE.MeshBasicMaterial({ color: "#ffe6a0", transparent: true, opacity: .8 });
-      for (let i = 0; i < 14; i++) {
+      // Thirty-three quiet pollen motes, matching the source scene's atmosphere.
+      const pollenGeometry = new THREE.SphereGeometry(.027, 5, 4);
+      const pollenMaterial = new THREE.MeshBasicMaterial({ color: "#ffe6a0", transparent: true, opacity: .76 });
+      for (let i = 0; i < 33; i++) {
         const origin = {
-          x: (rand() - .5) * 10,
-          y: .65 + rand() * 2.8,
-          z: (rand() - .5) * 7
+          x: (rand() - .5) * 11.5,
+          y: .25 + rand() * 3.2,
+          z: (rand() - .5) * 8.5
         };
         const mesh = new THREE.Mesh(pollenGeometry, pollenMaterial);
         mesh.position.set(origin.x, origin.y, origin.z);
         scene.add(mesh);
-        pollen.push({ mesh, origin, speed: .22 + rand() * .24, phase: rand() * Math.PI * 2 });
+        pollen.push({ mesh, origin, speed: .12 + rand() * .18, phase: rand() * Math.PI * 2 });
       }
 
       island = new THREE.Group();
@@ -197,98 +190,153 @@
         if (!batches.has(color)) batches.set(color, []);
         batches.get(color).push({ x, y, z, sx, sy, sz });
       };
-      const grass = ["#70a94e", "#80b65a", "#92bd63", "#6d9f49"];
-      const dirt = ["#a66f49", "#b77d51", "#986744", "#c18a5b"];
-      const rock = ["#827c80", "#938b8a", "#716f78", "#a29a94"];
-      const inside = (x, z, scale = 1) => (x / 5.25) ** 2 + (z / 4.15) ** 2 < scale;
+      const pick = (items) => items[Math.floor(rand() * items.length)];
+      const grass = ["#78a94f", "#83b65a", "#91bd64", "#6d9d49", "#86b45a"];
+      const dirt = ["#a8754e", "#b68155", "#986944", "#c08a5b"];
+      const rock = ["#827d7b", "#928985", "#77757a", "#a29a91"];
+      const inside = (x, z, scale = 1) => x * x + (z * 1.15) ** 2 < 52 * scale;
 
-      for (let x = -5; x <= 5; x++) {
-        for (let z = -4; z <= 4; z++) {
-          if (!inside(x, z, 1.08)) continue;
-          const edge = !inside(x + 1, z) || !inside(x - 1, z) || !inside(x, z + 1) || !inside(x, z - 1);
-          const top = .12 + (rand() - .5) * .07;
-          addVoxel(pick(grass), x, top, z, .98, .42, .98);
-          addVoxel(pick(dirt), x, -.34, z, .98, .48, .98);
-          addVoxel(pick(rock), x, -.79, z, .98, .46, .98);
-          if (!edge && rand() > .23) addVoxel(pick(rock), x, -1.19, z, .96, .38, .96);
-          if (edge && rand() > .45) {
-            addVoxel(pick(grass), x, -.57, z, .98, .10, .98);
+      // Broad oval island with a visible, irregular layered underside.
+      for (let x = -6; x <= 6; x++) {
+        for (let z = -5; z <= 5; z++) {
+          if (!inside(x, z)) continue;
+          const edge = !inside(x + 1, z) || !inside(x - 1, z) ||
+            !inside(x, z + 1) || !inside(x, z - 1);
+          const top = -.20 + (rand() - .5) * .045;
+          addVoxel(pick(grass), x, top, z, .98, .24, .98);
+          addVoxel(pick(dirt), x, -.69, z, .98, .72, .98);
+          addVoxel(pick(rock), x, -1.32, z, .98, .56, .98);
+          if (!edge && rand() > .18) addVoxel(pick(rock), x, -1.83, z, .96, .48, .96);
+          if (!edge && rand() > .58) addVoxel(pick(rock), x, -2.27, z, .94, .40, .94);
+          if (edge && rand() > .42) {
+            addVoxel(pick(dirt), x, -.49, z, .98, .12, .98);
           }
         }
       }
 
-      // A small stepped pond on the right side of the meadow.
-      for (const [x, z] of [[2, 1], [2, 2], [3, 0], [3, 1], [3, 2], [4, 1]]) {
-        addVoxel("#b6a978", x, -.005, z, .98, .16, .98);
-        addVoxel(pick(["#55b9b7", "#69c9c1", "#72d3c4"]), x, .095, z, .94, .10, .94);
-      }
-      for (const [x, z] of [[2.2, 1.9], [3.6, .7]]) {
-        addVoxel("#4f966b", x, .17, z, .38, .06, .28);
-        addVoxel("#f3a4b7", x, .22, z, .13, .07, .13);
-      }
+      // Winding ochre path, embedded in the grass rather than floating on top.
+      const pathCells = [
+        [-5, 1], [-4, 1], [-3, 1], [-2, 1], [-1, 0], [0, 0],
+        [1, -1], [2, -1], [3, -2], [3, -3], [2, -4], [1, -4],
+        [-1, -3], [-2, -3], [-3, -2], [-4, -2]
+      ];
+      pathCells.forEach(([x, z], i) => {
+        addVoxel(i % 3 ? "#b99168" : "#c5a078", x, -.065, z, .96, .12, .96);
+        if (i % 4 === 0) addVoxel("#d4b38a", x - .18, .012, z + .13, .22, .035, .18);
+      });
 
-      function tree(x, z, scale, canopy) {
+      // Original pond footprint with a stepped bank and a small waterfall.
+      const pondCells = [[3, 2], [3, 3], [4, 1], [4, 2], [4, 3], [4, 4], [5, 1], [5, 2], [5, 3], [6, 2]];
+      pondCells.forEach(([x, z], i) => {
+        addVoxel("#b6a982", x, -.055, z, .98, .17, .98);
+        addVoxel(i % 3 ? "#62c4bd" : "#76d0c5", x, .035, z, .91, .10, .91);
+      });
+      addVoxel("#69c9c1", 6.05, -.35, 2.0, .13, .62, .78);
+      addVoxel("#8bd9cd", 6.10, -.68, 2.0, .14, .18, .82);
+      [[3, 1], [5, 3]].forEach(([x, z]) => {
+        addVoxel("#4d9561", x, .10, z, .38, .07, .32);
+        addVoxel("#f2a6b5", x, .18, z, .12, .08, .12);
+      });
+
+      function tree(x, z, scale, leaves) {
         const v = (color, dx, y, dz, sx, sy, sz) =>
-          addVoxel(color, x + dx * scale, y * scale, z + dz * scale, sx * scale, sy * scale, sz * scale);
-        v("#79553a", 0, .85, 0, .52, 1.7, .52);
-        v("#9b7048", .13, .9, .27, .13, 1.4, .05);
-        v(canopy[1], 0, 1.75, 0, 1.8, .58, 1.65);
-        v(canopy[0], -.38, 2.13, .04, 1.65, .72, 1.62);
-        v(canopy[0], .42, 2.3, -.28, 1.7, .72, 1.55);
-        v(canopy[2], -.04, 2.58, -.1, 1.28, .5, 1.22);
-        v(canopy[1], .15, 2.86, -.25, .82, .25, .78);
-        for (let i = 0; i < 5; i++) {
-          const dx = (rand() - .5) * 1.5;
-          v(pick(canopy), dx, 1.8 + rand() * .65, .65, .15, .13, .04);
+          addVoxel(color, x + dx * scale, -.02 + y * scale, z + dz * scale,
+            sx * scale, sy * scale, sz * scale);
+        v("#79553a", 0, .92, 0, .48, 1.82, .48);
+        v("#956b43", .12, .90, .25, .12, 1.52, .06);
+        v("#765039", -.28, .82, -.18, .30, .12, .30);
+        v(leaves[1], 0, 1.77, 0, 1.85, .62, 1.72);
+        v(leaves[0], -.42, 2.12, .02, 1.62, .72, 1.58);
+        v(leaves[0], .40, 2.24, -.25, 1.72, .72, 1.58);
+        v(leaves[2], -.06, 2.57, -.12, 1.35, .54, 1.30);
+        v(leaves[1], .17, 2.88, -.22, .92, .34, .90);
+        v(leaves[0], -.62, 1.82, -.18, .62, .48, .66);
+        v(leaves[2], .64, 1.88, .08, .66, .48, .68);
+        for (let i = 0; i < 7; i++) {
+          const dx = (rand() - .5) * 1.65;
+          const dz = (rand() - .5) * 1.45;
+          v(pick(leaves), dx, 1.65 + rand() * .9, dz, .18, .16, .18);
         }
       }
-      tree(1.2, -2.65, .9, ["#57975a", "#75ac5d", "#3f8250"]);
-      tree(4.1, -1.9, .67, ["#6aa45c", "#8cba67", "#4b8d50"]);
+      tree(1.45, -3.55, 1.27, ["#57975a", "#75ac5d", "#3f8250"]);
+      tree(4.68, -2.57, .86, ["#6aa45c", "#8cba67", "#4b8d50"]);
 
-      function flower(x, z, petal) {
-        addVoxel("#4c8750", x, .35, z, .07, .56, .07);
-        addVoxel("#78a956", x - .09, .37, z, .16, .06, .08);
+      function flower(x, z, petal, scale = 1) {
+        addVoxel("#4c8750", x, -.005 + .28 * scale, z, .065 * scale, .50 * scale, .065 * scale);
+        addVoxel("#78a956", x - .09 * scale, .02 + .29 * scale, z, .16 * scale, .055 * scale, .08 * scale);
         for (const [dx, dz] of [[.13, 0], [-.13, 0], [0, .13], [0, -.13]]) {
-          addVoxel(petal, x + dx, .67, z + dz, .16, .10, .16);
+          addVoxel(petal, x + dx * scale, .10 + .57 * scale, z + dz * scale,
+            .15 * scale, .095 * scale, .15 * scale);
         }
-        addVoxel("#ffe18b", x, .74, z, .11, .07, .11);
-      }
-      [[-4, 1, "#f2a2b5"], [-3, 2, "#fff0d2"], [-1, 3, "#e5b5e7"],
-       [0, -1, "#f5c875"], [1, 2, "#f3a2b8"], [4, -2, "#fff0d2"],
-       [-4, -1, "#f5c875"]].forEach(([x, z, color]) => flower(x, z, color));
-
-      // Fuller meadow: little flowering patches, shrubs and a stepping-stone path.
-      [[-3.5, .1, "#f3a2b8"], [-2.6, -.8, "#fff0d2"], [-1.7, 2.4, "#e5b5e7"],
-       [.1, 3.45, "#f5c875"], [2.0, -2.5, "#f3a2b8"], [3.8, -1.1, "#fff0d2"],
-       [-4.4, 2.0, "#fff0d2"], [-.6, -3.0, "#f3a2b8"]]
-        .forEach(([x, z, color]) => flower(x, z, color));
-      for (const [x, z, scale] of [[-2.5, -2.7, .72], [-4.1, .3, .58], [.3, 2.7, .52]]) {
-        addVoxel("#548e4c", x, .39, z, .72 * scale, .48 * scale, .68 * scale);
-        addVoxel("#77ad58", x - .24 * scale, .58 * scale, z + .06, .48 * scale, .42 * scale, .48 * scale);
-        addVoxel("#8fbd65", x + .22 * scale, .55 * scale, z - .12, .46 * scale, .38 * scale, .44 * scale);
-      }
-      for (const [x, z] of [[-2.8, -3.4], [-2.2, -3.15], [-1.6, -2.9], [-1.0, -2.65]]) {
-        addVoxel("#b6a28a", x, .36, z, .42, .12, .32);
-        addVoxel("#d0b99a", x - .03, .43, z - .02, .29, .06, .22);
-      }
-      for (let i = 0; i < 16; i++) {
-        const x = (rand() - .5) * 9.2;
-        const z = (rand() - .5) * 6.8;
-        if (!inside(x, z, .88)) continue;
-        addVoxel(i % 3 ? "#78ad55" : "#8cbd62", x, .39 + rand() * .05, z, .07, .24 + rand() * .18, .07);
+        addVoxel("#ffe18b", x, .14 + .62 * scale, z, .105 * scale, .07 * scale, .105 * scale);
       }
 
-      // Tiny wooden hive and a short fence to give the island a lived-in feel.
-      const structure = (color, x, y, z, sx, sy, sz) => addVoxel(color, x, y, z, sx, sy, sz);
-      structure("#8b5e3d", -3.45, .25, -2.3, .9, .2, .8);
-      structure("#e4a34a", -3.45, .55, -2.3, .78, .42, .7);
-      structure("#bd793e", -3.45, .78, -2.3, .9, .12, .8);
-      structure("#f2c46c", -3.45, .91, -2.3, .72, .14, .62);
-      structure("#674334", -3.45, .53, -1.92, .2, .09, .04);
-      for (let i = 0; i < 4; i++) {
-        addVoxel("#a8784c", -2.5 + i * .48, .32, -3.65, .13, .62, .13);
+      // Low shrubs and scattered meadow tufts.
+      for (const [x, z, scale] of [[-3.8, .2, .7], [-4.2, 2.2, .55], [.0, 3.7, .62], [2.5, -1.2, .55], [-.8, -4.0, .58]]) {
+        addVoxel("#548e4c", x, .015, z, .72 * scale, .40 * scale, .68 * scale);
+        addVoxel("#77ad58", x - .23 * scale, .22 * scale, z + .06, .48 * scale, .38 * scale, .48 * scale);
+        addVoxel("#8fbd65", x + .22 * scale, .20 * scale, z - .12, .46 * scale, .34 * scale, .44 * scale);
       }
-      addVoxel("#c08d5a", -1.78, .52, -3.65, 1.55, .10, .10);
+      for (let i = 0; i < 22; i++) {
+        const x = (rand() - .5) * 10.5;
+        const z = (rand() - .5) * 8.2;
+        if (!inside(x, z, .90)) continue;
+        addVoxel(i % 3 ? "#78ad55" : "#8cbd62", x, .02 + rand() * .03, z,
+          .065, .18 + rand() * .17, .065);
+      }
+
+      // Small stepping stones and mushrooms from the original meadow.
+      for (const [x, z] of [[-2.8, -3.4], [-2.2, -3.15], [-1.6, -2.9], [-1.0, -2.65], [-.4, -2.4]]) {
+        addVoxel("#aa9b89", x, -.005, z, .40, .12, .30);
+        addVoxel("#d0b99a", x - .03, .065, z - .02, .27, .055, .20);
+      }
+      function mushroom(x, z, cap) {
+        addVoxel("#eee0c7", x, .16, z, .13, .32, .13);
+        addVoxel(cap, x, .36, z, .42, .16, .40);
+        addVoxel("#fff0d8", x - .10, .34, z - .08, .07, .055, .07);
+      }
+      mushroom(-4.43, 1.33, "#d77d68");
+      mushroom(-4.68, 1.65, "#e4a16e");
+      mushroom(2.58, -2.8, "#c97d69");
+      mushroom(2.94, -2.76, "#e3a16c");
+
+      // Four distinct little wooden hives, with roofs and dark entrances.
+      function hive(x, z, scale, bodyColor, roofColor) {
+        const y = .02;
+        addVoxel("#79543a", x, y + .13 * scale, z, .78 * scale, .22 * scale, .72 * scale);
+        addVoxel(bodyColor, x, y + .48 * scale, z, .70 * scale, .52 * scale, .66 * scale);
+        addVoxel(roofColor, x, y + .79 * scale, z, .88 * scale, .16 * scale, .82 * scale);
+        addVoxel("#f0c879", x, y + .91 * scale, z, .64 * scale, .12 * scale, .60 * scale);
+        addVoxel("#5a3b2d", x, y + .40 * scale, z + .337 * scale, .19 * scale, .10 * scale, .035);
+        addVoxel("#e9bd72", x - .27 * scale, y + .47 * scale, z + .344 * scale, .07 * scale, .05 * scale, .025);
+      }
+      hive(-2.9, -2.15, 1.16, "#d99a43", "#a96b36");
+      hive(-4.82, -1.75, .80, "#d78b58", "#9b6541");
+      hive(-4.55, -3.1, .89, "#b69acb", "#806b9e");
+      hive(-1.13, -3.4, .84, "#9bbb71", "#6f9455");
+
+      // Two short split-rail fences, kept behind the trees and hives.
+      function fence(x, z, count) {
+        for (let i = 0; i < count; i++) {
+          const px = x + i * .48;
+          addVoxel("#79563c", px, .25, z, .12, .52, .12);
+          addVoxel("#b58a5e", px, .49, z, .14, .08, .14);
+        }
+        addVoxel("#a8794e", x + (count - 1) * .24, .31, z, count * .48, .09, .10);
+        addVoxel("#8f6848", x + (count - 1) * .24, .12, z, count * .48, .08, .10);
+      }
+      fence(-3.4, -4.23, 3);
+      fence(2.95, -3.65, 2);
+
+      // Flowers in small, irregular groups instead of a uniform grid.
+      [
+        [-4.6, -0.2, "#f2a2b5"], [-4.2, .8, "#fff0d2"], [-3.8, 2.6, "#e5b5e7"],
+        [-2.6, 2.9, "#f5c875"], [-1.8, 1.8, "#f3a2b8"], [-.6, 3.6, "#fff0d2"],
+        [.2, 2.4, "#e5b5e7"], [1.0, 1.3, "#f5c875"], [1.8, .4, "#f3a2b8"],
+        [2.0, -1.8, "#fff0d2"], [3.2, -1.1, "#e5b5e7"], [4.2, -.2, "#f5c875"],
+        [-3.6, -1.0, "#fff0d2"], [-2.2, -.4, "#f3a2b8"], [-.8, -1.7, "#e5b5e7"],
+        [.0, -2.7, "#f5c875"], [1.1, -3.8, "#f3a2b8"], [4.8, 2.8, "#fff0d2"]
+      ].forEach(([x, z, color], i) => flower(x, z, color, i % 4 === 0 ? .82 : .68));
 
       // Batch all static blocks by material: hundreds of blocks, only a few draw calls.
       const transform = new THREE.Object3D();
