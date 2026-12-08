@@ -21,6 +21,7 @@
   let island;
   let bees = [];
   let pets = [];
+  let robotMixer = null;
   let clouds = [];
   let pollen = [];
   let rafId = 0;
@@ -283,6 +284,7 @@
         pet.switchAnimation("walk");
       }
     });
+    if (robotMixer && !reducedMotion.matches) robotMixer.update(dt);
     savePetPositions();
     bees.forEach((bee, index) => {
       const phase = time * (index ? 0.82 : 1.05) + index * 2.4;
@@ -655,21 +657,12 @@
       // itself from being initialized and rendered.
       import("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js")
         .then(({ GLTFLoader }) => {
-          if (!disposed && island) loadPets(THREE, GLTFLoader);
+          if (disposed || !island) return;
+          loadPets(THREE, GLTFLoader);
+          loadRobot(THREE, GLTFLoader);
         })
         .catch((error) => {
-          console.warn("Island pets could not be initialized:", error);
-        });
-
-      Promise.all([
-        import("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/MTLLoader.js"),
-        import("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/OBJLoader.js")
-      ])
-        .then(([{ MTLLoader }, { OBJLoader }]) => {
-          if (!disposed && island) loadRobots(THREE, MTLLoader, OBJLoader);
-        })
-        .catch((error) => {
-          console.warn("Island robots could not be initialized:", error);
+          console.warn("Island GLB models could not be initialized:", error);
         });
     } catch (error) {
       console.warn("Sidebar island could not be initialized:", error);
@@ -756,50 +749,36 @@
   }
 
 
-  function loadRobots(THREE, MTLLoader, OBJLoader) {
-    const basePath = "/static/assets/pets/Package/";
-    const specs = [
-      { name: "Arachnoid", file: "Arachnoid", x: -4.0, z: -.45, scale: .48, rotationY: Math.PI * .15 },
-      { name: "Mecha01", file: "Mecha01", x: 1.75, z: 3.45, scale: .43, rotationY: -Math.PI * .12 }
-    ];
+  async function loadRobot(THREE, GLTFLoader) {
+    try {
+      const loader = new GLTFLoader();
+      const gltf = await loader.loadAsync("/static/assets/pets/robot.glb");
+      if (disposed || !island) return;
 
-    specs.forEach(async (spec) => {
-      try {
-        const materialLoader = new MTLLoader();
-        materialLoader.setPath(basePath);
-        const materials = await materialLoader.loadAsync(`${spec.file}.mtl`);
-        materials.preload();
+      const root = new THREE.Group();
+      root.name = "Mech_00";
+      root.position.set(-4.0, .02, -.45);
+      root.scale.setScalar(.48);
+      root.add(gltf.scene);
+      island.add(root);
 
-        const objectLoader = new OBJLoader();
-        objectLoader.setMaterials(materials);
-        objectLoader.setPath(basePath);
-        const model = await objectLoader.loadAsync(`${spec.file}.obj`);
-        if (disposed || !island) return;
-
-        const root = new THREE.Group();
-        root.name = spec.name;
-        root.position.set(spec.x, .025, spec.z);
-        root.rotation.y = spec.rotationY;
-        root.scale.setScalar(spec.scale);
-        root.add(model);
-
-        model.traverse((node) => {
-          if (!node.isMesh || !node.material) return;
-          const modelMaterials = Array.isArray(node.material) ? node.material : [node.material];
-          modelMaterials.forEach((material) => {
-            if (!material.map) return;
-            material.map.magFilter = THREE.NearestFilter;
-            material.map.minFilter = THREE.NearestMipmapNearestFilter;
-            material.map.generateMipmaps = true;
-            material.map.needsUpdate = true;
-          });
-        });
-
-        island.add(root);
-      } catch (error) {
-        console.warn(`Could not load island robot "${spec.name}":`, error);
+      const mixer = new THREE.AnimationMixer(gltf.scene);
+      const idle = gltf.animations.find((clip) => clip.name === "Mech_Idle");
+      if (idle) {
+        robotMixer = mixer;
+        mixer.clipAction(idle).reset().play();
+      } else {
+        console.warn("Island robot loaded, but Mech_Idle animation was not found.");
       }
-    });
+
+      console.info("Island robot loaded:", {
+        name: "Mech_00",
+        animations: gltf.animations.map((clip) => clip.name),
+        idleAvailable: Boolean(idle)
+      });
+    } catch (error) {
+      console.warn("Could not load animated island robot:", error);
+    }
   }
 
   function updateCamera() {
