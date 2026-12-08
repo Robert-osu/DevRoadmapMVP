@@ -20,6 +20,7 @@
   let camera;
   let island;
   let bees = [];
+  let pets = [];
   let clouds = [];
   let pollen = [];
   let rafId = 0;
@@ -115,6 +116,36 @@
         particle.origin.z + Math.cos(phase) * .12
       );
     });
+    pets.forEach((pet) => {
+      if (pet.mixer && !reducedMotion.matches) pet.mixer.update(dt);
+      if (reducedMotion.matches) return;
+      pet.stateTime -= dt;
+      if (pet.walking) {
+        const dx = pet.target.x - pet.root.position.x;
+        const dz = pet.target.z - pet.root.position.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance < .10) {
+          pet.walking = false;
+          pet.stateTime = 2.5 + pet.random() * 4.5;
+          pet.switchAnimation("idle");
+        } else {
+          const step = Math.min(distance, pet.speed * dt);
+          pet.root.position.x += dx / distance * step;
+          pet.root.position.z += dz / distance * step;
+          pet.root.rotation.y = Math.atan2(-dx, -dz);
+        }
+      } else if (pet.stateTime <= 0) {
+        const angle = pet.random() * Math.PI * 2;
+        const radius = .55 + pet.random() * 1.25;
+        pet.target = {
+          x: clamp(pet.home.x + Math.cos(angle) * radius, -5.0, 5.0),
+          z: clamp(pet.home.z + Math.sin(angle) * radius, -4.0, 3.8)
+        };
+        pet.walking = true;
+        pet.stateTime = 1.5 + pet.random() * 2.5;
+        pet.switchAnimation("walk");
+      }
+    });
     bees.forEach((bee, index) => {
       const phase = time * (index ? 0.82 : 1.05) + index * 2.4;
       bee.root.position.set(
@@ -133,6 +164,7 @@
   async function init() {
     try {
       const THREE = await import("https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js");
+      const { GLTFLoader } = await import("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js");
       if (disposed || !canvas.isConnected) return;
 
       renderer = new THREE.WebGLRenderer({
@@ -472,6 +504,7 @@
       ];
 
       island.rotation.y = yaw;
+      loadPets(THREE, GLTFLoader);
       resize();
       startLoop();
       if (reducedMotion.matches) render(0);
@@ -480,6 +513,79 @@
       holder.classList.add("is-fallback");
       canvas.hidden = true;
     }
+  }
+
+
+  function loadPets(THREE, GLTFLoader) {
+    const loader = new GLTFLoader();
+    const specs = [
+      { name: "pug", file: "pug.glb", x: -2.65, z: 1.55, scale: .72, seed: 17 },
+      { name: "ginger cat", file: "ginger_cat.glb", x: .15, z: 2.75, scale: .72, seed: 29 },
+      { name: "frog", file: "frog.glb", x: 4.05, z: -.25, scale: .78, seed: 43 },
+      { name: "chick", file: "chick.glb", x: -2.45, z: 3.05, scale: .68, seed: 61 }
+    ];
+    const makeRandom = (seed) => {
+      let value = seed >>> 0;
+      return () => {
+        value = (Math.imul(1664525, value) + 1013904223) >>> 0;
+        return value / 4294967296;
+      };
+    };
+
+    specs.forEach(async (spec) => {
+      try {
+        const gltf = await loader.loadAsync(`/static/assets/pets/${spec.file}`);
+        if (disposed || !island) return;
+        const root = new THREE.Group();
+        root.position.set(spec.x, .015, spec.z);
+        root.scale.setScalar(spec.scale);
+        root.rotation.y = (spec.seed % 8) * Math.PI / 4;
+        root.add(gltf.scene);
+        island.add(root);
+
+        gltf.scene.traverse((node) => {
+          if (!node.isMesh || !node.material) return;
+          const materials = Array.isArray(node.material) ? node.material : [node.material];
+          materials.forEach((material) => {
+            if (!material.map) return;
+            material.map.magFilter = THREE.NearestFilter;
+            material.map.minFilter = THREE.NearestMipmapNearestFilter;
+            material.map.generateMipmaps = true;
+            material.map.needsUpdate = true;
+          });
+        });
+
+        const mixer = new THREE.AnimationMixer(gltf.scene);
+        const clips = Object.fromEntries(gltf.animations.map((clip) => [clip.name.toLowerCase(), clip]));
+        const actions = {};
+        ["idle", "walk"].forEach((name) => {
+          if (clips[name]) actions[name] = mixer.clipAction(clips[name]);
+        });
+        const pet = {
+          root,
+          mixer,
+          actions,
+          activeAction: null,
+          home: { x: spec.x, z: spec.z },
+          target: { x: spec.x, z: spec.z },
+          walking: false,
+          stateTime: 2 + (spec.seed % 5),
+          speed: .42 + (spec.seed % 4) * .07,
+          random: makeRandom(spec.seed),
+          switchAnimation(name) {
+            const next = this.actions[name];
+            if (!next || this.activeAction === next) return;
+            next.reset().fadeIn(.28).play();
+            if (this.activeAction) this.activeAction.fadeOut(.28);
+            this.activeAction = next;
+          }
+        };
+        pets.push(pet);
+        pet.switchAnimation("idle");
+      } catch (error) {
+        console.warn(`Could not load island pet "${spec.name}":`, error);
+      }
+    });
   }
 
   function updateCamera() {
