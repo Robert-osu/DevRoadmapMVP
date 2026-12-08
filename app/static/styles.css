@@ -1366,3 +1366,5 @@ html { overflow-anchor: none; }
 @media (prefers-reduced-motion: reduce) {
   .sidebar-island canvas { cursor: default; }
 }
+
+.sidebar-bottom { margin-top: 0; }
