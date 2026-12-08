@@ -24,6 +24,7 @@
   let pets = [];
   let robot = null;
   let robotWalkableCells = [];
+  let robotWaterCells = new Set();
   let robotEdgeTargets = [];
   let clouds = [];
   let pollen = [];
@@ -68,6 +69,33 @@
   let disposed = false;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function startRobotStep() {
+    if (!robot) return false;
+    const dx = Math.round(Math.sin(robot.root.rotation.y));
+    const dz = Math.round(Math.cos(robot.root.rotation.y));
+    const nextX = robot.gridX + dx;
+    const nextZ = robot.gridZ + dz;
+    const nextKey = String(nextX) + "," + String(nextZ);
+
+    // Water is a solid obstacle for the robot, not a fall trigger.
+    if (robotWaterCells.has(nextKey)) {
+      robot.stepsRemaining = 0;
+      robot.walking = false;
+      robot.moveSpeed = 0;
+      robot.target = { x: robot.gridX, z: robot.gridZ };
+      robot.lean.rotation.x = 0;
+      robot.switchAnimation("idle");
+      return false;
+    }
+
+    const canWalk = robotWalkableCells.some((cell) => cell.x === nextX && cell.z === nextZ);
+    robot.target = { x: nextX, z: nextZ, fall: !canWalk };
+    robot.walking = true;
+    robot.moveSpeed = 0;
+    robot.switchAnimation("walk");
+    return true;
+  }
 
   function findRobotPath(startX, startZ, goalX, goalZ) {
     const key = (x, z) => String(x) + "," + String(z);
@@ -378,15 +406,7 @@
         const command = robot.commandQueue.shift();
         if (command.type === "move") {
           robot.stepsRemaining = Math.max(1, Math.min(99, Math.floor(Number(command.count) || 1)));
-          const dx = Math.round(Math.sin(robot.root.rotation.y));
-          const dz = Math.round(Math.cos(robot.root.rotation.y));
-          const nextX = robot.gridX + dx;
-          const nextZ = robot.gridZ + dz;
-          const canWalk = robotWalkableCells.some((cell) => cell.x === nextX && cell.z === nextZ);
-          robot.target = { x: nextX, z: nextZ, fall: !canWalk };
-          robot.walking = true;
-          robot.moveSpeed = 0;
-          robot.switchAnimation("walk");
+          startRobotStep();
         } else if (command.type === "turn") {
           robot.turnStartRotation = robot.root.rotation.y;
           robot.turnDelta = command.direction === "left" ? Math.PI / 2 : -Math.PI / 2;
@@ -430,15 +450,7 @@
             robot.stepsRemaining = Math.max(0, robot.stepsRemaining - 1);
             saveRobotPosition(true);
             if (robot.stepsRemaining > 0) {
-              const dx = Math.round(Math.sin(robot.root.rotation.y));
-              const dz = Math.round(Math.cos(robot.root.rotation.y));
-              const nextX = robot.gridX + dx;
-              const nextZ = robot.gridZ + dz;
-              const canWalk = robotWalkableCells.some((cell) => cell.x === nextX && cell.z === nextZ);
-              robot.target = { x: nextX, z: nextZ, fall: !canWalk };
-              robot.walking = true;
-              robot.moveSpeed = 0;
-              robot.switchAnimation("walk");
+              startRobotStep();
             } else {
               robot.switchAnimation("idle");
             }
@@ -680,6 +692,7 @@
 
       // Original pond footprint with a stepped bank and a small waterfall.
       const pondCells = [[3, 2], [3, 3], [4, 1], [4, 2], [4, 3], [4, 4], [5, 1], [5, 2], [5, 3], [6, 2]];
+      robotWaterCells = new Set(pondCells.map(([x, z]) => String(x) + "," + String(z)));
       const blockedRobotCells = new Set([
         ...pondCells.map(([x, z]) => String(x) + "," + String(z)),
         "1,-4", "1,-3", "2,-4", "2,-3", "4,-3", "5,-3", "4,-2", "5,-2",
@@ -1036,19 +1049,8 @@
         runSteps(count = 1) {
           if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           const total = Math.max(1, Math.min(99, Math.floor(Number(count) || 1)));
-          const startStep = () => {
-            const dx = Math.round(Math.sin(robot.root.rotation.y));
-            const dz = Math.round(Math.cos(robot.root.rotation.y));
-            const nextX = robot.gridX + dx;
-            const nextZ = robot.gridZ + dz;
-            const canWalk = robotWalkableCells.some((cell) => cell.x === nextX && cell.z === nextZ);
-            robot.target = { x: nextX, z: nextZ, fall: !canWalk };
-            robot.walking = true;
-            robot.moveSpeed = 0;
-            robot.switchAnimation("walk");
-          };
           robot.stepsRemaining = total;
-          startStep();
+          startRobotStep();
           return true;
         },
         stepForward() {
