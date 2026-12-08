@@ -830,7 +830,7 @@
 
       robot = {
         root, mixer, actions, activeAction: null,
-        walking: false, moveSpeed: 0, speed: .48, stateTime: 1.8,
+        walking: false, moveSpeed: 0, speed: .96, stateTime: 1.8,
         random: makeRandom(9041),
         gridX: 1, gridZ: 1, previousGridX: -1, previousGridZ: -1,
         gridOrigin: { x: -4.0, z: -.45 },
