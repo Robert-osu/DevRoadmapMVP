@@ -1335,7 +1335,7 @@ html { overflow-anchor: none; }
   display: block;
   width: 100%;
   height: calc(100% - 17px);
-  touch-action: pan-y;
+  touch-action: none;
   cursor: grab;
 }
 .sidebar-island canvas:active { cursor: grabbing; }
