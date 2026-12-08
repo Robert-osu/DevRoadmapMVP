@@ -100,7 +100,7 @@
       dayNight.moon.visible = night > .38;
       dayNight.moon.material.opacity = clamp((night - .25) * 1.5, 0, .82);
       dayNight.moon.position.set(8.0 - Math.sin(phase * Math.PI * 2) * 2, 2.5 + night * 4.0, -10);
-      dayNight.cloudLight.color.copy(dayNight.colors.cloudDay).lerp(dayNight.colors.cloudNight, night * .72);
+      dayNight.cloudLight.copy(dayNight.colors.cloudDay).lerp(dayNight.colors.cloudNight, night * .72);
     }
 
     clouds.forEach(({ root, origin, speed, phase }) => {
