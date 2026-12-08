@@ -753,7 +753,7 @@
     closeButton.className = "island-zoom-close";
     closeButton.type = "button";
     closeButton.setAttribute("aria-label", "Закрыть увеличенный остров");
-    closeButton.textContent = "×";
+    // The close icon is drawn once by the CSS pseudo-elements.
     zoomOverlay.append(closeButton);
     document.body.append(zoomOverlay);
     if ("ResizeObserver" in window) new ResizeObserver(resize).observe(zoomOverlay);
