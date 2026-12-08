@@ -28,3 +28,7 @@
 
 .programmer-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .programmer-controls .primary-button{white-space:nowrap}
+
+.programmer-connections #programmer-connection-hit{fill:none;stroke:transparent;stroke-width:18;stroke-linecap:round;pointer-events:stroke;cursor:grab}
+.program-node-port{cursor:crosshair;touch-action:none}
+.programmer-controls .secondary-button{white-space:nowrap}
