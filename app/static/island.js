@@ -21,7 +21,7 @@
   let island;
   let bees = [];
   let pets = [];
-  let robotMixer = null;
+  let robot = null;
   let clouds = [];
   let pollen = [];
   let rafId = 0;
@@ -284,7 +284,58 @@
         pet.switchAnimation("walk");
       }
     });
-    if (robotMixer && !reducedMotion.matches) robotMixer.update(dt);
+    if (robot) {
+      if (robot.mixer && !reducedMotion.matches) robot.mixer.update(dt);
+      if (!reducedMotion.matches) {
+        robot.stateTime -= dt;
+        if (robot.walking) {
+          const dx = robot.target.x - robot.root.position.x;
+          const dz = robot.target.z - robot.root.position.z;
+          const distance = Math.hypot(dx, dz);
+          if (distance < .045) {
+            robot.root.position.x = robot.target.x;
+            robot.root.position.z = robot.target.z;
+            robot.walking = false;
+            robot.moveSpeed = 0;
+            robot.stateTime = 1.4 + robot.random() * 2.2;
+            robot.switchAnimation("idle");
+          } else {
+            const desiredSpeed = Math.min(robot.speed, Math.sqrt(distance) * 1.15);
+            robot.moveSpeed += (desiredSpeed - robot.moveSpeed) * (1 - Math.exp(-dt * 3.8));
+            const step = Math.min(distance, robot.moveSpeed * dt);
+            robot.root.position.x += dx / distance * step;
+            robot.root.position.z += dz / distance * step;
+            const targetRotation = Math.atan2(-dx, -dz);
+            const angleDelta = Math.atan2(
+              Math.sin(targetRotation - robot.root.rotation.y),
+              Math.cos(targetRotation - robot.root.rotation.y)
+            );
+            robot.root.rotation.y += angleDelta * (1 - Math.exp(-dt * 7));
+          }
+        } else if (robot.stateTime <= 0) {
+          const neighbours = [];
+          if (robot.gridX > 0) neighbours.push([robot.gridX - 1, robot.gridZ]);
+          if (robot.gridX < 2) neighbours.push([robot.gridX + 1, robot.gridZ]);
+          if (robot.gridZ > 0) neighbours.push([robot.gridX, robot.gridZ - 1]);
+          if (robot.gridZ < 2) neighbours.push([robot.gridX, robot.gridZ + 1]);
+          const choices = neighbours.filter(([x, z]) =>
+            x !== robot.previousGridX || z !== robot.previousGridZ
+          );
+          const pool = choices.length ? choices : neighbours;
+          const [nextX, nextZ] = pool[Math.floor(robot.random() * pool.length)];
+          robot.previousGridX = robot.gridX;
+          robot.previousGridZ = robot.gridZ;
+          robot.gridX = nextX;
+          robot.gridZ = nextZ;
+          robot.target = {
+            x: robot.gridOrigin.x + (nextX - 1) * robot.gridSpacing,
+            z: robot.gridOrigin.z + (nextZ - 1) * robot.gridSpacing
+          };
+          robot.walking = true;
+          robot.switchAnimation("walk");
+        }
+      }
+    }
     savePetPositions();
     bees.forEach((bee, index) => {
       const phase = time * (index ? 0.82 : 1.05) + index * 2.4;
@@ -763,19 +814,48 @@
       island.add(root);
 
       const mixer = new THREE.AnimationMixer(gltf.scene);
-      const idle = gltf.animations.find((clip) => clip.name === "Mech_Idle");
-      if (idle) {
-        robotMixer = mixer;
-        mixer.clipAction(idle).reset().play();
-      } else {
-        console.warn("Island robot loaded, but Mech_Idle animation was not found.");
-      }
+      const idle = gltf.animations.find((clip) => /idle/i.test(clip.name));
+      const walk = gltf.animations.find((clip) => /walk|walking|run|move/i.test(clip.name));
+      const actions = {
+        idle: idle ? mixer.clipAction(idle) : null,
+        walk: walk ? mixer.clipAction(walk) : null
+      };
+      const makeRandom = (seed) => {
+        let value = seed >>> 0;
+        return () => {
+          value = (Math.imul(1664525, value) + 1013904223) >>> 0;
+          return value / 4294967296;
+        };
+      };
+
+      robot = {
+        root, mixer, actions, activeAction: null,
+        walking: false, moveSpeed: 0, speed: .48, stateTime: 1.8,
+        random: makeRandom(9041),
+        gridX: 1, gridZ: 1, previousGridX: -1, previousGridZ: -1,
+        gridOrigin: { x: -4.0, z: -.45 },
+        gridSpacing: .72,
+        target: { x: -4.0, z: -.45 },
+        switchAnimation(name) {
+          const next = this.actions[name] || this.actions.idle;
+          if (!next || this.activeAction === next) return;
+          next.reset().fadeIn(.3).play();
+          if (this.activeAction) this.activeAction.fadeOut(.3);
+          this.activeAction = next;
+        }
+      };
+      robot.switchAnimation("idle");
 
       console.info("Island robot loaded:", {
         name: "Mech_00",
         animations: gltf.animations.map((clip) => clip.name),
-        idleAvailable: Boolean(idle)
+        idleAvailable: Boolean(idle),
+        walkAvailable: Boolean(walk),
+        roamingGrid: "3x3"
       });
+      if (!walk) {
+        console.warn("Island robot has no walk animation; movement will use its idle pose.");
+      }
     } catch (error) {
       console.warn("Could not load animated island robot:", error);
     }
