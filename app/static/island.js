@@ -61,7 +61,8 @@
     rafId = requestAnimationFrame(frame);
   }
 
-  let dayNight = null;\n  let dayCycleStart = 0;
+  let dayNight = null;
+  let dayCycleStart = 0;
 
   function render(time = 0, dt = 0) {
     if (!renderer || !scene || !camera) return;
