@@ -42,7 +42,9 @@
   function readSavedPetPositions() {
     try {
       const raw = localStorage.getItem(PET_POSITION_STORAGE_KEY);
-      return raw ? JSON.parse(raw) : {};
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
     } catch (error) {
       console.warn("Could not read saved island pet positions:", error);
       return {};
@@ -65,7 +67,8 @@
     if (!pets.length) return;
     const now = performance.now();
     if (!force && now - lastPetPositionSave < PET_POSITION_SAVE_INTERVAL) return;
-    const positions = {};
+    // Keep entries for pets whose models have not finished loading yet.
+    const positions = readSavedPetPositions();
     pets.forEach((pet) => {
       positions[pet.name] = {
         x: pet.root.position.x,
