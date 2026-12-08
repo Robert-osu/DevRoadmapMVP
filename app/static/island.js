@@ -381,7 +381,11 @@
           if (robot.target.fall) {
             robot.falling = true;
             robot.fallVelocity = 0;
-            robot.fallStarted = false;
+            robot.fallTime = 0;
+            const fallX = robot.target.x - robot.gridX;
+            const fallZ = robot.target.z - robot.gridZ;
+            const fallLength = Math.hypot(fallX, fallZ) || 1;
+            robot.fallDirection = { x: fallX / fallLength, z: fallZ / fallLength };
             robot.switchAnimation("fall");
           } else {
             robot.gridX = robot.target.x;
@@ -396,12 +400,18 @@
         }
       }
       if (robot.falling) {
+        robot.fallTime += dt;
         robot.fallVelocity += 9.8 * dt;
         robot.root.position.y -= robot.fallVelocity * dt;
+        // Carry the robot slightly beyond the edge in the direction of its last step.
+        const fallDirection = robot.fallDirection || { x: 0, z: 1 };
+        robot.root.position.x += fallDirection.x * 1.1 * dt;
+        robot.root.position.z += fallDirection.z * 1.1 * dt;
         if (!robot.actions.fall && !reducedMotion.matches) {
-          // Fallback tumble while the model has no dedicated fall clip.
-          robot.root.rotation.x += 2.8 * dt;
-          robot.root.rotation.z += Math.sin(performance.now() * .008) * .8 * dt;
+          // Tilt around the axis perpendicular to the last step, not a fixed world axis.
+          const tilt = Math.min(1.2, robot.fallTime * 2.4);
+          robot.root.rotation.x = fallDirection.z * tilt;
+          robot.root.rotation.z = -fallDirection.x * tilt;
         }
         if (robot.root.position.y < -8) {
           robot.root.position.set(0, .02, 0);
@@ -412,6 +422,8 @@
           robot.target = { x: 0, z: 0 };
           robot.falling = false;
           robot.fallVelocity = 0;
+          robot.fallTime = 0;
+          robot.fallDirection = { x: 0, z: 0 };
           robot.switchAnimation("idle");
           saveRobotPosition(true);
         }
@@ -936,6 +948,7 @@
         walking: false, moveSpeed: 0, speed: 1.44, stateTime: 1.8,
         random: makeRandom(9041),
         gridX: 0, gridZ: 0, path: [], falling: false, fallVelocity: 0,
+        fallTime: 0, fallDirection: { x: 0, z: 0 },
         target: { x: 0, z: 0 },
         switchAnimation(name) {
           const next = this.actions[name] || this.actions.idle;
