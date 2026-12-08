@@ -164,7 +164,6 @@
   async function init() {
     try {
       const THREE = await import("https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js");
-      const { GLTFLoader } = await import("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js");
       if (disposed || !canvas.isConnected) return;
 
       renderer = new THREE.WebGLRenderer({
@@ -504,10 +503,19 @@
       ];
 
       island.rotation.y = yaw;
-      loadPets(THREE, GLTFLoader);
       resize();
       startLoop();
       if (reducedMotion.matches) render(0);
+
+      // Pets are optional: a loader/CDN failure must never prevent the island
+      // itself from being initialized and rendered.
+      import("https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js")
+        .then(({ GLTFLoader }) => {
+          if (!disposed && island) loadPets(THREE, GLTFLoader);
+        })
+        .catch((error) => {
+          console.warn("Island pets could not be initialized:", error);
+        });
     } catch (error) {
       console.warn("Sidebar island could not be initialized:", error);
       holder.classList.add("is-fallback");
