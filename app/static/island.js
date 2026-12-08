@@ -22,6 +22,7 @@
   let bees = [];
   let pets = [];
   let robot = null;
+  let robotWalkableCells = [];
   let clouds = [];
   let pollen = [];
   let rafId = 0;
@@ -65,6 +66,37 @@
   let disposed = false;
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+  function findRobotPath(startX, startZ, goalX, goalZ) {
+    const key = (x, z) => String(x) + "," + String(z);
+    const walkable = new Set(robotWalkableCells.map(({ x, z }) => key(x, z)));
+    const start = key(startX, startZ);
+    const goal = key(goalX, goalZ);
+    if (!walkable.has(goal)) return [];
+    const queue = [[startX, startZ]];
+    const previous = new Map([[start, null]]);
+    const directions = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (let head = 0; head < queue.length && !previous.has(goal); head++) {
+      const [x, z] = queue[head];
+      for (const [dx, dz] of directions) {
+        const nx = x + dx;
+        const nz = z + dz;
+        const next = key(nx, nz);
+        if (!walkable.has(next) || previous.has(next)) continue;
+        previous.set(next, key(x, z));
+        queue.push([nx, nz]);
+      }
+    }
+    if (!previous.has(goal)) return [];
+    const path = [];
+    let current = goal;
+    while (current !== start) {
+      const [x, z] = current.split(",").map(Number);
+      path.push({ x, z });
+      current = previous.get(current);
+    }
+    return path.reverse();
+  }
 
   const PET_POSITION_STORAGE_KEY = "devroadmap:island-pet-positions:v1";
   const PET_POSITION_SAVE_INTERVAL = 5000;
@@ -295,10 +327,17 @@
           if (distance < .045) {
             robot.root.position.x = robot.target.x;
             robot.root.position.z = robot.target.z;
-            robot.walking = false;
-            robot.moveSpeed = 0;
-            robot.stateTime = 1.4 + robot.random() * 2.2;
-            robot.switchAnimation("idle");
+            if (robot.path && robot.path.length) {
+              const next = robot.path.shift();
+              robot.gridX = next.x;
+              robot.gridZ = next.z;
+              robot.target = { x: next.x, z: next.z };
+            } else {
+              robot.walking = false;
+              robot.moveSpeed = 0;
+              robot.stateTime = 1.4 + robot.random() * 2.2;
+              robot.switchAnimation("idle");
+            }
           } else {
             const desiredSpeed = Math.min(robot.speed, Math.sqrt(distance) * 1.15);
             robot.moveSpeed += (desiredSpeed - robot.moveSpeed) * (1 - Math.exp(-dt * 3.8));
@@ -312,27 +351,23 @@
             );
             robot.root.rotation.y += angleDelta * (1 - Math.exp(-dt * 7));
           }
-        } else if (robot.stateTime <= 0) {
-          const neighbours = [];
-          if (robot.gridX > 0) neighbours.push([robot.gridX - 1, robot.gridZ]);
-          if (robot.gridX < 2) neighbours.push([robot.gridX + 1, robot.gridZ]);
-          if (robot.gridZ > 0) neighbours.push([robot.gridX, robot.gridZ - 1]);
-          if (robot.gridZ < 2) neighbours.push([robot.gridX, robot.gridZ + 1]);
-          const choices = neighbours.filter(([x, z]) =>
-            x !== robot.previousGridX || z !== robot.previousGridZ
+        } else if (robot.stateTime <= 0 && robotWalkableCells.length) {
+          const destinations = robotWalkableCells.filter(({ x, z }) =>
+            x !== robot.gridX || z !== robot.gridZ
           );
-          const pool = choices.length ? choices : neighbours;
-          const [nextX, nextZ] = pool[Math.floor(robot.random() * pool.length)];
-          robot.previousGridX = robot.gridX;
-          robot.previousGridZ = robot.gridZ;
-          robot.gridX = nextX;
-          robot.gridZ = nextZ;
-          robot.target = {
-            x: robot.gridOrigin.x + (nextX - 1) * robot.gridSpacing,
-            z: robot.gridOrigin.z + (nextZ - 1) * robot.gridSpacing
-          };
-          robot.walking = true;
-          robot.switchAnimation("walk");
+          const destination = destinations[Math.floor(robot.random() * destinations.length)];
+          const path = findRobotPath(robot.gridX, robot.gridZ, destination.x, destination.z);
+          if (path.length) {
+            robot.path = path;
+            const next = robot.path.shift();
+            robot.gridX = next.x;
+            robot.gridZ = next.z;
+            robot.target = { x: next.x, z: next.z };
+            robot.walking = true;
+            robot.switchAnimation("walk");
+          } else {
+            robot.stateTime = .4;
+          }
         }
       }
     }
@@ -493,6 +528,7 @@
       const dirt = ["#a8754e", "#b68155", "#986944", "#c08a5b"];
       const rock = ["#827d7b", "#928985", "#77757a", "#a29a91"];
       const inside = (x, z, scale = 1) => x * x + (z * 1.15) ** 2 < 52 * scale;
+      robotWalkableCells = [];
 
       // Broad oval island with a visible, irregular layered underside.
       for (let x = -6; x <= 6; x++) {
@@ -501,6 +537,7 @@
           const edge = !inside(x + 1, z) || !inside(x - 1, z) ||
             !inside(x, z + 1) || !inside(x, z - 1);
           const top = -.20 + (rand() - .5) * .045;
+          robotWalkableCells.push({ x, z, y: top + .12 });
           addVoxel(pick(grass), x, top, z, .98, .24, .98);
           addVoxel(pick(dirt), x, -.69, z, .98, .72, .98);
           addVoxel(pick(rock), x, -1.32, z, .98, .56, .98);
@@ -525,6 +562,15 @@
 
       // Original pond footprint with a stepped bank and a small waterfall.
       const pondCells = [[3, 2], [3, 3], [4, 1], [4, 2], [4, 3], [4, 4], [5, 1], [5, 2], [5, 3], [6, 2]];
+      const blockedRobotCells = new Set([
+        ...pondCells.map(([x, z]) => String(x) + "," + String(z)),
+        "1,-4", "1,-3", "2,-4", "2,-3", "4,-3", "5,-3", "4,-2", "5,-2",
+        "-3,-2", "-5,-2", "-5,-3", "-1,-3",
+        "-3,-4", "-2,-4", "3,-4"
+      ]);
+      robotWalkableCells = robotWalkableCells.filter(({ x, z }) =>
+        !blockedRobotCells.has(String(x) + "," + String(z))
+      );
       pondCells.forEach(([x, z], i) => {
         addVoxel("#b6a982", x, -.055, z, .98, .17, .98);
         addVoxel(i % 3 ? "#62c4bd" : "#76d0c5", x, .035, z, .91, .10, .91);
@@ -808,7 +854,7 @@
 
       const root = new THREE.Group();
       root.name = "Mech_00";
-      root.position.set(-4.0, .02, -.45);
+      root.position.set(-4, .02, 0);
       root.scale.setScalar(.48);
       root.add(gltf.scene);
       island.add(root);
@@ -832,10 +878,8 @@
         root, mixer, actions, activeAction: null,
         walking: false, moveSpeed: 0, speed: 1.44, stateTime: 1.8,
         random: makeRandom(9041),
-        gridX: 1, gridZ: 1, previousGridX: -1, previousGridZ: -1,
-        gridOrigin: { x: -4.0, z: -.45 },
-        gridSpacing: .72,
-        target: { x: -4.0, z: -.45 },
+        gridX: -4, gridZ: 0, path: [],
+        target: { x: -4, z: 0 },
         switchAnimation(name) {
           const next = this.actions[name] || this.actions.idle;
           if (!next || this.activeAction === next) return;
@@ -851,7 +895,7 @@
         animations: gltf.animations.map((clip) => clip.name),
         idleAvailable: Boolean(idle),
         walkAvailable: Boolean(walk),
-        roamingGrid: "3x3"
+        roamingArea: "island ground"
       });
       if (!walk) {
         console.warn("Island robot has no walk animation; movement will use its idle pose.");
