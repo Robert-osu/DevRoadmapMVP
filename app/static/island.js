@@ -282,8 +282,9 @@
 
   function resize() {
     if (!renderer || !activeViewport) return;
-    const width = Math.max(1, Math.floor(activeViewport.clientWidth));
-    const height = Math.max(1, Math.floor(activeViewport.clientHeight - (activeViewport === holder ? 17 : 0)));
+    const bounds = canvas.getBoundingClientRect();
+    const width = Math.max(1, Math.floor(bounds.width));
+    const height = Math.max(1, Math.floor(bounds.height));
     renderer.setSize(width, height, false);
     const halfHeight = 5.5;
     const halfWidth = halfHeight * width / height;
@@ -309,6 +310,7 @@
     closeButton.textContent = "×";
     zoomOverlay.append(closeButton);
     document.body.append(zoomOverlay);
+    if ("ResizeObserver" in window) new ResizeObserver(resize).observe(zoomOverlay);
     closeButton.addEventListener("click", closeZoom);
     zoomOverlay.addEventListener("pointerdown", (event) => {
       if (event.target === zoomOverlay) closeZoom();
