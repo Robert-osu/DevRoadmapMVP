@@ -105,12 +105,12 @@
     </section>
     <section class="content-section hidden" id="programmer-view">
       <div class="section-heading programmer-heading">
-        <div><div class="eyebrow">ROBOT CONTROL</div><h2>Программатор робота</h2><p class="muted">Собирай последовательность действий из нод. Перетаскивай блоки за заголовок.</p></div>
-        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="primary-button" id="programmer-run-step" type="button">Выполнить шаг</button></div>
+        <div><div class="eyebrow">ROBOT CONTROL</div><h2>Программатор робота</h2><p class="muted">Собирай последовательность действий из нод. Перетаскивай блоки за заголовок, а соединения — между круглыми портами.</p></div>
+        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden><button class="primary-button" id="programmer-run-step" type="button">Выполнить шаг</button></div>
       </div>
       <div class="programmer-workspace-shell">
         <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство программы робота">
-          <svg class="programmer-connections" id="programmer-connections" aria-hidden="true"><path id="programmer-main-connection" d="" /></svg>
+          <svg class="programmer-connections" id="programmer-connections" aria-hidden="true"><path id="programmer-main-connection" d="" /><path id="programmer-connection-hit" d="" /></svg>
           <article class="program-node program-node-start" id="program-node-start" style="left:16%;top:39%">
             <header class="program-node-header"><span class="program-node-icon">▶</span><span>Событие</span><span class="program-node-menu">•••</span></header>
             <div class="program-node-body"><strong>Начало программы</strong><small>Запускает последовательность</small></div>
