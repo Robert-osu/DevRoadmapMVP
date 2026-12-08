@@ -305,7 +305,7 @@
             const step = Math.min(distance, robot.moveSpeed * dt);
             robot.root.position.x += dx / distance * step;
             robot.root.position.z += dz / distance * step;
-            const targetRotation = Math.atan2(-dx, -dz);
+            const targetRotation = Math.atan2(dx, dz);
             const angleDelta = Math.atan2(
               Math.sin(targetRotation - robot.root.rotation.y),
               Math.cos(targetRotation - robot.root.rotation.y)
