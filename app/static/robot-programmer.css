@@ -22,3 +22,6 @@
 .programmer-workspace-hint{position:absolute;left:18px;bottom:16px;color:#9aa3b2;font-size:var(--font-sm);pointer-events:none}
 @media(max-width:700px){.programmer-heading{align-items:flex-start;flex-direction:column}.programmer-workspace{height:480px}}
 
+
+.programmer-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.programmer-controls .primary-button{white-space:nowrap}
