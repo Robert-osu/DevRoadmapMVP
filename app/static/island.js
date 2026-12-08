@@ -35,6 +35,52 @@
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+  const PET_POSITION_STORAGE_KEY = "devroadmap:island-pet-positions:v1";
+  const PET_POSITION_SAVE_INTERVAL = 5000;
+  let lastPetPositionSave = 0;
+
+  function readSavedPetPositions() {
+    try {
+      const raw = localStorage.getItem(PET_POSITION_STORAGE_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (error) {
+      console.warn("Could not read saved island pet positions:", error);
+      return {};
+    }
+  }
+
+  function restorePetPosition(pet, saved) {
+    if (!saved || !Number.isFinite(saved.x) || !Number.isFinite(saved.z)) return;
+    const dx = saved.x - pet.home.x;
+    const dz = saved.z - pet.home.z;
+    // Ignore invalid/outdated coordinates and keep each pet within its roaming area.
+    if (Math.hypot(dx, dz) > 2.1 || saved.x < -5 || saved.x > 5 || saved.z < -4 || saved.z > 3.8) return;
+    pet.root.position.x = saved.x;
+    pet.root.position.z = saved.z;
+    if (Number.isFinite(saved.rotationY)) pet.root.rotation.y = saved.rotationY;
+    pet.target = { x: saved.x, z: saved.z };
+  }
+
+  function savePetPositions(force = false) {
+    if (!pets.length) return;
+    const now = performance.now();
+    if (!force && now - lastPetPositionSave < PET_POSITION_SAVE_INTERVAL) return;
+    const positions = {};
+    pets.forEach((pet) => {
+      positions[pet.name] = {
+        x: pet.root.position.x,
+        z: pet.root.position.z,
+        rotationY: pet.root.rotation.y
+      };
+    });
+    try {
+      localStorage.setItem(PET_POSITION_STORAGE_KEY, JSON.stringify(positions));
+      lastPetPositionSave = now;
+    } catch (error) {
+      console.warn("Could not save island pet positions:", error);
+    }
+  }
+
   function startLoop() {
     if (disposed || rafId || document.hidden || !visible) return;
     if (reducedMotion.matches) {
@@ -146,6 +192,7 @@
         pet.switchAnimation("walk");
       }
     });
+    savePetPositions();
     bees.forEach((bee, index) => {
       const phase = time * (index ? 0.82 : 1.05) + index * 2.4;
       bee.root.position.set(
@@ -532,6 +579,7 @@
       { name: "frog", file: "frog.glb", x: 4.05, z: -.25, scale: .78, seed: 43 },
       { name: "chick", file: "chick.glb", x: -2.45, z: 3.05, scale: .68, seed: 61 }
     ];
+    const savedPositions = readSavedPetPositions();
     const makeRandom = (seed) => {
       let value = seed >>> 0;
       return () => {
@@ -570,6 +618,7 @@
           if (clips[name]) actions[name] = mixer.clipAction(clips[name]);
         });
         const pet = {
+          name: spec.name,
           root,
           mixer,
           actions,
@@ -588,6 +637,7 @@
             this.activeAction = next;
           }
         };
+        restorePetPosition(pet, savedPositions[spec.name]);
         pets.push(pet);
         pet.switchAnimation("idle");
       } catch (error) {
@@ -699,8 +749,12 @@
   canvas.addEventListener("pointercancel", endDrag);
   canvas.addEventListener("lostpointercapture", endDrag);
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stopLoop();
-    else startLoop();
+    if (document.hidden) {
+      savePetPositions(true);
+      stopLoop();
+    } else {
+      startLoop();
+    }
   });
   reducedMotion.addEventListener("change", () => {
     stopLoop();
@@ -721,6 +775,7 @@
     observer.observe(holder);
   }
   window.addEventListener("pagehide", () => {
+    savePetPositions(true);
     disposed = true;
     stopLoop();
     if (renderer) renderer.dispose();
