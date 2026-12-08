@@ -384,6 +384,7 @@
           robot.walking = false;
           robot.moveSpeed = 0;
           if (robot.target.fall) {
+            robot.stepsRemaining = 0;
             robot.falling = true;
             robot.fallVelocity = 0;
             robot.fallTime = 0;
@@ -395,8 +396,21 @@
           } else {
             robot.gridX = robot.target.x;
             robot.gridZ = robot.target.z;
-            robot.switchAnimation("idle");
+            robot.stepsRemaining = Math.max(0, robot.stepsRemaining - 1);
             saveRobotPosition(true);
+            if (robot.stepsRemaining > 0) {
+              const dx = Math.round(Math.sin(robot.root.rotation.y));
+              const dz = Math.round(Math.cos(robot.root.rotation.y));
+              const nextX = robot.gridX + dx;
+              const nextZ = robot.gridZ + dz;
+              const canWalk = robotWalkableCells.some((cell) => cell.x === nextX && cell.z === nextZ);
+              robot.target = { x: nextX, z: nextZ, fall: !canWalk };
+              robot.walking = true;
+              robot.moveSpeed = 0;
+              robot.switchAnimation("walk");
+            } else {
+              robot.switchAnimation("idle");
+            }
           }
         } else {
           const step = Math.min(distance, robot.speed * dt);
@@ -965,7 +979,7 @@
         walking: false, moveSpeed: 0, speed: 1.44, stateTime: 1.8,
         random: makeRandom(9041),
         gridX: 0, gridZ: 0, path: [], falling: false, fallVelocity: 0,
-        fallTime: 0, fallDirection: { x: 0, z: 0 },
+        fallTime: 0, fallDirection: { x: 0, z: 0 }, stepsRemaining: 0,
         target: { x: 0, z: 0 },
         switchAnimation(name) {
           const next = this.actions[name] || this.actions.idle;
@@ -978,20 +992,26 @@
       restoreRobotPosition();
       robot.switchAnimation("idle");
       window.DevRoadmapRobot = {
-        stepForward() {
+        runSteps(count = 1) {
           if (!robot || robot.walking || robot.falling) return false;
-          // The robot faces local +Z at rotation 0; choose the nearest grid direction.
-          const dx = Math.round(Math.sin(robot.root.rotation.y));
-          const dz = Math.round(Math.cos(robot.root.rotation.y));
-          const nextX = robot.gridX + dx;
-          const nextZ = robot.gridZ + dz;
-          const canWalk = robotWalkableCells.some((cell) => cell.x === nextX && cell.z === nextZ);
-          // A command into empty space is intentional: walk one cell beyond the edge, then fall.
-          robot.target = { x: nextX, z: nextZ, fall: !canWalk };
-          robot.walking = true;
-          robot.moveSpeed = 0;
-          robot.switchAnimation("walk");
+          const total = Math.max(1, Math.min(99, Math.floor(Number(count) || 1)));
+          const startStep = () => {
+            const dx = Math.round(Math.sin(robot.root.rotation.y));
+            const dz = Math.round(Math.cos(robot.root.rotation.y));
+            const nextX = robot.gridX + dx;
+            const nextZ = robot.gridZ + dz;
+            const canWalk = robotWalkableCells.some((cell) => cell.x === nextX && cell.z === nextZ);
+            robot.target = { x: nextX, z: nextZ, fall: !canWalk };
+            robot.walking = true;
+            robot.moveSpeed = 0;
+            robot.switchAnimation("walk");
+          };
+          robot.stepsRemaining = total;
+          startStep();
           return true;
+        },
+        stepForward() {
+          return this.runSteps(1);
         }
       };
 
