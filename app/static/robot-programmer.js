@@ -7,13 +7,16 @@
   const hitPath = document.getElementById("programmer-connection-hit");
   const startNode = document.getElementById("program-node-start");
   const moveNode = document.getElementById("program-node-move");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode) return;
+  const turnNode = document.getElementById("program-node-turn");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode) return;
 
-  const nodes = [startNode, moveNode];
+  const nodes = [startNode, moveNode, turnNode];
   const storageKey = "devroadmap.robot-programmer.v1";
   let dragState = null;
   let wireState = null;
   let edges = [{ from: startNode.id, to: moveNode.id }];
+  const svgNS = "http://www.w3.org/2000/svg";
+  const edgePaths = [visiblePath];
 
   const status = document.getElementById("programmer-run-status");
 
@@ -33,19 +36,22 @@
   }
 
   function draw(pointer) {
-    const edge = edges[0];
-    if (edge) {
+    while (edgePaths.length < edges.length) {
+      const path = document.createElementNS(svgNS, "path");
+      visiblePath.parentNode.insertBefore(path, previewPath);
+      edgePaths.push(path);
+    }
+    edgePaths.forEach((path, index) => {
+      const edge = edges[index];
+      if (!edge) {
+        path.setAttribute("d", "");
+        return;
+      }
       const from = nodes.find(node => node.id === edge.from);
       const to = nodes.find(node => node.id === edge.to);
-      if (from && to) {
-        const d = curve(pointFor(port(from, "output")), pointFor(port(to, "input")));
-        visiblePath.setAttribute("d", d);
-        if (hitPath) hitPath.setAttribute("d", d);
-      }
-    } else {
-      visiblePath.setAttribute("d", "");
-      if (hitPath) hitPath.setAttribute("d", "");
-    }
+      path.setAttribute("d", from && to ? curve(pointFor(port(from, "output")), pointFor(port(to, "input"))) : "");
+    });
+    if (hitPath) hitPath.setAttribute("d", edges[0] ? edgePaths[0].getAttribute("d") : "");
 
     if (wireState) {
       const from = nodes.find(node => node.id === wireState.from);
@@ -60,7 +66,7 @@
   function snapshot() {
     const area = workspace.getBoundingClientRect();
     return {
-      version: 2,
+      version: 3,
       nodes: nodes.map(node => {
         const rect = node.getBoundingClientRect();
         return {
@@ -85,7 +91,7 @@
   }
 
   function applyProgram(data) {
-    if (!data || ![1, 2].includes(data.version) || !Array.isArray(data.nodes)) {
+    if (!data || ![1, 2, 3].includes(data.version) || !Array.isArray(data.nodes)) {
       throw new Error("Некорректный формат программы");
     }
 
@@ -113,9 +119,16 @@
     });
 
     if (data.version === 2 && Array.isArray(data.connections)) {
-      edges = data.connections.filter(edge =>
-        edge && edge.from === startNode.id && edge.to === moveNode.id
-      ).slice(0, 1);
+      edges = data.connections.filter(edge => edge && edge.from === startNode.id && edge.to === moveNode.id).slice(0, 1);
+    } else if (data.version === 3 && Array.isArray(data.connections)) {
+      const valid = data.connections.filter(edge =>
+        edge && nodes.some(node => node.id === edge.from) &&
+        nodes.some(node => node.id === edge.to) && edge.from !== edge.to
+      );
+      edges = valid.filter((edge, index) =>
+        valid.findIndex(item => item.from === edge.from) === index &&
+        valid.findIndex(item => item.to === edge.to) === index
+      );
     }
   }
 
@@ -168,8 +181,31 @@
     importInput.value = "";
   });
 
+  function buildCommands() {
+    const commands = [];
+    const visited = new Set([startNode.id]);
+    let current = startNode.id;
+    while (true) {
+      const edge = edges.find(item => item.from === current);
+      if (!edge) break;
+      if (visited.has(edge.to)) throw new Error("В программе обнаружен цикл");
+      visited.add(edge.to);
+      current = edge.to;
+      if (current === moveNode.id) {
+        const field = document.getElementById("program-node-move-count");
+        const parsed = Number.parseInt(field?.value || "1", 10);
+        const count = Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
+        if (field) field.value = String(count);
+        commands.push({ type: "move", count });
+      } else if (current === turnNode.id) {
+        commands.push({ type: "turn", direction: document.getElementById("program-node-turn-direction")?.value === "left" ? "left" : "right" });
+      } else break;
+    }
+    return commands;
+  }
+
   document.getElementById("programmer-run-step")?.addEventListener("click", () => {
-    if (!edges.some(edge => edge.from === startNode.id && edge.to === moveNode.id)) {
+    if (!edges.some(edge => edge.from === startNode.id)) {
       if (status) status.textContent = "Сначала соедини ноды";
       return;
     }
@@ -178,20 +214,24 @@
       if (status) status.textContent = "Робот ещё загружается";
       return;
     }
-    const field = document.getElementById("program-node-move-count");
-    const parsed = Number.parseInt(field?.value || "1", 10);
-    const count = Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
-    if (field) field.value = String(count);
-    const started = robot.runSteps(count);
-    if (status) status.textContent = started ? "Выполняется: " + count + " шаг(ов)…" : "Робот сейчас занят";
+    let commands;
+    try {
+      commands = buildCommands();
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      return;
+    }
+    const started = robot.runProgram(commands);
+    if (status) status.textContent = started ? "Программа выполняется…" : "Робот сейчас занят";
     save();
   });
 
-  function startWire(event, sourceNode, reconnect) {
+  function startWire(event, sourceNode, reconnect, previousTo) {
     if (event.button !== 0) return;
     const area = workspace.getBoundingClientRect();
     wireState = {
       reconnect,
+      previousTo,
       from: sourceNode.id,
       pointerId: event.pointerId,
       pointer: { x: event.clientX - area.left, y: event.clientY - area.top }
@@ -202,12 +242,12 @@
   }
 
   nodes.forEach(node => {
-    port(node, "output")?.addEventListener("pointerdown", event => startWire(event, node, false));
+    port(node, "output")?.addEventListener("pointerdown", event => startWire(event, node, false, null));
     port(node, "input")?.addEventListener("pointerdown", event => {
       const edge = edges.find(item => item.to === node.id);
       if (!edge) return;
       const source = nodes.find(item => item.id === edge.from);
-      if (source) startWire(event, source, true);
+      if (source) startWire(event, source, true, node.id);
     });
 
     const header = node.querySelector(".program-node-header");
@@ -258,9 +298,10 @@
     const targetPort = document.elementFromPoint(event.clientX, event.clientY)?.closest(".program-node-port-input");
     const targetNode = targetPort?.closest(".program-node");
     if (targetNode && targetNode.id !== wireState.from) {
-      edges = [{ from: wireState.from, to: targetNode.id }];
+      edges = edges.filter(item => item.from !== wireState.from && item.to !== targetNode.id);
+      edges.push({ from: wireState.from, to: targetNode.id });
     } else if (wireState.reconnect) {
-      edges = [];
+      edges = edges.filter(item => !(item.from === wireState.from && item.to === wireState.previousTo));
     }
     wireState = null;
     save();
