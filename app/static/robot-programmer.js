@@ -10,7 +10,34 @@
   const turnNode = document.getElementById("program-node-turn");
   if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode) return;
 
-  const nodes = [startNode, moveNode, turnNode];
+  function cloneNode(source, suffix, left) {
+    const clone = source.cloneNode(true);
+    clone.id = source.id + "-" + suffix;
+    clone.querySelectorAll("[id]").forEach(field => {
+      field.id = field.id.replace(source.id, clone.id);
+    });
+    clone.querySelectorAll("[for]").forEach(field => {
+      field.htmlFor = field.htmlFor.replace(source.id, clone.id);
+    });
+    clone.style.left = left + "px";
+    clone.style.top = "210px";
+    workspace.appendChild(clone);
+    return clone;
+  }
+
+  startNode.style.left = "20px";
+  startNode.style.top = "210px";
+  moveNode.style.left = "260px";
+  moveNode.style.top = "210px";
+  turnNode.style.left = "500px";
+  turnNode.style.top = "210px";
+  const moveNode2 = cloneNode(moveNode, "2", 740);
+  const turnNode2 = cloneNode(turnNode, "2", 980);
+  const moveNode3 = cloneNode(moveNode, "3", 1220);
+  const turnNode3 = cloneNode(turnNode, "3", 1460);
+  const nodes = [startNode, moveNode, turnNode, moveNode2, turnNode2, moveNode3, turnNode3];
+  const actionNodes = nodes.filter(node => node !== startNode);
+  const nodeById = new Map(nodes.map(node => [node.id, node]));
   const storageKey = "devroadmap.robot-programmer.v1";
   let dragState = null;
   let wireState = null;
@@ -66,7 +93,7 @@
   function snapshot() {
     const area = workspace.getBoundingClientRect();
     return {
-      version: 3,
+      version: 4,
       nodes: nodes.map(node => {
         const rect = node.getBoundingClientRect();
         return {
@@ -91,7 +118,7 @@
   }
 
   function applyProgram(data) {
-    if (!data || ![1, 2, 3].includes(data.version) || !Array.isArray(data.nodes)) {
+    if (!data || ![1, 2, 3, 4].includes(data.version) || !Array.isArray(data.nodes)) {
       throw new Error("Некорректный формат программы");
     }
 
@@ -120,10 +147,16 @@
 
     if (data.version === 2 && Array.isArray(data.connections)) {
       edges = data.connections.filter(edge => edge && edge.from === startNode.id && edge.to === moveNode.id).slice(0, 1);
-    } else if (data.version === 3 && Array.isArray(data.connections)) {
-      const valid = data.connections.filter(edge =>
-        edge && nodes.some(node => node.id === edge.from) &&
-        nodes.some(node => node.id === edge.to) && edge.from !== edge.to
+    } else if ([3, 4].includes(data.version) && Array.isArray(data.connections)) {
+      const idMap = {
+        "program-node-move": moveNode.id,
+        "program-node-turn": turnNode.id
+      };
+      const valid = data.connections.map(edge => edge && ({
+        from: idMap[edge.from] || edge.from,
+        to: idMap[edge.to] || edge.to
+      })).filter(edge =>
+        edge && nodeById.has(edge.from) && nodeById.has(edge.to) && edge.from !== edge.to
       );
       edges = valid.filter((edge, index) =>
         valid.findIndex(item => item.from === edge.from) === index &&
@@ -191,15 +224,18 @@
       if (visited.has(edge.to)) throw new Error("В программе обнаружен цикл");
       visited.add(edge.to);
       current = edge.to;
-      if (current === moveNode.id) {
-        const field = document.getElementById("program-node-move-count");
+      const node = nodeById.get(current);
+      if (!node) break;
+      if (node.classList.contains("program-node-turn")) {
+        const direction = node.querySelector("select")?.value === "left" ? "left" : "right";
+        commands.push({ type: "turn", direction });
+      } else if (node.classList.contains("program-node-action")) {
+        const field = node.querySelector('input[type="number"]');
         const parsed = Number.parseInt(field?.value || "1", 10);
         const count = Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
         if (field) field.value = String(count);
         commands.push({ type: "move", count });
-      } else if (current === turnNode.id) {
-        commands.push({ type: "turn", direction: document.getElementById("program-node-turn-direction")?.value === "left" ? "left" : "right" });
-      } else break;
+      }
     }
     return commands;
   }
