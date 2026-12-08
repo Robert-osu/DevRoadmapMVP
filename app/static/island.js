@@ -120,6 +120,16 @@
       sun.position.set(-7, 13, 9);
       scene.add(sun);
 
+      const random = (seed) => {
+        let value = seed >>> 0;
+        return () => {
+          value = (Math.imul(1664525, value) + 1013904223) >>> 0;
+          return value / 4294967296;
+        };
+      };
+      const rand = random(1758);
+      const pick = (items) => items[Math.floor(rand() * items.length)];
+
       // Soft, layered sky: drifting voxel clouds and a warm distant sun.
       const skyCloudMaterial = new THREE.MeshLambertMaterial({ color: "#fffdf5" });
       const cloudShadeMaterial = new THREE.MeshLambertMaterial({ color: "#e3eee9" });
@@ -190,15 +200,6 @@
       const grass = ["#70a94e", "#80b65a", "#92bd63", "#6d9f49"];
       const dirt = ["#a66f49", "#b77d51", "#986744", "#c18a5b"];
       const rock = ["#827c80", "#938b8a", "#716f78", "#a29a94"];
-      const random = (seed) => {
-        let value = seed >>> 0;
-        return () => {
-          value = (Math.imul(1664525, value) + 1013904223) >>> 0;
-          return value / 4294967296;
-        };
-      };
-      const rand = random(1758);
-      const pick = (items) => items[Math.floor(rand() * items.length)];
       const inside = (x, z, scale = 1) => (x / 5.25) ** 2 + (z / 4.15) ** 2 < scale;
 
       for (let x = -5; x <= 5; x++) {
