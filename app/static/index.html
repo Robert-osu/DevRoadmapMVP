@@ -106,7 +106,7 @@
     <section class="content-section hidden" id="programmer-view">
       <div class="section-heading programmer-heading">
         <div><div class="eyebrow">ROBOT CONTROL</div><h2>Программатор робота</h2><p class="muted">Собирай последовательность действий из нод. Перетаскивай блоки за заголовок.</p></div>
-        <span class="programmer-status">Черновик · 2 ноды</span>
+        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="primary-button" id="programmer-run-step" type="button">Выполнить шаг</button></div>
       </div>
       <div class="programmer-workspace-shell">
         <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство программы робота">
@@ -119,7 +119,7 @@
           <article class="program-node program-node-action" id="program-node-move" style="left:59%;top:39%">
             <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">↗</span><span>Движение</span><span class="program-node-menu">•••</span></header>
-            <div class="program-node-body"><strong>Идти вперёд</strong><small>Расстояние <b>5</b> клеток</small></div>
+            <div class="program-node-body"><strong>Идти вперёд</strong><small>Расстояние <b>1</b> клетка</small></div>
             <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
           </article>
           <div class="programmer-workspace-hint">Потяни ноду, чтобы изменить расположение. Соединение перестроится автоматически.</div>
