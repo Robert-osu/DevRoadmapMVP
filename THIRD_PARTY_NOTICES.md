@@ -33,3 +33,11 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
+
+## Blocky Pets
+
+The sidebar island includes four animated GLB models from **Blocky Pets** by Grug Digital: Pug, Ginger Cat, Frog, and Chick.
+
+The supplied asset README permits use in personal and commercial projects, but prohibits reselling or redistributing the model files themselves. The original model files are therefore included only as project assets and must not be repackaged or sold separately.
+
+Creator: Grug Digital — https://grugdigital.com/
