@@ -3,10 +3,11 @@
 
   const workspace = document.getElementById("programmer-workspace");
   const visiblePath = document.getElementById("programmer-main-connection");
+  const previewPath = document.getElementById("programmer-preview-connection");
   const hitPath = document.getElementById("programmer-connection-hit");
   const startNode = document.getElementById("program-node-start");
   const moveNode = document.getElementById("program-node-move");
-  if (!workspace || !visiblePath || !startNode || !moveNode) return;
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode) return;
 
   const nodes = [startNode, moveNode];
   const storageKey = "devroadmap.robot-programmer.v1";
@@ -50,7 +51,9 @@
       const from = nodes.find(node => node.id === wireState.from);
       if (!from) return;
       const cursor = pointer || wireState.pointer;
-      visiblePath.setAttribute("d", curve(pointFor(port(from, "output")), cursor));
+      previewPath.setAttribute("d", curve(pointFor(port(from, "output")), cursor));
+    } else {
+      previewPath.setAttribute("d", "");
     }
   }
 
@@ -187,8 +190,8 @@
   function startWire(event, sourceNode, reconnect) {
     if (event.button !== 0) return;
     const area = workspace.getBoundingClientRect();
-    if (reconnect) edges = [];
     wireState = {
+      reconnect,
       from: sourceNode.id,
       pointerId: event.pointerId,
       pointer: { x: event.clientX - area.left, y: event.clientY - area.top }
@@ -256,6 +259,8 @@
     const targetNode = targetPort?.closest(".program-node");
     if (targetNode && targetNode.id !== wireState.from) {
       edges = [{ from: wireState.from, to: targetNode.id }];
+    } else if (wireState.reconnect) {
+      edges = [];
     }
     wireState = null;
     save();
