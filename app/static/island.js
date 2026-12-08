@@ -399,6 +399,7 @@
               robot.falling = true;
               robot.fallVelocity = 0;
               robot.path = [];
+              robot.switchAnimation("idle");
             } else if (robot.path && robot.path.length) {
               const next = robot.path.shift();
               robot.gridX = next.x;
