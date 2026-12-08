@@ -30,6 +30,36 @@
   let cameraTheta = Math.atan2(13, 15);
   let cameraPhi = Math.acos(11 / Math.hypot(13, 11, 15));
   const cameraRadius = Math.hypot(13, 11, 15);
+  const CAMERA_STORAGE_KEY = "devroadmap:island-camera:v1";
+  const CAMERA_SAVE_INTERVAL = 1000;
+  let lastCameraSave = 0;
+
+  function restoreCameraPosition() {
+    try {
+      const raw = localStorage.getItem(CAMERA_STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (!saved || !Number.isFinite(saved.theta) || !Number.isFinite(saved.phi)) return;
+      cameraTheta = saved.theta;
+      cameraPhi = clamp(saved.phi, .58, 1.38);
+    } catch (error) {
+      console.warn("Could not read saved island camera position:", error);
+    }
+  }
+
+  function saveCameraPosition(force = false) {
+    const now = performance.now();
+    if (!force && now - lastCameraSave < CAMERA_SAVE_INTERVAL) return;
+    try {
+      localStorage.setItem(CAMERA_STORAGE_KEY, JSON.stringify({
+        theta: cameraTheta,
+        phi: cameraPhi
+      }));
+      lastCameraSave = now;
+    } catch (error) {
+      console.warn("Could not save island camera position:", error);
+    }
+  }
   let drag = null;
   let disposed = false;
 
@@ -266,6 +296,7 @@
       camera = new THREE.OrthographicCamera(-7.8, 7.8, 5.5, -5.5, .1, 60);
       camera.position.set(13, 11, 15);
       camera.lookAt(0, .15, 0);
+      restoreCameraPosition();
       updateCamera();
       const hemi = new THREE.HemisphereLight(0xfff8e8, 0x8493a8, 1.9);
       scene.add(hemi);
@@ -778,10 +809,14 @@
     // Match familiar orbit controls: dragging down raises the viewing angle.
     cameraPhi = clamp(cameraPhi - dy * .005, .58, 1.38);
     updateCamera();
+    saveCameraPosition();
     render(0);
   });
   const endDrag = (event) => {
-    if (drag && (!event || event.pointerId === drag.pointerId)) drag = null;
+    if (drag && (!event || event.pointerId === drag.pointerId)) {
+      drag = null;
+      saveCameraPosition(true);
+    }
   };
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
@@ -790,6 +825,7 @@
     if (document.hidden) {
       savePetPositions(true);
       saveDayPhase(true);
+      saveCameraPosition(true);
       stopLoop();
     } else {
       startLoop();
@@ -816,6 +852,7 @@
   window.addEventListener("pagehide", () => {
     savePetPositions(true);
     saveDayPhase(true);
+    saveCameraPosition(true);
     disposed = true;
     stopLoop();
     if (renderer) renderer.dispose();
