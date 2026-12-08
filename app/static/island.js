@@ -21,6 +21,9 @@
   let visible = true;
   let lastFrame = 0;
   let yaw = -0.35;
+  let cameraTheta = Math.atan2(13, 15);
+  let cameraPhi = Math.acos(11 / Math.hypot(13, 11, 15));
+  const cameraRadius = Math.hypot(13, 11, 15);
   let drag = null;
   let disposed = false;
 
@@ -94,6 +97,7 @@
       camera = new THREE.OrthographicCamera(-7.8, 7.8, 5.5, -5.5, .1, 60);
       camera.position.set(13, 11, 15);
       camera.lookAt(0, .15, 0);
+      updateCamera();
       scene.add(new THREE.HemisphereLight(0xfff8e8, 0x8493a8, 2.0));
       const sun = new THREE.DirectionalLight(0xfff0d4, 2.2);
       sun.position.set(-7, 13, 9);
@@ -262,6 +266,17 @@
     }
   }
 
+  function updateCamera() {
+    if (!camera) return;
+    const sinPhi = Math.sin(cameraPhi);
+    camera.position.set(
+      cameraRadius * sinPhi * Math.sin(cameraTheta),
+      cameraRadius * Math.cos(cameraPhi) + .15,
+      cameraRadius * sinPhi * Math.cos(cameraTheta)
+    );
+    camera.lookAt(0, .15, 0);
+  }
+
   function resize() {
     if (!renderer || !holder) return;
     const width = Math.max(1, Math.floor(holder.clientWidth));
@@ -276,17 +291,29 @@
   }
 
   canvas.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0) return;
-    drag = { x: event.clientX, yaw };
+    if (event.button !== 0 || drag) return;
+    drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
+    event.preventDefault();
   });
   canvas.addEventListener("pointermove", (event) => {
-    if (!drag) return;
-    yaw = drag.yaw + (event.clientX - drag.x) * .012;
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    // Orbit the camera around the island, not the island around its own axis.
+    cameraTheta -= dx * .008;
+    cameraPhi = clamp(cameraPhi + dy * .006, .58, 1.32);
+    updateCamera();
+    render(0);
   });
-  const endDrag = () => { drag = null; };
+  const endDrag = (event) => {
+    if (drag && (!event || event.pointerId === drag.pointerId)) drag = null;
+  };
   canvas.addEventListener("pointerup", endDrag);
   canvas.addEventListener("pointercancel", endDrag);
+  canvas.addEventListener("lostpointercapture", endDrag);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopLoop();
     else startLoop();
