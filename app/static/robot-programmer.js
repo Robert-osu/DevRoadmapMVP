@@ -18,8 +18,12 @@
       status.textContent = "Робот ещё загружается";
       return;
     }
-    const started = robot.stepForward();
-    status.textContent = started ? "Шаг выполняется…" : "Впереди нет свободной клетки";
+    const countInput = document.getElementById("program-node-move-count");
+    const requested = Number.parseInt(countInput?.value ?? "1", 10);
+    const count = Number.isFinite(requested) ? Math.max(1, Math.min(99, requested)) : 1;
+    if (countInput) countInput.value = String(count);
+    const started = robot.runSteps(count);
+    status.textContent = started ? `Выполняется: ${count} шаг(ов)…` : "Робот сейчас занят";
   });
 
   function updateConnection() {
