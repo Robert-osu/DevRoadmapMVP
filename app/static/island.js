@@ -143,7 +143,8 @@
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2));
       renderer.setClearColor(0x000000, 0);
-      renderer.outputColorSpace = THREE.SRGBColorSpace;\n      dayCycleStart = performance.now();
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      dayCycleStart = performance.now();
 
       scene = new THREE.Scene();
       camera = new THREE.OrthographicCamera(-7.8, 7.8, 5.5, -5.5, .1, 60);
@@ -572,7 +573,8 @@
     drag.y = event.clientY;
     // Orbit the camera around the island, not the island around its own axis.
     cameraTheta -= dx * .008;
-    // Match familiar orbit controls: dragging down raises the viewing angle.\n    cameraPhi = clamp(cameraPhi - dy * .005, .58, 1.38);
+    // Match familiar orbit controls: dragging down raises the viewing angle.
+    cameraPhi = clamp(cameraPhi - dy * .005, .58, 1.38);
     updateCamera();
     render(0);
   });
