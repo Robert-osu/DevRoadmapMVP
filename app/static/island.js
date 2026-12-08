@@ -21,7 +21,6 @@
   let island;
   let bees = [];
   let pets = [];
-  let robots = [];
   let clouds = [];
   let pollen = [];
   let rafId = 0;
@@ -242,18 +241,6 @@
         particle.origin.y + Math.sin(phase * 1.4) * .22,
         particle.origin.z + Math.cos(phase) * .12
       );
-    });
-    robots.forEach((robot) => {
-      if (reducedMotion.matches) return;
-      const phase = time * robot.speed + robot.phase;
-      robot.root.position.set(
-        robot.home.x + Math.sin(phase * .7) * robot.drift,
-        robot.home.y + Math.sin(phase * 1.8) * robot.bob,
-        robot.home.z + Math.cos(phase * .7) * robot.drift
-      );
-      robot.root.rotation.y = robot.rotationY + Math.sin(phase) * robot.turn;
-      robot.root.rotation.z = Math.sin(phase * 1.3) * robot.tilt;
-      robot.root.rotation.x = Math.cos(phase * .9) * robot.tilt * .45;
     });
     pets.forEach((pet) => {
       if (pet.mixer && !reducedMotion.matches) pet.mixer.update(dt);
@@ -772,8 +759,8 @@
   function loadRobots(THREE, MTLLoader, OBJLoader) {
     const basePath = "/static/assets/pets/Package/";
     const specs = [
-      { name: "Arachnoid", file: "Arachnoid", x: -4.0, z: -.45, scale: .48, rotationY: Math.PI * .15, phase: .7, speed: 1.35, bob: .075, drift: .045, turn: .24, tilt: .055 },
-      { name: "Mecha01", file: "Mecha01", x: 1.75, z: 3.45, scale: .43, rotationY: -Math.PI * .12, phase: 2.4, speed: .82, bob: .045, drift: .025, turn: .13, tilt: .035 }
+      { name: "Arachnoid", file: "Arachnoid", x: -4.0, z: -.45, scale: .48, rotationY: Math.PI * .15 },
+      { name: "Mecha01", file: "Mecha01", x: 1.75, z: 3.45, scale: .43, rotationY: -Math.PI * .12 }
     ];
 
     specs.forEach(async (spec) => {
@@ -809,18 +796,6 @@
         });
 
         island.add(root);
-        robots.push({
-          name: spec.name,
-          root,
-          home: { x: spec.x, y: .025, z: spec.z },
-          rotationY: spec.rotationY,
-          phase: spec.phase,
-          speed: spec.speed,
-          bob: spec.bob,
-          drift: spec.drift,
-          turn: spec.turn,
-          tilt: spec.tilt
-        });
       } catch (error) {
         console.warn(`Could not load island robot "${spec.name}":`, error);
       }
