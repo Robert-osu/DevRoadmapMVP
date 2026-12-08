@@ -502,7 +502,7 @@
     drag.y = event.clientY;
     // Orbit the camera around the island, not the island around its own axis.
     cameraTheta -= dx * .008;
-    cameraPhi = clamp(cameraPhi + dy * .006, .58, 1.32);
+    // Match familiar orbit controls: dragging down raises the viewing angle.\n    cameraPhi = clamp(cameraPhi - dy * .005, .58, 1.38);
     updateCamera();
     render(0);
   });
