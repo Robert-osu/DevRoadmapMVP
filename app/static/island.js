@@ -367,10 +367,27 @@
         pet.switchAnimation("walk");
       }
     });
-    if (robot && robot.mixer && !reducedMotion.matches) {
-      // Robot movement is controlled exclusively by the visual programmer.
-      // Keep the animation mixer running while the robot is stationary.
-      robot.mixer.update(dt);
+    if (robot) {
+      if (robot.mixer && !reducedMotion.matches) robot.mixer.update(dt);
+      if (robot.walking && !robot.falling) {
+        const dx = robot.target.x - robot.root.position.x;
+        const dz = robot.target.z - robot.root.position.z;
+        const distance = Math.hypot(dx, dz);
+        if (distance <= .035) {
+          robot.root.position.x = robot.target.x;
+          robot.root.position.z = robot.target.z;
+          robot.gridX = robot.target.x;
+          robot.gridZ = robot.target.z;
+          robot.walking = false;
+          robot.moveSpeed = 0;
+          robot.switchAnimation("idle");
+          saveRobotPosition(true);
+        } else {
+          const step = Math.min(distance, robot.speed * dt);
+          robot.root.position.x += dx / distance * step;
+          robot.root.position.z += dz / distance * step;
+        }
+      }
     }
     savePetPositions();
     saveRobotPosition();
@@ -900,6 +917,23 @@
       };
       restoreRobotPosition();
       robot.switchAnimation("idle");
+      window.DevRoadmapRobot = {
+        stepForward() {
+          if (!robot || robot.walking || robot.falling) return false;
+          // The robot faces local +Z at rotation 0; choose the nearest grid direction.
+          const dx = Math.round(Math.sin(robot.root.rotation.y));
+          const dz = Math.round(Math.cos(robot.root.rotation.y));
+          const nextX = robot.gridX + dx;
+          const nextZ = robot.gridZ + dz;
+          const canWalk = robotWalkableCells.some((cell) => cell.x === nextX && cell.z === nextZ);
+          if (!canWalk) return false;
+          robot.target = { x: nextX, z: nextZ };
+          robot.walking = true;
+          robot.moveSpeed = 0;
+          robot.switchAnimation("walk");
+          return true;
+        }
+      };
 
       console.info("Island robot loaded:", {
         name: "Mech_00",
