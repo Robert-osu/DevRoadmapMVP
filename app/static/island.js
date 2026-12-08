@@ -116,8 +116,9 @@
 
   function startLoop() {
     if (disposed || rafId || document.hidden || !visible) return;
+    lastFrame = 0;
     if (reducedMotion.matches) {
-      render(0);
+      render(performance.now() * 0.001);
       return;
     }
     rafId = requestAnimationFrame(frame);
@@ -131,7 +132,9 @@
   function frame(timestamp) {
     rafId = 0;
     if (disposed || document.hidden || !visible) return;
-    if (timestamp - lastFrame < 32) {
+    // Render at the display refresh rate up to 60 FPS. A 32 ms gate
+    // forced 30 FPS on common 60 Hz screens and made motion visibly stutter.
+    if (lastFrame && timestamp - lastFrame < 16.5) {
       rafId = requestAnimationFrame(frame);
       return;
     }
@@ -646,7 +649,7 @@
       island.rotation.y = yaw;
       resize();
       startLoop();
-      if (reducedMotion.matches) render(0);
+      if (reducedMotion.matches) render(performance.now() * 0.001);
 
       // Pets are optional: a loader/CDN failure must never prevent the island
       // itself from being initialized and rendered.
@@ -836,7 +839,7 @@
     cameraPhi = clamp(cameraPhi - dy * .005, .58, 1.38);
     updateCamera();
     saveCameraPosition();
-    render(0);
+    render(performance.now() * 0.001);
   });
   const endDrag = (event) => {
     if (drag && (!event || event.pointerId === drag.pointerId)) {
@@ -859,7 +862,7 @@
   });
   reducedMotion.addEventListener("change", () => {
     stopLoop();
-    render(0);
+    render(performance.now() * 0.001);
     startLoop();
   });
   if ("ResizeObserver" in window) {
