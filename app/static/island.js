@@ -389,7 +389,7 @@
           robot.switchAnimation("walk");
         } else if (command.type === "turn") {
           robot.turnStartRotation = robot.root.rotation.y;
-          robot.turnDelta = command.direction === "left" ? -Math.PI / 2 : Math.PI / 2;
+          robot.turnDelta = command.direction === "left" ? Math.PI / 2 : -Math.PI / 2;
           robot.turnElapsed = 0;
           robot.turning = true;
         }
