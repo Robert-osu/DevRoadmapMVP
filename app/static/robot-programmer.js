@@ -181,6 +181,7 @@
   function beginWire(event, fromNode, reconnect = false) {
     if (event.button !== 0) return;
     if (reconnect) edges = [];
+    workspace.setPointerCapture(event.pointerId);
     wireState = {
       from: fromNode.id,
       pointerId: event.pointerId,
@@ -253,9 +254,9 @@
     const targetNode = target?.closest(".program-node");
     if (targetNode && targetNode.id !== wireState.from) {
       edges = [{ from: wireState.from, to: targetNode.id }];
-      saveProgram();
     }
     wireState = null;
+    saveProgram();
     updateConnection();
   }
   workspace.addEventListener("pointerup", finishWire);
