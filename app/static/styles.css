@@ -1368,29 +1368,3 @@ html { overflow-anchor: none; }
 }
 
 .sidebar-bottom { margin-top: 0; }
-
-
-/* Robot visual programmer — first interactive graph workspace */
-.programmer-heading{align-items:center;gap:18px}
-.programmer-heading .muted{margin:8px 0 0}
-.programmer-status{flex-shrink:0;padding:7px 10px;border:1px solid #dfe5f1;border-radius:999px;background:#fff;color:#778397;font-size:var(--font-sm);font-weight:700}
-.programmer-workspace-shell{overflow:auto;border:1px solid #e1e6ef;border-radius:16px;background:#f8f9fc;box-shadow:0 8px 28px rgba(28,36,48,.045)}
-.programmer-workspace{position:relative;isolation:isolate;min-width:680px;height:540px;overflow:hidden;background-color:#f8f9fc;background-image:radial-gradient(#d7ddea 1px,transparent 1px);background-size:20px 20px}
-.programmer-connections{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;pointer-events:none}
-.programmer-connections path{fill:none;stroke:#8998c9;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 1px 1px #fff)}
-.program-node{position:absolute;z-index:2;width:220px;min-height:116px;border:1px solid #dce2ee;border-radius:12px;background:#fff;box-shadow:0 8px 22px rgba(38,51,82,.09);user-select:none;touch-action:pan-y}
-.program-node.is-dragging{z-index:4;box-shadow:0 14px 32px rgba(38,51,82,.18);cursor:grabbing}
-.program-node-header{height:36px;display:flex;align-items:center;gap:8px;padding:0 11px;border-bottom:1px solid #edf0f5;border-radius:11px 11px 0 0;background:#f4f6fb;color:#748099;font-size:var(--font-sm);font-weight:700;cursor:grab;touch-action:none}
-.program-node-icon{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#e7ebff;color:#586bd6;font-size:12px}
-.program-node-menu{margin-left:auto;letter-spacing:2px;color:#a1a9b7}
-.program-node-body{display:grid;gap:7px;padding:13px 14px 15px}
-.program-node-body strong{font-size:var(--font-md);color:#293449}
-.program-node-body small{font-size:var(--font-sm);color:#8791a1}
-.program-node-body small b{color:#5369dc}
-.program-node-action .program-node-header{background:#eef7f2}
-.program-node-action .program-node-icon{background:#dff2e7;color:#28845a}
-.program-node-port{position:absolute;z-index:3;top:50%;width:13px;height:13px;margin-top:-6px;border:3px solid #fff;border-radius:50%;background:#8998c9;box-shadow:0 0 0 1px #aeb9d3}
-.program-node-port-input{left:-7px}
-.program-node-port-output{right:-7px;background:#6e82d8;box-shadow:0 0 0 1px #aab6e7}
-.programmer-workspace-hint{position:absolute;left:18px;bottom:16px;color:#9aa3b2;font-size:var(--font-sm);pointer-events:none}
-@media(max-width:700px){.programmer-heading{align-items:flex-start;flex-direction:column}.programmer-workspace{height:480px}}
