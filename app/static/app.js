@@ -7,7 +7,7 @@ const state = {
 };
 const $ = (id) => document.getElementById(id);
 const UI_STATE_KEY = "devroadmap-ui-state";
-const validViews = ["roadmap", "progress", "cards", "settings"];
+const validViews = ["roadmap", "progress", "cards", "programmer", "settings"];
 let savedUiState = {view:"roadmap", stage:"all", scroll:{}};
 let activeView = "roadmap";
 let flashcardsLoadPromise = null;
@@ -33,7 +33,8 @@ const scrollAnchorSelectors = {
   roadmap: ".topic-card",
   progress: ".progress-row",
   cards: ".collection-card, .flashcard-manager-item",
-  settings: null
+  settings: null,
+  programmer: null
 };
 function getScrollAnchor(view) {
   const selector = scrollAnchorSelectors[view];
