@@ -134,7 +134,7 @@
   }
 
   function saveRobotPosition(force = false) {
-    if (!robot) return;
+    if (!robot || robot.falling) return;
     const now = performance.now();
     if (!force && now - lastRobotPositionSave < ROBOT_POSITION_SAVE_INTERVAL) return;
     try {
@@ -386,6 +386,7 @@
             robot.moveSpeed = 0;
             robot.stateTime = 1.8;
             robot.switchAnimation("idle");
+            saveRobotPosition(true);
           }
         } else if (robot.walking) {
           const dx = robot.target.x - robot.root.position.x;
