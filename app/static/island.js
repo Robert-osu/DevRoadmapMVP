@@ -311,7 +311,7 @@
       dayNight.sunOrb.material.color.copy(dayNight.colors.sunOrbDay).lerp(dayNight.colors.sunOrbSet, warm);
       dayNight.moon.visible = night > .38;
       dayNight.moon.material.opacity = clamp((night - .25) * 1.5, 0, .82);
-      dayNight.moon.position.set(8.0 - Math.sin(phase * Math.PI * 2) * 2, 2.5 + night * 4.0, -13);
+      dayNight.moon.position.set(8.0 - Math.sin(phase * Math.PI * 2) * 2, 2.5 + night * 4.0, -20);
       dayNight.cloudLight.copy(dayNight.colors.cloudDay).lerp(dayNight.colors.cloudNight, night * .72);
     }
 
@@ -583,7 +583,7 @@
         color: "#dce7ff", transparent: true, opacity: 0, depthWrite: false
       });
       const moon = new THREE.Mesh(new THREE.SphereGeometry(.48, 12, 10), moonMaterial);
-      moon.position.set(8, 5, -13);
+      moon.position.set(8, 5, -20);
       scene.add(moon);
       dayNight.sunOrb = sunOrb;
       dayNight.moon = moon;
