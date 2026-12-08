@@ -11,14 +11,14 @@
   <link rel="stylesheet" href="/static/styles.css?v=island-orbit-fix-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
   <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
-  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-graph-4">
+  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-graph-5">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
   <script src="/static/app.js?v=font-settings-ui-2" defer></script>
   <script src="/static/spider.js?v=editor-pause-1" defer></script>
   <script src="/static/island.js?v=robots-obj-1" defer></script>
-  <script src="/static/robot-programmer.js?v=robot-graph-3" defer></script>
+  <script src="/static/robot-programmer.js?v=robot-graph-5" defer></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -116,11 +116,16 @@
             <div class="program-node-body"><strong>Начало программы</strong><small>Запускает последовательность</small></div>
             <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
           </article>
-          <article class="program-node program-node-action" id="program-node-move" style="left:59%;top:39%">
+          <article class="program-node program-node-action" id="program-node-move" style="left:37%;top:39%">
             <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
             <header class="program-node-header"><span class="program-node-icon">↗</span><span>Движение</span><span class="program-node-menu">•••</span></header>
             <div class="program-node-body"><strong>Идти вперёд</strong><label class="program-node-setting" for="program-node-move-count">Количество шагов</label><input class="program-node-number" id="program-node-move-count" type="number" min="1" max="99" step="1" value="1" inputmode="numeric" aria-label="Количество шагов вперёд"></div>
             <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-action program-node-turn" id="program-node-turn" style="left:70%;top:39%">
+            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">↻</span><span>Поворот</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Повернуть</strong><label class="program-node-setting" for="program-node-turn-direction">Направление</label><select class="program-node-number" id="program-node-turn-direction" aria-label="Направление поворота"><option value="right">Направо</option><option value="left">Налево</option></select></div>
           </article>
           <div class="programmer-workspace-hint">Потяни ноду, чтобы изменить расположение. Соединение перестроится автоматически.</div>
         </div>
