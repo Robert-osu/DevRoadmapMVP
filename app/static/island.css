@@ -60,6 +60,37 @@
 .island-zoom-close::before { transform: translate(-50%, -50%) rotate(45deg); }
 .island-zoom-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
 .island-zoom-close:hover { background: rgba(255,255,255,.25); }
+.island-zoom-step {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 2;
+  min-width: 164px;
+  min-height: 46px;
+  padding: 11px 22px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 13px;
+  color: #fff;
+  background: #536bd8;
+  box-shadow: 0 8px 28px rgba(0,0,0,.28);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .16s ease, opacity .16s ease, transform .16s ease;
+}
+.island-zoom-step:hover:not(:disabled) {
+  background: #435ac5;
+  transform: translateX(-50%) translateY(-2px);
+}
+.island-zoom-step:disabled {
+  opacity: .62;
+  cursor: wait;
+}
+.island-zoom-step:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
 body.island-zoom-open { overflow: hidden; }
 .sidebar-island-expand {
   position: absolute;
