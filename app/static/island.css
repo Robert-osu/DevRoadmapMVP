@@ -44,7 +44,18 @@
   line-height: 1;
   cursor: pointer;
 }
-.island-zoom-close::before,\n.island-zoom-close::after {\n  content: "";\n  position: absolute;\n  width: 19px;\n  height: 2px;\n  border-radius: 2px;\n  background: currentColor;\n}\n.island-zoom-close::before { transform: rotate(45deg); }\n.island-zoom-close::after { transform: rotate(-45deg); }\n.island-zoom-close:hover { background: rgba(255,255,255,.25); }
+.island-zoom-close::before,
+.island-zoom-close::after {
+  content: "";
+  position: absolute;
+  width: 19px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.island-zoom-close::before { transform: rotate(45deg); }
+.island-zoom-close::after { transform: rotate(-45deg); }
+.island-zoom-close:hover { background: rgba(255,255,255,.25); }
 body.island-zoom-open { overflow: hidden; }
 .sidebar-island-expand {
   position: absolute;
