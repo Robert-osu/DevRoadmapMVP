@@ -374,6 +374,36 @@
         zoomStepButton.textContent = robot.falling ? "Робот падает…" : robot.walking ? "Шаг выполняется…" : "Сделать шаг";
       }
       if (robot.mixer && !reducedMotion.matches) robot.mixer.update(dt);
+      if (!robot.walking && !robot.falling && !robot.turning && robot.commandQueue.length) {
+        const command = robot.commandQueue.shift();
+        if (command.type === "move") {
+          robot.stepsRemaining = Math.max(1, Math.min(99, Math.floor(Number(command.count) || 1)));
+          const dx = Math.round(Math.sin(robot.root.rotation.y));
+          const dz = Math.round(Math.cos(robot.root.rotation.y));
+          const nextX = robot.gridX + dx;
+          const nextZ = robot.gridZ + dz;
+          const canWalk = robotWalkableCells.some((cell) => cell.x === nextX && cell.z === nextZ);
+          robot.target = { x: nextX, z: nextZ, fall: !canWalk };
+          robot.walking = true;
+          robot.moveSpeed = 0;
+          robot.switchAnimation("walk");
+        } else if (command.type === "turn") {
+          robot.turnStartRotation = robot.root.rotation.y;
+          robot.turnDelta = command.direction === "left" ? -Math.PI / 2 : Math.PI / 2;
+          robot.turnElapsed = 0;
+          robot.turning = true;
+        }
+      }
+      if (robot.turning) {
+        robot.turnElapsed += dt;
+        const progress = Math.min(1, robot.turnElapsed / .28);
+        const eased = progress * progress * (3 - 2 * progress);
+        robot.root.rotation.y = robot.turnStartRotation + robot.turnDelta * eased;
+        if (progress >= 1) {
+          robot.turning = false;
+          saveRobotPosition(true);
+        }
+      }
       if (robot.walking && !robot.falling) {
         const dx = robot.target.x - robot.root.position.x;
         const dz = robot.target.z - robot.root.position.z;
@@ -385,6 +415,7 @@
           robot.moveSpeed = 0;
           if (robot.target.fall) {
             robot.stepsRemaining = 0;
+            robot.commandQueue.length = 0;
             robot.falling = true;
             robot.fallVelocity = 0;
             robot.fallTime = 0;
@@ -980,6 +1011,7 @@
         random: makeRandom(9041),
         gridX: 0, gridZ: 0, path: [], falling: false, fallVelocity: 0,
         fallTime: 0, fallDirection: { x: 0, z: 0 }, stepsRemaining: 0,
+        commandQueue: [], turning: false, turnElapsed: 0, turnStartRotation: 0, turnDelta: 0,
         target: { x: 0, z: 0 },
         switchAnimation(name) {
           const next = this.actions[name] || this.actions.idle;
@@ -992,8 +1024,17 @@
       restoreRobotPosition();
       robot.switchAnimation("idle");
       window.DevRoadmapRobot = {
+        runProgram(commands = []) {
+          if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
+          if (!Array.isArray(commands) || !commands.length) return false;
+          robot.commandQueue = commands.filter(command =>
+            command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
+            (command.type === "turn" && (command.direction === "left" || command.direction === "right")))
+          ).map(command => ({ ...command }));
+          return robot.commandQueue.length > 0;
+        },
         runSteps(count = 1) {
-          if (!robot || robot.walking || robot.falling) return false;
+          if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
           const total = Math.max(1, Math.min(99, Math.floor(Number(count) || 1)));
           const startStep = () => {
             const dx = Math.round(Math.sin(robot.root.rotation.y));
