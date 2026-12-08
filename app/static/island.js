@@ -20,6 +20,8 @@
   let camera;
   let island;
   let bees = [];
+  let clouds = [];
+  let pollen = [];
   let rafId = 0;
   let visible = true;
   let lastFrame = 0;
@@ -66,6 +68,18 @@
     } else if (island) {
       island.rotation.y = yaw;
     }
+    clouds.forEach(({ root, origin, speed, phase }) => {
+      root.position.x = origin.x + Math.sin(time * speed + phase) * .42;
+      root.position.y = origin.y + Math.sin(time * speed * .8 + phase) * .10;
+    });
+    pollen.forEach((particle, index) => {
+      const phase = time * particle.speed + particle.phase;
+      particle.mesh.position.set(
+        particle.origin.x + Math.sin(phase) * .12,
+        particle.origin.y + Math.sin(phase * 1.4) * .22,
+        particle.origin.z + Math.cos(phase) * .12
+      );
+    });
     bees.forEach((bee, index) => {
       const phase = time * (index ? 0.82 : 1.05) + index * 2.4;
       bee.root.position.set(
@@ -105,6 +119,65 @@
       const sun = new THREE.DirectionalLight(0xfff0d4, 2.2);
       sun.position.set(-7, 13, 9);
       scene.add(sun);
+
+      // Soft, layered sky: drifting voxel clouds and a warm distant sun.
+      const skyCloudMaterial = new THREE.MeshLambertMaterial({ color: "#fffdf5" });
+      const cloudShadeMaterial = new THREE.MeshLambertMaterial({ color: "#e3eee9" });
+      const cloudGeometry = new THREE.BoxGeometry(1, 1, 1);
+      const cloudSpecs = [
+        { x: -8.0, y: 3.5, z: -5.5, scale: 1.05, speed: .10, phase: .2 },
+        { x: -4.7, y: 5.1, z: -8.0, scale: .72, speed: .07, phase: 2.1 },
+        { x: 5.9, y: 4.2, z: -7.0, scale: 1.0, speed: .09, phase: 4.2 },
+        { x: 9.0, y: 2.7, z: -3.8, scale: .68, speed: .08, phase: 1.4 },
+        { x: 1.8, y: 5.9, z: -11.0, scale: .55, speed: .06, phase: 3.4 }
+      ];
+      for (const spec of cloudSpecs) {
+        const root = new THREE.Group();
+        root.position.set(spec.x, spec.y, spec.z);
+        root.scale.setScalar(spec.scale);
+        const puff = (x, y, z, sx, sy, sz, shade = false) => {
+          const mesh = new THREE.Mesh(cloudGeometry, shade ? cloudShadeMaterial : skyCloudMaterial);
+          mesh.position.set(x, y, z);
+          mesh.scale.set(sx, sy, sz);
+          root.add(mesh);
+        };
+        puff(0, 0, 0, 2.15, .34, .82, true);
+        puff(-.35, .16, 0, 1.55, .48, .78);
+        puff(-.82, .04, .02, .92, .43, .75);
+        puff(.62, .10, .04, 1.08, .39, .72);
+        puff(-.10, .43, -.04, .88, .48, .72);
+        puff(.62, .34, -.02, .70, .38, .66);
+        scene.add(root);
+        clouds.push({ root, origin: { x: spec.x, y: spec.y }, speed: spec.speed, phase: spec.phase });
+      }
+
+      const sun = new THREE.Mesh(
+        new THREE.SphereGeometry(.72, 16, 12),
+        new THREE.MeshBasicMaterial({ color: "#ffe7a8" })
+      );
+      sun.position.set(-8.5, 7.0, -13);
+      scene.add(sun);
+      const sunGlow = new THREE.Mesh(
+        new THREE.SphereGeometry(1.12, 16, 12),
+        new THREE.MeshBasicMaterial({ color: "#ffe8b5", transparent: true, opacity: .16, depthWrite: false })
+      );
+      sunGlow.position.copy(sun.position);
+      scene.add(sunGlow);
+
+      // A few drifting pollen motes add depth without expensive particle effects.
+      const pollenGeometry = new THREE.SphereGeometry(.035, 6, 5);
+      const pollenMaterial = new THREE.MeshBasicMaterial({ color: "#ffe6a0", transparent: true, opacity: .8 });
+      for (let i = 0; i < 14; i++) {
+        const origin = {
+          x: (rand() - .5) * 10,
+          y: .65 + rand() * 2.8,
+          z: (rand() - .5) * 7
+        };
+        const mesh = new THREE.Mesh(pollenGeometry, pollenMaterial);
+        mesh.position.set(origin.x, origin.y, origin.z);
+        scene.add(mesh);
+        pollen.push({ mesh, origin, speed: .22 + rand() * .24, phase: rand() * Math.PI * 2 });
+      }
 
       island = new THREE.Group();
       scene.add(island);
