@@ -2,7 +2,7 @@
 .programmer-heading .muted{margin:8px 0 0}
 .programmer-status{flex-shrink:0;padding:7px 10px;border:1px solid #dfe5f1;border-radius:999px;background:#fff;color:#778397;font-size:var(--font-sm);font-weight:700}
 .programmer-workspace-shell{overflow:auto;border:1px solid #e1e6ef;border-radius:16px;background:#f8f9fc;box-shadow:0 8px 28px rgba(28,36,48,.045)}
-.programmer-workspace{position:relative;isolation:isolate;min-width:860px;height:540px;overflow:hidden;background-color:#f8f9fc;background-image:radial-gradient(#d7ddea 1px,transparent 1px);background-size:20px 20px}
+.programmer-workspace{position:relative;isolation:isolate;min-width:1720px;height:540px;overflow:hidden;background-color:#f8f9fc;background-image:radial-gradient(#d7ddea 1px,transparent 1px);background-size:20px 20px}
 .programmer-connections{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;pointer-events:none}
 .programmer-connections path{fill:none;stroke:#8998c9;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 1px 1px #fff)}
 .program-node{position:absolute;z-index:2;width:220px;min-height:116px;border:1px solid #dce2ee;border-radius:12px;background:#fff;box-shadow:0 8px 22px rgba(38,51,82,.09);user-select:none;touch-action:pan-y}
