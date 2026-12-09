@@ -141,6 +141,7 @@
     menu.style.top = top + "px";
     workspace.appendChild(menu);
     quickMenu = menu;
+    quickMenuActiveIndex = -2;
     updateQuickNodeMenuSelection(clientX, clientY);
   }
 
