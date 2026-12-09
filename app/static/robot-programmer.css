@@ -184,3 +184,10 @@ body:has(#programmer-view:not(.hidden)){
     height:calc(100vh - 154px);
   }
 }
+
+
+/* Нейтральная нода-разветвитель: не добавляет команд роботу. */
+.program-node-empty .program-node-header{background:#f0f2f7}
+.program-node-empty .program-node-icon{background:#e5e9f1;color:#68758a}
+.program-node-empty .program-node-body strong{color:#566176}
+.programmer-pie-option.is-empty .programmer-pie-icon{background:#e5e9f1;color:#68758a}
