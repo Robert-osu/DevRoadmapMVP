@@ -106,25 +106,31 @@
     quickMenu = menu;
   }
 
+  function configureTestNode(node, number) {
+    node.classList.remove("program-node-action");
+    node.classList.add("program-node-test");
+    const icon = node.querySelector(".program-node-icon");
+    const title = node.querySelector(".program-node-header span:not(.program-node-icon)");
+    const bodyTitle = node.querySelector(".program-node-body strong");
+    const bodyHint = node.querySelector(".program-node-body small");
+    if (icon) icon.textContent = number;
+    if (title) title.textContent = "Тест " + number;
+    if (bodyTitle) bodyTitle.textContent = "Тестовая нода " + number;
+    if (bodyHint) bodyHint.textContent = "Демонстрационный элемент";
+  }
+
   function addQuickNode(kind) {
     if (!quickMenu || !quickMenuPosition) return;
     const point = { ...quickMenuPosition };
     closeQuickNodeMenu();
     const isTest = kind.startsWith("test-");
     const source = kind === "move" || isTest ? moveNode : kind === "turn" ? turnNode : emptyNode;
-    const node = cloneNode(source, "quick-" + (++quickNodeSequence), 0);
+    const sequence = ++quickNodeSequence;
+    const node = cloneNode(source, "quick-" + sequence, 0);
     if (isTest) {
       const number = kind.slice(5);
-      node.classList.remove("program-node-action");
-      node.classList.add("program-node-test");
-      const icon = node.querySelector(".program-node-icon");
-      const title = node.querySelector(".program-node-header span:not(.program-node-icon)");
-      const bodyTitle = node.querySelector(".program-node-body strong");
-      const bodyHint = node.querySelector(".program-node-body small");
-      if (icon) icon.textContent = number;
-      if (title) title.textContent = "Тест " + number;
-      if (bodyTitle) bodyTitle.textContent = "Тестовая нода " + number;
-      if (bodyHint) bodyHint.textContent = "Демонстрационный элемент";
+      node.id = "program-node-test-" + number + "-quick-" + sequence;
+      configureTestNode(node, number);
     }
     node.style.left = Math.max(0, Math.min(workspace.offsetWidth - node.offsetWidth, point.x - node.offsetWidth / 2)) + "px";
     node.style.top = Math.max(0, Math.min(workspace.offsetHeight - node.offsetHeight, point.y - node.offsetHeight / 2)) + "px";
@@ -656,12 +662,18 @@
 
     data.nodes.forEach(saved => {
       if (!saved || typeof saved.id !== "string" || nodeById.has(saved.id)) return;
-      const template = saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
+      const testMatch = saved.id.match(/^program-node-test-([1-5])-quick-(\d+)$/);
+      const template = testMatch ? moveNode :
+        saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
         saved.id.startsWith(turnNode.id + "-quick-") ? turnNode :
         saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
-      const suffix = saved.id.slice(template.id.length + 1);
+      const suffix = testMatch ? "quick-" + testMatch[2] : saved.id.slice(template.id.length + 1);
       const dynamicNode = cloneNode(template, suffix, 0);
+      if (testMatch) {
+        dynamicNode.id = saved.id;
+        configureTestNode(dynamicNode, testMatch[1]);
+      }
       nodes.push(dynamicNode);
       nodeById.set(dynamicNode.id, dynamicNode);
       registerDynamicNode(dynamicNode);
