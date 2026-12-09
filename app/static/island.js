@@ -776,15 +776,7 @@
       }
       tree(1.45, -3.55, 1.27, ["#57975a", "#75ac5d", "#3f8250"]);
       tree(4.68, -2.57, .86, ["#6aa45c", "#8cba67", "#4b8d50"]);
-      // Tree trunks occupy their grid cells: block movement and pathfinding.
-      robotWalkableCells = robotWalkableCells.filter(({ x, z }) =>
-        !robotTreeCells.has(String(x) + "," + String(z))
-      );
-      robotEdgeTargets = robotWalkableCells.flatMap(({ x, z }) =>
-        edgeDirections
-          .filter(([dx, dz]) => !isIslandCell(x + dx, z + dz))
-          .map(([dx, dz]) => ({ fromX: x, fromZ: z, x: x + dx, z: z + dz }))
-      );
+      // Tree cells remain part of the island floor; collision is handled by robotTreeCells.
 
       function flower(x, z, petal, scale = 1) {
         addVoxel("#4c8750", x, -.005 + .28 * scale, z, .065 * scale, .50 * scale, .065 * scale);
