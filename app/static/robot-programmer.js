@@ -1157,7 +1157,12 @@
         const parsed = Number.parseInt(field?.value || "1", 10);
         const count = Number.isFinite(parsed) ? Math.max(1, Math.min(99, parsed)) : 1;
         if (field) field.value = String(count);
-        commands.push({ type: "move", count });
+        const previous = commands[commands.length - 1];
+        if (previous?.type === "move") {
+          previous.count += count;
+        } else {
+          commands.push({ type: "move", count });
+        }
       }
     }
     return commands;
