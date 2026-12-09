@@ -201,13 +201,15 @@
     const top = Math.min(a.y, b.y);
     const bottom = Math.max(a.y, b.y);
     const area = workspace.getBoundingClientRect();
+    // Все координаты маршрута должны быть в локальных координатах SVG.
+    // getBoundingClientRect() возвращает экранные координаты с учётом zoom.
     const obstacles = nodes.filter(node => node !== sourceNode && node !== targetNode).map(node => {
       const rect = node.getBoundingClientRect();
       return {
-        left: rect.left - area.left,
-        right: rect.right - area.left,
-        top: rect.top - area.top,
-        bottom: rect.bottom - area.top
+        left: (rect.left - area.left) / workspaceZoom,
+        right: (rect.right - area.left) / workspaceZoom,
+        top: (rect.top - area.top) / workspaceZoom,
+        bottom: (rect.bottom - area.top) / workspaceZoom
       };
     }).filter(rect =>
       rect.right > left + 8 && rect.left < right - 8 &&
@@ -220,8 +222,8 @@
       const sourceRect = sourceNode.getBoundingClientRect();
       const targetRect = targetNode.getBoundingClientRect();
       const lane = Math.max(12, Math.min(
-        sourceRect.top - area.top,
-        targetRect.top - area.top
+        (sourceRect.top - area.top) / workspaceZoom,
+        (targetRect.top - area.top) / workspaceZoom
       ) - 24);
       return roundedPolyline([
         a,
