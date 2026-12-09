@@ -1,0 +1,116 @@
+/* Sidebar voxel island canvas. */
+.sidebar-island { contain: layout paint; }
+.sidebar-island canvas { outline: none; }
+
+
+/* Centered, full-window island view. The existing WebGL canvas is moved,
+   not recreated, so the scene and its camera state remain intact. */
+.island-zoom-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 3vw, 36px);
+  background: rgba(10, 16, 35, .82);
+  backdrop-filter: blur(9px);
+}
+.island-zoom-overlay[hidden] { display: none; }
+.island-zoom-overlay canvas {
+  display: block;
+  width: min(100%, 1100px);
+  height: min(100%, 760px);
+  touch-action: none;
+  cursor: grab;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 50% 55%, rgba(255,255,255,.96), transparent 68%),
+    linear-gradient(180deg, #edf4ff 0%, #f5f7fc 68%, #eef2fa 100%);
+  box-shadow: 0 24px 90px rgba(0,0,0,.3);
+}
+.island-zoom-overlay canvas:active { cursor: grabbing; }
+.island-zoom-close {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  appearance: none;
+  border: 1px solid rgba(255,255,255,.3);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(255,255,255,.14);
+  cursor: pointer;
+}
+.island-zoom-close::before,
+.island-zoom-close::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 19px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+}
+.island-zoom-close::before { transform: translate(-50%, -50%) rotate(45deg); }
+.island-zoom-close::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.island-zoom-close:hover { background: rgba(255,255,255,.25); }
+.island-zoom-step {
+  position: absolute;
+  left: 50%;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  z-index: 2;
+  min-width: 164px;
+  min-height: 46px;
+  padding: 11px 22px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(255,255,255,.24);
+  border-radius: 13px;
+  color: #fff;
+  background: #536bd8;
+  box-shadow: 0 8px 28px rgba(0,0,0,.28);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background .16s ease, opacity .16s ease, transform .16s ease;
+}
+.island-zoom-step:hover:not(:disabled) {
+  background: #435ac5;
+  transform: translateX(-50%) translateY(-2px);
+}
+.island-zoom-step:disabled {
+  opacity: .62;
+  cursor: wait;
+}
+.island-zoom-step:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: 3px;
+}
+body.island-zoom-open { overflow: hidden; }
+.sidebar-island-expand {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid rgba(91,110,145,.18);
+  border-radius: 9px;
+  color: #53627d;
+  background: rgba(255,255,255,.76);
+  font-size: 20px;
+  line-height: 1;
+  opacity: .72;
+  cursor: pointer;
+  transition: opacity .16s ease, background .16s ease, transform .16s ease;
+}
+.sidebar-island:hover .sidebar-island-expand,
+.sidebar-island-expand:focus-visible { opacity: 1; }
+.sidebar-island-expand:hover { background: #fff; transform: scale(1.06); }

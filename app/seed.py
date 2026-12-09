@@ -77,30 +77,56 @@ def migrate_topic_identity(db: Session) -> None:
     db.commit()
 
 
-def seed_topics(db: Session):
-    if db.query(Topic).count() > 0:
-        return
-
+def seed_topics(db: Session) -> None:
+    """Synchronize curriculum content without overwriting a learner's progress."""
     curriculum = load_curriculum()
+    subject_id = curriculum["id"]
+    existing_topics = {
+        topic.topic_key: topic
+        for topic in db.query(Topic).filter(Topic.subject_id == subject_id).all()
+    }
+
+    added = 0
+    updated = 0
+
     for stage_data in curriculum["stages"]:
         stage = STAGE_NAMES.get(stage_data["id"])
         if stage is None:
             raise ValueError(f"Неизвестный этап обучения: {stage_data['id']}")
 
         for topic_data in stage_data["topics"]:
-            db.add(
-                Topic(
-                    subject_id=curriculum["id"],
-                    topic_key=topic_data["id"],
-                    stage=stage,
-                    category=topic_data["category"],
-                    title=topic_data["title"],
-                    description=topic_data["description"],
-                    theory=topic_data["theory"],
-                    practice=topic_data["practice"],
-                    acceptance=topic_data["acceptance"],
-                    order=topic_data["order"],
+            topic_key = topic_data["id"]
+            topic = existing_topics.get(topic_key)
+
+            curriculum_fields = {
+                "stage": stage,
+                "category": topic_data["category"],
+                "title": topic_data["title"],
+                "description": topic_data["description"],
+                "theory": topic_data["theory"],
+                "practice": topic_data["practice"],
+                "acceptance": topic_data["acceptance"],
+                "order": topic_data["order"],
+            }
+
+            if topic is None:
+                db.add(
+                    Topic(
+                        subject_id=subject_id,
+                        topic_key=topic_key,
+                        **curriculum_fields,
+                    )
                 )
-            )
+                added += 1
+                continue
+
+            for field, value in curriculum_fields.items():
+                setattr(topic, field, value)
+            updated += 1
 
     db.commit()
+    if added or updated:
+        print(
+            f"Curriculum '{subject_id}' synchronized: "
+            f"{added} added, {updated} updated."
+        )

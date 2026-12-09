@@ -1,0 +1,404 @@
+.programmer-heading{align-items:center;gap:18px}
+.programmer-heading .muted{margin:8px 0 0}
+.programmer-status{flex-shrink:0;padding:7px 10px;border:1px solid #dfe5f1;border-radius:999px;background:#fff;color:#778397;font-size:var(--font-sm);font-weight:700}
+.programmer-workspace-shell{position:relative;overflow:auto;border:1px solid #e1e6ef;border-radius:16px;background:#f8f9fc;box-shadow:0 8px 28px rgba(28,36,48,.045)}
+.programmer-workspace{position:relative;isolation:isolate;min-width:1720px;height:540px;overflow:hidden;background-color:#f8f9fc;background-image:radial-gradient(#d7ddea 1px,transparent 1px);background-size:20px 20px}
+.programmer-connections{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;pointer-events:none}
+.programmer-connections path{fill:none;stroke:#8998c9;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 1px 1px #fff)}
+.program-node{position:absolute;z-index:2;width:220px;min-height:116px;border:1px solid #dce2ee;border-radius:12px;background:#fff;box-shadow:0 8px 22px rgba(38,51,82,.09);user-select:none;touch-action:pan-y}
+.program-node.is-dragging{z-index:4;box-shadow:0 14px 32px rgba(38,51,82,.18);cursor:grabbing}
+.program-node.is-selected{border-color:#667be0;box-shadow:0 0 0 2px rgba(83,105,220,.22),0 8px 22px rgba(38,51,82,.12)}
+.program-node.is-selected .program-node-header{background:#edf0ff}
+.program-node.is-dragging{z-index:5}
+.programmer-selection-box{position:absolute;z-index:20;border:1px solid #667be0;border-radius:4px;background:rgba(83,105,220,.12);pointer-events:none}
+.program-node-header{height:36px;display:flex;align-items:center;gap:8px;padding:0 11px;border-bottom:1px solid #edf0f5;border-radius:11px 11px 0 0;background:#f4f6fb;color:#748099;font-size:var(--font-sm);font-weight:700;cursor:grab;touch-action:none}
+.program-node-icon{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#e7ebff;color:#586bd6;font-size:12px}
+.program-node-menu{margin-left:auto;letter-spacing:2px;color:#a1a9b7}
+.program-node-body{display:grid;gap:7px;padding:13px 14px 15px}
+.program-node-body strong{font-size:var(--font-md);color:#293449}
+.program-node-body small{font-size:var(--font-sm);color:#8791a1}
+.program-node-body small b{color:#5369dc}
+.program-node-setting{font-size:var(--font-sm);color:#68758a;margin-top:3px}
+.program-node-number{width:100%;min-width:0;padding:7px 9px;border:1px solid #dce3ed;border-radius:8px;background:#fff;color:#293449;font:inherit;font-size:var(--font-sm)}
+.program-node-number:focus{outline:2px solid #9aa9ef;outline-offset:1px}
+.program-node-action .program-node-header{background:#eef7f2}
+.program-node-action .program-node-icon{background:#dff2e7;color:#28845a}
+.program-node-port{position:absolute;z-index:3;top:50%;width:13px;height:13px;margin-top:-6px;border:3px solid #fff;border-radius:50%;background:#8998c9;box-shadow:0 0 0 1px #aeb9d3}
+.program-node-port-input{left:-7px}
+.program-node-port-output{right:-7px;background:#6e82d8;box-shadow:0 0 0 1px #aab6e7}
+.programmer-workspace-hint{position:absolute;left:18px;bottom:16px;color:#9aa3b2;font-size:var(--font-sm);pointer-events:none}
+@media(max-width:700px){.programmer-heading{align-items:flex-start;flex-direction:column}.programmer-workspace{height:480px}}
+
+
+.programmer-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.programmer-controls .primary-button{white-space:nowrap}
+
+.programmer-connections #programmer-connection-hit{fill:none;stroke:transparent;stroke-width:18;stroke-linecap:round;pointer-events:stroke;cursor:grab}
+.program-node-port{cursor:crosshair;touch-action:none}
+.program-node-port::before{
+  content:"";
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:transparent;
+}
+.programmer-controls .secondary-button{white-space:nowrap}
+
+.program-node-turn .program-node-icon{background:#fff0dd;color:#b87527}
+.program-node-number{box-sizing:border-box}
+
+
+/* Полноэкранный режим редактора нод */
+.programmer-workspace-shell:fullscreen {
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: #f8f9fc;
+}
+.programmer-workspace-shell:fullscreen .programmer-workspace {
+  min-height: 100%;
+  height: 100%;
+}
+.programmer-workspace-shell:fullscreen .programmer-workspace-hint {
+  position: fixed;
+  bottom: 18px;
+}
+
+
+/* Кнопка полноэкранного режима закреплена в углу поля редактора */
+.programmer-fullscreen-button{position:absolute;top:14px;right:14px;z-index:10;display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid #dfe5f1;border-radius:11px;background:rgba(255,255,255,.96);color:#5369dc;font-size:24px;line-height:1;box-shadow:0 3px 12px rgba(28,36,48,.12);cursor:pointer}
+.programmer-fullscreen-button:hover{background:#eef1ff;border-color:#cbd3f5}
+.programmer-workspace-shell:fullscreen .programmer-fullscreen-button{top:16px;right:16px}
+
+.programmer-fullscreen-button svg{display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+
+
+/* Область прокрутки и мини-карта редактора */
+.programmer-workspace-shell{overflow:hidden}
+.programmer-viewport{width:100%;height:540px;overflow:auto;scrollbar-width:thin;scrollbar-color:#c7cfe0 transparent}
+.programmer-workspace-shell:fullscreen .programmer-viewport{height:100%;width:100%}
+.programmer-workspace-shell:fullscreen .programmer-workspace{height:100%;min-height:100%}
+.programmer-minimap{position:absolute;right:16px;bottom:16px;z-index:8;width:180px;height:112px;padding:5px;border:1px solid rgba(194,204,224,.9);border-radius:10px;background:rgba(255,255,255,.94);box-shadow:0 5px 18px rgba(28,36,48,.16);cursor:crosshair;touch-action:none}
+.programmer-minimap svg{display:block;width:100%;height:100%;overflow:hidden}
+.programmer-minimap-bg{fill:#f1f4fa;stroke:#dfe5f1;stroke-width:1}
+.programmer-minimap-edge{fill:none;stroke:#8c9bd0;stroke-width:1.5;stroke-linecap:round}
+.programmer-minimap-node{fill:#aebbe9;stroke:#7488d2;stroke-width:.8}
+.programmer-minimap-node.is-start{fill:#8bc6a4;stroke:#54a477}
+.programmer-minimap-viewport{fill:rgba(83,105,220,.09);stroke:#5369dc;stroke-width:1.5;pointer-events:none}
+@media(max-width:700px){.programmer-minimap{right:10px;bottom:10px;width:140px;height:88px}}
+
+
+/* Увеличенное рабочее поле редактора: вдвое больше по ширине и высоте */
+.programmer-workspace{width:6000px;min-width:6000px;height:3600px;min-height:3600px}
+.programmer-workspace-shell:fullscreen .programmer-workspace{width:6000px;min-width:6000px;height:3600px;min-height:3600px}
+.programmer-viewport{height:620px}
+.programmer-workspace-shell:fullscreen .programmer-viewport{height:100%;min-height:0}
+
+/* Панорамирование холста правой кнопкой мыши без видимых полос прокрутки */
+.programmer-viewport{overflow:auto;scrollbar-width:none;-ms-overflow-style:none;cursor:default}
+.programmer-viewport::-webkit-scrollbar{display:none;width:0;height:0}
+.programmer-viewport.is-panning{cursor:grabbing;user-select:none}
+.programmer-viewport.is-panning *{cursor:grabbing!important;user-select:none!important}
+
+
+/* Фиксированный контрол масштаба в левом верхнем углу редактора */
+.programmer-zoom-control{position:absolute;top:14px;left:14px;z-index:11;display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid #dfe5f1;border-radius:11px;background:rgba(255,255,255,.96);box-shadow:0 3px 12px rgba(28,36,48,.12);color:#536078;font-size:12px;font-weight:700}
+.programmer-zoom-control input{width:112px;margin:0;accent-color:#5369dc;cursor:pointer}
+.programmer-zoom-control output{min-width:38px;text-align:right;color:#5369dc;font-variant-numeric:tabular-nums}
+.programmer-workspace-shell:fullscreen .programmer-zoom-control{top:16px;left:16px}
+@media(max-width:700px){.programmer-zoom-control{top:10px;left:10px;gap:6px;padding:7px 9px}.programmer-zoom-control input{width:76px}}
+
+/* Быстрое меню добавления нод вокруг курсора */
+.programmer-pie-menu{position:absolute;z-index:30;width:320px;height:320px;cursor:pointer;box-sizing:border-box;border:0;border-radius:50%;background:transparent;box-shadow:none;pointer-events:none}
+
+.programmer-pie-option{position:absolute;display:flex;align-items:center;justify-content:center;gap:5px;width:90px;min-height:42px;padding:6px 7px;box-sizing:border-box;border:1px solid #dce3f1;border-radius:11px;background:rgba(255,255,255,.97);box-shadow:0 5px 14px rgba(38,51,82,.12);color:#34415b;font:inherit;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;transform:translate(-50%,-50%);transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
+.programmer-pie-option:hover,.programmer-pie-option:focus-visible{outline:none}
+.programmer-pie-option.is-active{transform:translate(-50%,-50%) scale(1.12);border-color:#5369dc;background:#eef1ff;box-shadow:0 0 0 3px rgba(83,105,220,.22),0 8px 20px rgba(38,51,82,.24);outline:none}
+.programmer-pie-option.is-move .programmer-pie-icon{background:#dff2e7;color:#28845a}
+.programmer-pie-option.is-turn .programmer-pie-icon{background:#fff0dd;color:#b87527}
+.programmer-pie-icon{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;font-size:16px}
+
+
+/* Keep the programmer inside the browser viewport without page scrolling. */
+body:has(#programmer-view:not(.hidden)){
+  height:100vh;
+  min-height:0;
+  overflow:hidden;
+}
+.main:has(#programmer-view:not(.hidden)){
+  height:100vh;
+  min-height:0;
+  overflow:hidden;
+  padding-top:20px;
+  padding-bottom:20px;
+}
+.main:has(#programmer-view:not(.hidden))>.hero{
+  display:none;
+}
+.main:has(#programmer-view:not(.hidden))>#programmer-view{
+  margin-top:0;
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+  height:calc(100vh - 160px);
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-viewport{
+  height:100%;
+}
+@media(max-width:700px){
+  .main:has(#programmer-view:not(.hidden)){
+    padding:14px 13px;
+  }
+  .main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+    height:calc(100vh - 190px);
+  }
+}
+
+
+/* Keep the site banner visible in its compact scrolled state in the programmer. */
+.main:has(#programmer-view:not(.hidden))>.hero{
+  display:flex;
+}
+
+/* In the programmer, keep the expanded header in normal document flow.
+   This prevents the sticky banner from overlapping the page heading. */
+.main:has(#programmer-view:not(.hidden))>.hero{
+  position:relative;
+  top:auto;
+  margin-top:0;
+  flex-shrink:0;
+}
+
+/* Keep a clear gap between the full-size site header and the programmer title. */
+.main:has(#programmer-view:not(.hidden))>#programmer-view{
+  padding-top:24px;
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+  height:calc(100vh - 284px);
+}
+@media(max-width:700px){
+  .main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+    height:calc(100vh - 314px);
+  }
+}
+
+
+
+
+/* Компактный переходник: только маленькая перемычка между портами. */
+.program-node-empty{
+  width:38px;
+  min-height:22px;
+  height:22px;
+  border-radius:11px;
+  background:#f0f2f7;
+  box-shadow:0 2px 7px rgba(38,51,82,.10);
+}
+.program-node-empty .program-node-header{
+  width:100%;
+  height:22px;
+  min-height:22px;
+  justify-content:center;
+  padding:0;
+  border:0;
+  border-radius:11px;
+  background:transparent;
+}
+.program-node-empty .program-node-header>span:not(.program-node-icon){display:none}
+.program-node-empty .program-node-icon{
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  background:transparent;
+  color:#68758a;
+  font-size:11px;
+}
+.program-node-empty .program-node-body{display:none}
+.program-node-empty .program-node-port{width:9px;height:9px;margin-top:-4px;border-width:2px}
+.programmer-pie-option.is-empty .programmer-pie-icon{background:#e5e9f1;color:#68758a}
+
+.programmer-pie-option.is-test .programmer-pie-icon{
+  background:#eef0f5;
+  color:#68758a;
+  font-size:13px;
+}
+.program-node-test .program-node-header{background:#f0f2f7}
+.program-node-test .program-node-icon{background:#e5e9f1;color:#68758a}
+.program-node-test .program-node-body strong{color:#566176}
+
+
+/* Fit the programmer workspace to the actual remaining viewport height. */
+.main:has(#programmer-view:not(.hidden)){
+  display:flex;
+  flex-direction:column;
+}
+.main:has(#programmer-view:not(.hidden))>#programmer-view{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:0;
+  margin-top:0;
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-heading{
+  flex:0 0 auto;
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+  display:flex;
+  flex:1 1 0;
+  flex-direction:column;
+  min-height:0;
+  height:auto;
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-viewport{
+  flex:1 1 auto;
+  min-height:0;
+  height:100%;
+}
+@media(max-width:700px){
+  .main:has(#programmer-view:not(.hidden))>#programmer-view{
+    padding-top:16px;
+  }
+}
+
+
+/* Split editor and live island preview only while the programmer is fullscreen. */
+.programmer-island-splitter,
+.programmer-island-pane { display: none; }
+
+.programmer-workspace-shell:fullscreen {
+  display: grid;
+  grid-template-columns: minmax(320px, var(--programmer-editor-width, 55%)) 8px minmax(280px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+}
+.programmer-workspace-shell:fullscreen .programmer-viewport {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-splitter {
+  display: block;
+  grid-column: 2;
+  grid-row: 1;
+  width: 8px;
+  min-width: 8px;
+  height: 100%;
+  background: #dce2ef;
+  border-left: 1px solid #cbd3e2;
+  border-right: 1px solid #cbd3e2;
+  cursor: col-resize;
+  touch-action: none;
+  position: relative;
+  z-index: 12;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-splitter::after {
+  content: "";
+  position: absolute;
+  inset: 0 -5px;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-splitter:hover,
+.programmer-workspace-shell:fullscreen .programmer-island-splitter:focus-visible {
+  background: #8c9be0;
+  outline: none;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-pane {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #111a31;
+}
+.programmer-island-pane-heading {
+  flex: 0 0 auto;
+  padding: 13px 16px;
+  color: #dce5ff;
+  background: #1b2948;
+  border-bottom: 1px solid rgba(255,255,255,.1);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.programmer-island-canvas-host {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 45%, #f7f9ff 0%, #e8edf8 72%, #dfe6f3 100%);
+}
+.programmer-island-canvas-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.programmer-island-canvas-host canvas:active { cursor: grabbing; }
+.programmer-workspace-shell:fullscreen .programmer-minimap {
+  left: 16px;
+  right: auto;
+  bottom: 16px;
+}
+
+/* Override the normal programmer flex layout when the shell enters fullscreen. */
+.main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell:fullscreen {
+  display: grid;
+  grid-template-columns: minmax(320px, var(--programmer-editor-width, 55%)) 8px minmax(280px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+
+
+/* Run/stop toggle stays inside the editor beside fullscreen control. */
+.programmer-play-button {
+  position: absolute;
+  top: 14px;
+  right: 62px;
+  z-index: 10;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 11px;
+  box-shadow: 0 3px 12px rgba(28,36,48,.12);
+}
+.programmer-workspace-shell:fullscreen .programmer-play-button {
+  top: 16px;
+  right: 64px;
+}
+.programmer-play-button.is-active {
+  background: #fff0ee;
+  border-color: #f2c4bd;
+  color: #b84435;
+}
+
+
+/* The island canvas fills its preview pane without the old sidebar caption. */
+.programmer-workspace-shell:fullscreen .programmer-island-pane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-canvas-host {
+  width: 100%;
+  height: 100%;
+  flex: 1 1 0;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-canvas-host canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
