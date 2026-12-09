@@ -311,6 +311,31 @@
   restore();
   draw();
 
+  const fullscreenButton = document.getElementById("programmer-fullscreen");
+  const workspaceShell = workspace.closest(".programmer-workspace-shell");
+
+  function syncFullscreenButton() {
+    const active = document.fullscreenElement === workspaceShell;
+    if (!fullscreenButton) return;
+    fullscreenButton.textContent = active ? "× Выйти из полного экрана" : "⛶ На весь экран";
+    fullscreenButton.setAttribute("aria-pressed", String(active));
+    requestAnimationFrame(draw);
+  }
+
+  fullscreenButton?.addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement === workspaceShell) {
+        await document.exitFullscreen();
+      } else if (!document.fullscreenElement && workspaceShell?.requestFullscreen) {
+        await workspaceShell.requestFullscreen();
+      }
+    } catch (error) {
+      console.warn("Не удалось переключить полноэкранный режим:", error);
+      if (status) status.textContent = "Не удалось открыть редактор на весь экран";
+    }
+  });
+  document.addEventListener("fullscreenchange", syncFullscreenButton);
+
   document.getElementById("programmer-export-json")?.addEventListener("click", exportJson);
   const importInput = document.getElementById("programmer-import-file");
   document.getElementById("programmer-import-json")?.addEventListener("click", () => importInput?.click());
