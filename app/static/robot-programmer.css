@@ -217,3 +217,12 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-empty .program-node-body{display:none}
 .program-node-empty .program-node-port{width:9px;height:9px;margin-top:-4px;border-width:2px}
 .programmer-pie-option.is-empty .programmer-pie-icon{background:#e5e9f1;color:#68758a}
+
+.programmer-pie-option.is-test .programmer-pie-icon{
+  background:#eef0f5;
+  color:#68758a;
+  font-size:13px;
+}
+.program-node-test .program-node-header{background:#f0f2f7}
+.program-node-test .program-node-icon{background:#e5e9f1;color:#68758a}
+.program-node-test .program-node-body strong{color:#566176}
