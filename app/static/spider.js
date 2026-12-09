@@ -1088,7 +1088,8 @@
     } else if (!saveTimer) {
       if (!document.hidden) saveTimer = window.setInterval(saveState, saveIntervalMs);
     }
-    const shouldPause = document.hidden || motionPreference.matches || editorActive;
+    const programmerExpanded = document.fullscreenElement === document.querySelector(".programmer-workspace-shell");
+    const shouldPause = document.hidden || motionPreference.matches || editorActive || programmerExpanded;
     if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
 
@@ -1219,6 +1220,7 @@
   window.addEventListener("pointerleave", clearCursor, { passive: true });
   window.addEventListener("blur", clearCursor);
   document.addEventListener("visibilitychange", syncAnimationState);
+  document.addEventListener("fullscreenchange", syncAnimationState);
   document.addEventListener("focusin", handleEditorFocus);
   const editorDialog = document.getElementById("flashcard-editor");
   if (editorDialog) editorDialog.addEventListener("close", handleEditorClose);
