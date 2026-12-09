@@ -28,6 +28,7 @@
   let robot = null;
   let robotWalkableCells = [];
   let robotWaterCells = new Set();
+  let robotHiveCells = new Set();
   let robotEdgeTargets = [];
   let clouds = [];
   let pollen = [];
@@ -82,7 +83,7 @@
     const nextKey = String(nextX) + "," + String(nextZ);
 
     // Water is a solid obstacle for the robot, not a fall trigger.
-    if (robotWaterCells.has(nextKey)) {
+    if (robotWaterCells.has(nextKey) || robotHiveCells.has(nextKey)) {
       robot.stepsRemaining = 0;
       robot.walking = false;
       robot.moveSpeed = 0;
@@ -803,6 +804,7 @@
 
       // Four distinct little wooden hives, with roofs and dark entrances.
       function hive(x, z, scale, bodyColor, roofColor) {
+        robotHiveCells.add(String(Math.round(x)) + "," + String(Math.round(z)));
         const y = .02;
         addVoxel("#79543a", x, y + .13 * scale, z, .78 * scale, .22 * scale, .72 * scale);
         addVoxel(bodyColor, x, y + .48 * scale, z, .70 * scale, .52 * scale, .66 * scale);
