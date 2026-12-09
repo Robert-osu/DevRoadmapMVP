@@ -1106,7 +1106,9 @@
 
   function updatePixelRatio(isZoomed) {
     if (!renderer) return;
-    const maxPixelRatio = isZoomed ? 1.0 : 1.2;
+    // The enlarged view can cover most of the screen. On integrated GPUs,
+    // rendering fewer pixels is substantially cheaper; keep the sidebar quality unchanged.
+    const maxPixelRatio = isZoomed ? 0.7 : 1.2;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
   }
 
