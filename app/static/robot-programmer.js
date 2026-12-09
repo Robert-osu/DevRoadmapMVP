@@ -631,6 +631,16 @@
       ", " + b.x + " " + b.y;
   }
 
+  // Объединяем частые перерисовки от pointermove: максимум один draw на кадр.
+  let pendingDrawFrame = 0;
+  function scheduleDraw() {
+    if (pendingDrawFrame) return;
+    pendingDrawFrame = requestAnimationFrame(() => {
+      pendingDrawFrame = 0;
+      draw();
+    });
+  }
+
   function draw(pointer) {
     while (edgePaths.length < edges.length) {
       const path = document.createElementNS(svgNS, "path");
@@ -1199,7 +1209,7 @@
         selected.style.left = left + "px";
         selected.style.top = top + "px";
       });
-      draw();
+      scheduleDraw();
     });
     const stopDrag = event => {
       if (!dragState || dragState.node !== node || dragState.pointerId !== event.pointerId) return;
@@ -1221,7 +1231,7 @@
     if (!wireState || wireState.pointerId !== event.pointerId) return;
     const area = workspace.getBoundingClientRect();
     wireState.pointer = { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom };
-    draw(wireState.pointer);
+    scheduleDraw();
   });
 
   function finishWire(event) {
