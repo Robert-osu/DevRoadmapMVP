@@ -1300,26 +1300,9 @@
       header.setPointerCapture(event.pointerId);
       event.preventDefault();
     });
-    header?.addEventListener("pointermove", event => {
-      if (!dragState || dragState.node !== node || dragState.pointerId !== event.pointerId) return;
-      const dx = (event.clientX - dragState.startX) / workspaceZoom;
-      const dy = (event.clientY - dragState.startY) / workspaceZoom;
-      dragState.startPositions.forEach((position, selected) => {
-        const left = Math.max(0, Math.min(workspace.clientWidth - selected.offsetWidth, position.left + dx));
-        const top = Math.max(0, Math.min(workspace.clientHeight - selected.offsetHeight, position.top + dy));
-        selected.style.left = left + "px";
-        selected.style.top = top + "px";
-      });
-      draw();
-    });
-    const stopDrag = event => {
-      if (!dragState || dragState.node !== node || dragState.pointerId !== event.pointerId) return;
-      dragState.startPositions.forEach((position, selected) => selected.classList.remove("is-dragging"));
-      dragState = null;
-      save();
-    };
-    header?.addEventListener("pointerup", stopDrag);
-    header?.addEventListener("pointercancel", stopDrag);
+    // Drag movement and completion are handled at document level below.
+    // This avoids losing pointer events when a dynamically cloned node is moved
+    // or the pointer leaves its header while pointer capture is being released.
     node.querySelectorAll("input, select, textarea").forEach(field => {
       field.addEventListener("input", save);
       field.addEventListener("change", save);
@@ -1329,11 +1312,33 @@
   nodes.forEach(registerDynamicNode);
 
   document.addEventListener("pointermove", event => {
-    if (!wireState || wireState.pointerId !== event.pointerId) return;
-    const area = workspace.getBoundingClientRect();
-    wireState.pointer = { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom };
-    draw();
+    if (dragState && dragState.pointerId === event.pointerId) {
+      const dx = (event.clientX - dragState.startX) / workspaceZoom;
+      const dy = (event.clientY - dragState.startY) / workspaceZoom;
+      dragState.startPositions.forEach((position, selected) => {
+        const left = Math.max(0, Math.min(workspace.clientWidth - selected.offsetWidth, position.left + dx));
+        const top = Math.max(0, Math.min(workspace.clientHeight - selected.offsetHeight, position.top + dy));
+        selected.style.left = left + "px";
+        selected.style.top = top + "px";
+      });
+      draw();
+    }
+    if (wireState && wireState.pointerId === event.pointerId) {
+      const area = workspace.getBoundingClientRect();
+      wireState.pointer = { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom };
+      draw();
+    }
   });
+
+  function finishNodeDrag(event) {
+    if (!dragState || dragState.pointerId !== event.pointerId) return;
+    dragState.startPositions.forEach((position, selected) => selected.classList.remove("is-dragging"));
+    dragState = null;
+    save();
+    draw();
+  }
+  document.addEventListener("pointerup", finishNodeDrag);
+  document.addEventListener("pointercancel", finishNodeDrag);
 
   function finishWire(event) {
     if (!wireState || wireState.pointerId !== event.pointerId) return;
