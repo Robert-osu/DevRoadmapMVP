@@ -473,10 +473,7 @@
     setWorkspaceZoom(workspaceZoom + (event.deltaY < 0 ? 0.05 : -0.05), event.clientX, event.clientY);
   }, { passive: false });
 
-  requestAnimationFrame(() => {
-    centerViewportOnWorkspace();
-    draw();
-  });
+  centerViewportAfterLayout();
   const minimapNS = "http://www.w3.org/2000/svg";
   let minimapDragging = false;
 
@@ -556,10 +553,7 @@
     fullscreenButton.setAttribute("aria-label", active ? "Выйти из полноэкранного режима" : "На весь экран");
     fullscreenButton.title = active ? "Выйти из полноэкранного режима" : "На весь экран";
     fullscreenButton.setAttribute("aria-pressed", String(active));
-    requestAnimationFrame(() => {
-      centerViewportOnWorkspace();
-      draw();
-    });
+    centerViewportAfterLayout();
   }
 
   fullscreenButton?.addEventListener("click", async () => {
@@ -751,20 +745,21 @@
     window.addEventListener("resize", () => draw());
   }
   function centerViewportOnWorkspace() {
-    if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return;
-    workspaceViewport.scrollLeft = Math.max(0, (workspace.scrollWidth - workspaceViewport.clientWidth) / 2);
-    workspaceViewport.scrollTop = Math.max(0, (workspace.scrollHeight - workspaceViewport.clientHeight) / 2);
+    if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return false;
+    const maxLeft = Math.max(0, workspaceViewport.scrollWidth - workspaceViewport.clientWidth);
+    const maxTop = Math.max(0, workspaceViewport.scrollHeight - workspaceViewport.clientHeight);
+    workspaceViewport.scrollTo({ left: Math.round(maxLeft / 2), top: Math.round(maxTop / 2), behavior: "instant" });
     renderMinimap();
+    return true;
   }
 
-  document.querySelector('.nav-item[data-view="programmer"]')?.addEventListener("click", () => {
-    requestAnimationFrame(() => {
+  function centerViewportAfterLayout() {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
       centerViewportOnWorkspace();
       draw();
-    });
-  });
-  requestAnimationFrame(() => {
-    centerViewportOnWorkspace();
-    draw();
-  });
+    }));
+  }
+
+  document.querySelector('.nav-item[data-view="programmer"]')?.addEventListener("click", centerViewportAfterLayout);
+  centerViewportAfterLayout();
 })();
