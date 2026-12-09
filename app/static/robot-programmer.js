@@ -134,6 +134,8 @@
   }
 
   let workspaceZoom = 1;
+  const minZoom = 0.4;
+  const maxZoom = 1.5;
 
   function pointFor(element) {
     const area = workspace.getBoundingClientRect();
@@ -510,8 +512,6 @@
   workspaceViewport?.addEventListener("pointercancel", stopPan);
   const zoomSlider = document.getElementById("programmer-zoom");
   const zoomValue = document.getElementById("programmer-zoom-value");
-  const minZoom = 0.4;
-  const maxZoom = 1.5;
 
   function setWorkspaceZoom(nextZoom, anchorX, anchorY) {
     if (!workspaceViewport) return;
