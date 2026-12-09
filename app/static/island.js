@@ -745,7 +745,16 @@
       });
 
       function tree(x, z, scale, leaves) {
-        robotTreeCells.add(String(Math.round(x)) + "," + String(Math.round(z)));
+        // Each tree occupies a 2x2 grid footprint.
+        const treeMinX = Math.floor(x);
+        const treeMaxX = Math.ceil(x);
+        const treeMinZ = Math.floor(z);
+        const treeMaxZ = Math.ceil(z);
+        for (let cellX = treeMinX; cellX <= treeMaxX; cellX++) {
+          for (let cellZ = treeMinZ; cellZ <= treeMaxZ; cellZ++) {
+            robotTreeCells.add(String(cellX) + "," + String(cellZ));
+          }
+        }
         const v = (color, dx, y, dz, sx, sy, sz) =>
           addVoxel(color, x + dx * scale, -.02 + y * scale, z + dz * scale,
             sx * scale, sy * scale, sz * scale);
