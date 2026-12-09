@@ -64,46 +64,68 @@
     menu.setAttribute("role", "group");
     menu.setAttribute("aria-label", "Добавить ноду");
 
-    const movement = document.createElement("button");
-    movement.type = "button";
-    movement.className = "programmer-pie-option is-move";
-    movement.innerHTML = '<span class="programmer-pie-icon">↗</span><span>Движение</span>';
-    movement.setAttribute("aria-label", "Добавить ноду движения");
+    const options = [
+      { kind: "move", icon: "↗", label: "Движение", className: "is-move" },
+      { kind: "turn", icon: "↻", label: "Поворот", className: "is-turn" },
+      { kind: "empty", icon: "◇", label: "Пустая", className: "is-empty" },
+      ...Array.from({ length: 5 }, (_, index) => ({
+        kind: "test-" + (index + 1),
+        icon: String(index + 1),
+        label: "Тест " + (index + 1),
+        className: "is-test"
+      }))
+    ];
 
-    const turning = document.createElement("button");
-    turning.type = "button";
-    turning.className = "programmer-pie-option is-turn";
-    turning.innerHTML = '<span class="programmer-pie-icon">↻</span><span>Поворот</span>';
-    turning.setAttribute("aria-label", "Добавить ноду поворота");
+    options.forEach(option => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "programmer-pie-option " + option.className;
+      button.dataset.nodeKind = option.kind;
+      button.innerHTML = '<span class="programmer-pie-icon">' + option.icon + '</span><span>' + option.label + '</span>';
+      button.setAttribute("aria-label", "Добавить ноду " + option.label.toLowerCase());
+      menu.appendChild(button);
+      button.addEventListener("click", () => addQuickNode(option.kind));
+    });
 
-    const empty = document.createElement("button");
-    empty.type = "button";
-    empty.className = "programmer-pie-option is-empty";
-    empty.innerHTML = '<span class="programmer-pie-icon">◇</span><span>Пустая</span>';
-    empty.setAttribute("aria-label", "Добавить пустую ноду");
-
+    const columns = 4;
     const optionWidth = 140;
-    const gap = 16;
-    const groupWidth = optionWidth * 3 + gap * 2;
+    const optionHeight = 52;
+    const gap = 12;
+    const rows = Math.ceil(options.length / columns);
+    const groupWidth = columns * optionWidth + (columns - 1) * gap;
+    const groupHeight = rows * optionHeight + (rows - 1) * gap;
+    menu.style.width = groupWidth + "px";
+    menu.style.display = "grid";
+    menu.style.gridTemplateColumns = "repeat(" + columns + ", " + optionWidth + "px)";
+    menu.style.gap = gap + "px";
     const left = Math.max(8, Math.min(workspace.offsetWidth - groupWidth - 8, point.x - groupWidth / 2));
-    const top = Math.max(8, Math.min(workspace.offsetHeight - 56, point.y - 28));
+    const top = Math.max(8, Math.min(workspace.offsetHeight - groupHeight - 8, point.y - groupHeight / 2));
     menu.style.left = left + "px";
     menu.style.top = top + "px";
-    menu.append(movement, turning, empty);
     workspace.appendChild(menu);
     quickMenu = menu;
-
-    movement.addEventListener("click", () => addQuickNode("move"));
-    turning.addEventListener("click", () => addQuickNode("turn"));
-    empty.addEventListener("click", () => addQuickNode("empty"));
   }
 
   function addQuickNode(kind) {
     if (!quickMenu || !quickMenuPosition) return;
     const point = { ...quickMenuPosition };
     closeQuickNodeMenu();
-    const source = kind === "move" ? moveNode : kind === "turn" ? turnNode : emptyNode;
+    const isTest = kind.startsWith("test-");
+    const source = kind === "move" || isTest ? moveNode : kind === "turn" ? turnNode : emptyNode;
     const node = cloneNode(source, "quick-" + (++quickNodeSequence), 0);
+    if (isTest) {
+      const number = kind.slice(5);
+      node.classList.remove("program-node-action");
+      node.classList.add("program-node-test");
+      const icon = node.querySelector(".program-node-icon");
+      const title = node.querySelector(".program-node-header span:not(.program-node-icon)");
+      const bodyTitle = node.querySelector(".program-node-body strong");
+      const bodyHint = node.querySelector(".program-node-body small");
+      if (icon) icon.textContent = number;
+      if (title) title.textContent = "Тест " + number;
+      if (bodyTitle) bodyTitle.textContent = "Тестовая нода " + number;
+      if (bodyHint) bodyHint.textContent = "Демонстрационный элемент";
+    }
     node.style.left = Math.max(0, Math.min(workspace.offsetWidth - node.offsetWidth, point.x - node.offsetWidth / 2)) + "px";
     node.style.top = Math.max(0, Math.min(workspace.offsetHeight - node.offsetHeight, point.y - node.offsetHeight / 2)) + "px";
     nodes.push(node);
@@ -156,9 +178,7 @@
       : null;
     const option = hovered instanceof Element ? hovered.closest(".programmer-pie-option") : null;
 
-    if (option?.classList.contains("is-move")) addQuickNode("move");
-    else if (option?.classList.contains("is-turn")) addQuickNode("turn");
-    else if (option?.classList.contains("is-empty")) addQuickNode("empty");
+    if (option?.dataset.nodeKind) addQuickNode(option.dataset.nodeKind);
     else closeQuickNodeMenu();
   }, true);
   document.addEventListener("keydown", event => {
