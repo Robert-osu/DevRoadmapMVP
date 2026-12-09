@@ -287,19 +287,11 @@
     const created = [];
     const offset = 28 + (clipboardPasteSequence % 8) * 12;
     clipboardPasteSequence++;
-    const baseX = Math.max(0, Math.min(workspace.offsetWidth - 180,
-      (workspaceViewport?.scrollLeft || 0) / workspaceZoom + 80));
-    const baseY = Math.max(0, Math.min(workspace.offsetHeight - 120,
-      (workspaceViewport?.scrollTop || 0) / workspaceZoom + 80));
 
     payload.nodes.forEach((saved, index) => {
       const template = saved.type === "turn" ? turnNode : saved.type === "move" ? moveNode : saved.type === "empty" ? emptyNode : null;
       if (!template) return;
       const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
-      node.style.left = Math.max(0, Math.min(workspace.offsetWidth - node.offsetWidth,
-        baseX + (Number(saved.x) || 0) + offset)) + "px";
-      node.style.top = Math.max(0, Math.min(workspace.offsetHeight - node.offsetHeight,
-        baseY + (Number(saved.y) || 0) + offset)) + "px";
       Array.from(node.querySelectorAll("input, select, textarea")).forEach((field, fieldIndex) => {
         if (saved.values && saved.values[fieldIndex] !== undefined) {
           field.value = String(saved.values[fieldIndex]);
@@ -309,6 +301,35 @@
       nodeById.set(node.id, node);
       registerDynamicNode(node);
       created[index] = node;
+    });
+
+    if (!created.some(Boolean)) return false;
+
+    // Вставляем группу около курсора, а если курсор вне редактора — в центре видимой области.
+    const viewportRect = workspaceViewport?.getBoundingClientRect();
+    const pointerInsideViewport = viewportRect && lastWorkspacePointer &&
+      lastWorkspacePointer.x >= viewportRect.left && lastWorkspacePointer.x <= viewportRect.right &&
+      lastWorkspacePointer.y >= viewportRect.top && lastWorkspacePointer.y <= viewportRect.bottom;
+    const workspaceRect = workspace.getBoundingClientRect();
+    const anchorX = pointerInsideViewport
+      ? (lastWorkspacePointer.x - workspaceRect.left) / workspaceZoom
+      : ((workspaceViewport?.scrollLeft || 0) + (workspaceViewport?.clientWidth || 0) / 2) / workspaceZoom;
+    const anchorY = pointerInsideViewport
+      ? (lastWorkspacePointer.y - workspaceRect.top) / workspaceZoom
+      : ((workspaceViewport?.scrollTop || 0) + (workspaceViewport?.clientHeight || 0) / 2) / workspaceZoom;
+    const groupWidth = Math.max(...created.map((node, index) =>
+      node ? (Number(payload.nodes[index].x) || 0) + node.offsetWidth : 0));
+    const groupHeight = Math.max(...created.map((node, index) =>
+      node ? (Number(payload.nodes[index].y) || 0) + node.offsetHeight : 0));
+    const baseX = Math.max(0, Math.min(workspace.offsetWidth - groupWidth,
+      anchorX - groupWidth / 2 + offset));
+    const baseY = Math.max(0, Math.min(workspace.offsetHeight - groupHeight,
+      anchorY - groupHeight / 2 + offset));
+
+    created.forEach((node, index) => {
+      if (!node) return;
+      node.style.left = (baseX + (Number(payload.nodes[index].x) || 0)) + "px";
+      node.style.top = (baseY + (Number(payload.nodes[index].y) || 0)) + "px";
     });
 
     (payload.connections || []).forEach(edge => {
