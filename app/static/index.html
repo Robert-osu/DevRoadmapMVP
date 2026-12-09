@@ -11,14 +11,14 @@
   <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
   <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
-  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-graph-40">
+  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-split-island-1">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
   <script src="/static/app.js?v=header-hitarea-1" defer></script>
   <script src="/static/spider.js?v=background-idle-1" defer></script>
-  <script src="/static/island.js?v=robot-loop-1" defer></script>
-  <script src="/static/robot-programmer.js?v=robot-toggle-1" defer></script>
+  <script src="/static/island.js?v=island-split-1" defer></script>
+  <script src="/static/robot-programmer.js?v=robot-split-island-1" defer></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -144,6 +144,11 @@
           <div class="programmer-workspace-hint">Потяни ноду, чтобы изменить расположение. Соединение перестроится автоматически.</div>
         </div>
         </div>
+        <div class="programmer-island-splitter" id="programmer-island-splitter" role="separator" aria-orientation="vertical" aria-label="Изменить ширину редактора и острова" aria-valuemin="30" aria-valuemax="75" aria-valuenow="55" tabindex="0"></div>
+        <aside class="programmer-island-pane" id="programmer-island-pane" aria-label="Проверка программы на острове">
+          <div class="programmer-island-pane-heading">ОСТРОВ · ПРОВЕРКА ПРОГРАММЫ</div>
+          <div class="programmer-island-canvas-host" id="programmer-island-canvas-host"></div>
+        </aside>
         <div class="programmer-minimap" id="programmer-minimap" aria-label="Мини-карта нод" title="Нажми или перетащи, чтобы переместить обзор">
           <svg id="programmer-minimap-svg" viewBox="0 0 180 112" role="img" aria-label="Обзор расположения нод"></svg>
         </div>
