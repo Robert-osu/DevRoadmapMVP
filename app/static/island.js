@@ -1256,6 +1256,24 @@
     if (expandButton) expandButton.focus();
   }
 
+  window.DevRoadmapIsland = window.DevRoadmapIsland || {};
+  window.DevRoadmapIsland.setProgrammerHost = (host) => {
+    if (zoomed) closeZoom();
+    if (host instanceof HTMLElement) {
+      host.append(canvas);
+      activeViewport = host;
+      if (canvasResizeObserver) canvasResizeObserver.observe(host);
+      updatePixelRatio(true);
+    } else {
+      if (canvasResizeObserver) canvasResizeObserver.unobserve(canvas.parentElement);
+      holder.insertBefore(canvas, originalNextSibling);
+      activeViewport = holder;
+      updatePixelRatio(false);
+    }
+    resize();
+    if (!document.hidden) startLoop();
+  };
+
   const expandButton = holder.querySelector(".sidebar-island-expand");
   if (expandButton) expandButton.addEventListener("click", openZoom);
 
@@ -1304,8 +1322,10 @@
     render(performance.now() * 0.001);
     startLoop();
   });
+  let canvasResizeObserver = null;
   if ("ResizeObserver" in window) {
-    new ResizeObserver(resize).observe(holder);
+    canvasResizeObserver = new ResizeObserver(resize);
+    canvasResizeObserver.observe(holder);
   } else {
     window.addEventListener("resize", resize, { passive: true });
   }
