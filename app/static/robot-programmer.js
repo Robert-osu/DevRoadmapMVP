@@ -408,12 +408,13 @@
     if (event.isComposing || isEditableTarget(event.target)) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
 
-    const key = event.key.toLowerCase();
-    if (key === "c" && selectedNodes.size) {
+    // Use physical key codes so Ctrl+C / Ctrl+V work with any keyboard layout.
+    const key = event.code;
+    if (key === "KeyC" && selectedNodes.size) {
       event.preventDefault();
       event.stopPropagation();
       copySelectedNodes();
-    } else if (key === "v") {
+    } else if (key === "KeyV") {
       if (pasteCopiedNodes()) {
         event.preventDefault();
         event.stopPropagation();
