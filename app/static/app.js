@@ -278,9 +278,17 @@ if (heroMosaic) {
       triggerHeroMosaicWave();
     }
   });
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    mosaicWaveTimer = setInterval(() => triggerHeroMosaicWave(), 8500);
+  function startMosaicWaveTimer() {
+    if (mosaicWaveTimer !== null || document.hidden ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    mosaicWaveTimer = window.setInterval(() => triggerHeroMosaicWave(), 8500);
   }
+  function stopMosaicWaveTimer() {
+    if (mosaicWaveTimer === null) return;
+    window.clearInterval(mosaicWaveTimer);
+    mosaicWaveTimer = null;
+  }
+  startMosaicWaveTimer();
 }
 function renderProgress(progress) {
   $("progress-details").setAttribute("aria-busy", "false");
@@ -1260,14 +1268,21 @@ window.addEventListener("pagehide", () => {
   if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
   saveCurrentScroll();
 });
- document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") {
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
     if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
     saveCurrentScroll();
+    stopMosaicWaveTimer();
+    stopFlashcardClock();
+  } else {
+    startMosaicWaveTimer();
+    startFlashcardClock();
+    updateFlashcardClock();
   }
 });
-// Фоновая проверка расписания работает только после первой загрузки колоды.
-window.setInterval(() => {
+// Таймер расписания работает только пока вкладка видима.
+let flashcardClockTimer = null;
+function updateFlashcardClock() {
   if (!state.flashcardsLoaded || state.currentCard || !state.flashcards.length) return;
   const nextDue = Math.min(...state.flashcards
     .map(card => new Date(card.next_due).getTime())
@@ -1280,4 +1295,14 @@ window.setInterval(() => {
     return;
   }
   $("review-question").textContent = formatTimeUntilNextCard();
-}, 1000);
+}
+function startFlashcardClock() {
+  if (flashcardClockTimer !== null || document.hidden) return;
+  flashcardClockTimer = window.setInterval(updateFlashcardClock, 1000);
+}
+function stopFlashcardClock() {
+  if (flashcardClockTimer === null) return;
+  window.clearInterval(flashcardClockTimer);
+  flashcardClockTimer = null;
+}
+startFlashcardClock();
