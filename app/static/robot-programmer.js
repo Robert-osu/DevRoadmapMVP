@@ -81,17 +81,6 @@
       button.classList.toggle("is-active", index === nextIndex);
     });
 
-    const stepDegrees = 360 / quickMenuOptions.length;
-    const segments = quickMenuOptions.map((_, index) => {
-      const start = index * stepDegrees;
-      const end = (index + 1) * stepDegrees;
-      const fill = index === nextIndex
-        ? "rgba(111, 129, 220, .30)"
-        : index % 2 ? "rgba(247, 249, 253, .98)" : "rgba(255, 255, 255, .98)";
-      return fill + " " + start + "deg " + Math.max(start, end - 1) + "deg, " +
-        "rgba(190, 201, 224, .95) " + Math.max(start, end - 1) + "deg " + end + "deg";
-    });
-    quickMenu.style.background = "conic-gradient(from 0deg, " + segments.join(", ") + ")";
   }
 
   function openQuickNodeMenu(clientX, clientY) {
