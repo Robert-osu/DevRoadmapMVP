@@ -14,6 +14,9 @@
   const originalNextSibling = canvas.nextSibling;
   let activeViewport = holder;
   let zoomOverlay = null;
+  let zoomed = false;
+  let decorationAccumulator = 0;
+  const ZOOM_DECORATION_INTERVAL = 1 / 30;
   let zoomStepButton = null;
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   let renderer;
@@ -301,7 +304,20 @@
       island.rotation.y = yaw;
     }
 
-    if (dayNight) {
+    // Keep the robot and rendering responsive, while updating background
+    // animation and lighting at 30 Hz in the enlarged view.
+    let decorationDt = dt;
+    let updateDecorations = true;
+    if (zoomed && !reducedMotion.matches) {
+      decorationAccumulator += dt;
+      updateDecorations = decorationAccumulator >= ZOOM_DECORATION_INTERVAL;
+      if (updateDecorations) {
+        decorationDt = decorationAccumulator;
+        decorationAccumulator = 0;
+      }
+    }
+
+    if (dayNight && updateDecorations) {
       // One complete day lasts four minutes. Lighting and sky are interpolated,
       // so there are no abrupt transitions between dawn, noon, dusk and night.
       const phase = (((performance.now() - dayCycleStart) / DAY_CYCLE_DURATION_MS) % 1 + 1) % 1;
@@ -343,6 +359,7 @@
       dayNight.cloudLight.copy(dayNight.colors.cloudDay).lerp(dayNight.colors.cloudNight, night * .72);
     }
 
+    if (updateDecorations) {
     clouds.forEach(({ root, origin, speed, phase }) => {
       root.position.x = origin.x + Math.sin(time * speed + phase) * .42;
       root.position.y = origin.y + Math.sin(time * speed * .8 + phase) * .10;
@@ -356,9 +373,9 @@
       );
     });
     pets.forEach((pet) => {
-      if (pet.mixer && !reducedMotion.matches) pet.mixer.update(dt);
+      if (pet.mixer && !reducedMotion.matches) pet.mixer.update(decorationDt);
       if (reducedMotion.matches) return;
-      pet.stateTime -= dt;
+      pet.stateTime -= decorationDt;
       if (pet.walking) {
         const dx = pet.target.x - pet.root.position.x;
         const dz = pet.target.z - pet.root.position.z;
@@ -371,8 +388,8 @@
         } else {
           // Accelerate gently at the start and ease down as the pet reaches its target.
           const desiredSpeed = Math.min(pet.speed, distance * 2.4);
-          pet.moveSpeed += (desiredSpeed - pet.moveSpeed) * (1 - Math.exp(-dt * 5));
-          const step = Math.min(distance, pet.moveSpeed * dt);
+          pet.moveSpeed += (desiredSpeed - pet.moveSpeed) * (1 - Math.exp(-decorationDt * 5));
+          const step = Math.min(distance, pet.moveSpeed * decorationDt);
           pet.root.position.x += dx / distance * step;
           pet.root.position.z += dz / distance * step;
 
@@ -382,7 +399,7 @@
             Math.sin(targetRotation - pet.root.rotation.y),
             Math.cos(targetRotation - pet.root.rotation.y)
           );
-          pet.root.rotation.y += angleDelta * (1 - Math.exp(-dt * 10));
+          pet.root.rotation.y += angleDelta * (1 - Math.exp(-decorationDt * 10));
         }
       } else if (pet.stateTime <= 0) {
         const angle = pet.random() * Math.PI * 2;
@@ -396,6 +413,7 @@
         pet.switchAnimation("walk");
       }
     });
+    }
     if (robot) {
       if (zoomStepButton) {
         zoomStepButton.disabled = robot.walking || robot.falling;
@@ -502,7 +520,7 @@
     }
     savePetPositions();
     saveRobotPosition();
-    bees.forEach((bee, index) => {
+    if (updateDecorations) bees.forEach((bee, index) => {
       const phase = time * (index ? 0.82 : 1.05) + index * 2.4;
       bee.root.position.set(
         bee.origin.x + Math.cos(phase) * (index ? 1.35 : .8),
@@ -1141,6 +1159,8 @@
   function openZoom() {
     if (!zoomOverlay || zoomOverlay.hidden) {
       if (!zoomOverlay) createZoomOverlay();
+      zoomed = true;
+      decorationAccumulator = 0;
       zoomOverlay.hidden = false;
       document.body.classList.add("island-zoom-open");
       activeViewport = zoomOverlay;
@@ -1153,6 +1173,8 @@
 
   function closeZoom() {
     if (!zoomOverlay || zoomOverlay.hidden) return;
+    zoomed = false;
+    decorationAccumulator = 0;
     holder.insertBefore(canvas, originalNextSibling);
     zoomOverlay.hidden = true;
     document.body.classList.remove("island-zoom-open");
