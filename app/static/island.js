@@ -1259,19 +1259,24 @@
   window.DevRoadmapIsland = window.DevRoadmapIsland || {};
   window.DevRoadmapIsland.setProgrammerHost = (host) => {
     if (zoomed) closeZoom();
-    if (host instanceof HTMLElement) {
-      host.append(canvas);
-      activeViewport = host;
-      if (canvasResizeObserver) canvasResizeObserver.observe(host);
-      updatePixelRatio(true);
-    } else {
-      if (canvasResizeObserver) canvasResizeObserver.unobserve(canvas.parentElement);
+    const nextViewport = host instanceof HTMLElement ? host : holder;
+    if (canvasResizeObserver && activeViewport) canvasResizeObserver.unobserve(activeViewport);
+    if (islandVisibilityObserver && activeViewport) islandVisibilityObserver.unobserve(activeViewport);
+
+    if (nextViewport === holder) {
       holder.insertBefore(canvas, originalNextSibling);
-      activeViewport = holder;
       updatePixelRatio(false);
+    } else {
+      nextViewport.append(canvas);
+      updatePixelRatio(true);
     }
+    activeViewport = nextViewport;
+
+    if (canvasResizeObserver) canvasResizeObserver.observe(activeViewport);
+    if (islandVisibilityObserver) islandVisibilityObserver.observe(activeViewport);
+    visible = !document.hidden;
     resize();
-    if (!document.hidden) startLoop();
+    if (visible) startLoop();
   };
 
   const expandButton = holder.querySelector(".sidebar-island-expand");
@@ -1329,13 +1334,14 @@
   } else {
     window.addEventListener("resize", resize, { passive: true });
   }
+  let islandVisibilityObserver = null;
   if ("IntersectionObserver" in window) {
-    const observer = new IntersectionObserver((entries) => {
+    islandVisibilityObserver = new IntersectionObserver((entries) => {
       visible = entries.some((entry) => entry.isIntersecting);
-      if (visible) startLoop();
+      if (visible && !document.hidden) startLoop();
       else stopLoop();
     }, { threshold: 0.01 });
-    observer.observe(holder);
+    islandVisibilityObserver.observe(activeViewport);
   }
   window.addEventListener("pagehide", () => {
     savePetPositions(true);
