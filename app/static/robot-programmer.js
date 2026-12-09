@@ -205,21 +205,15 @@
     openQuickNodeMenu(lastWorkspacePointer.x, lastWorkspacePointer.y);
   }, true);
 
-  document.addEventListener("keyup", event => {
-    if (event.code !== "Space" || !quickMenu) return;
-    event.preventDefault();
-    event.stopPropagation();
-
-    const option = quickMenuActiveIndex >= 0 ? quickMenuOptions[quickMenuActiveIndex] : null;
-
-    if (option?.kind) addQuickNode(option.kind);
-    else closeQuickNodeMenu();
-  }, true);
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && quickMenu) closeQuickNodeMenu();
   });
   document.addEventListener("pointerdown", event => {
     if (quickMenu && !quickMenu.contains(event.target)) closeQuickNodeMenu();
+  });
+  // Clicking the empty center of the radial menu dismisses it without adding a node.
+  document.addEventListener("click", event => {
+    if (quickMenu && event.target === quickMenu) closeQuickNodeMenu();
   });
 
   const nodeById = new Map(nodes.map(node => [node.id, node]));
