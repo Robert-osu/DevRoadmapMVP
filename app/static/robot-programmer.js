@@ -66,6 +66,44 @@
     return portCenter < nodeCenter ? -1 : 1;
   }
 
+  function roundedPolyline(points, radius = 12) {
+    if (points.length < 2) return "";
+    const parts = ["M", points[0].x, points[0].y];
+
+    for (let index = 1; index < points.length - 1; index++) {
+      const previous = points[index - 1];
+      const corner = points[index];
+      const next = points[index + 1];
+      const inX = corner.x - previous.x;
+      const inY = corner.y - previous.y;
+      const outX = next.x - corner.x;
+      const outY = next.y - corner.y;
+      const inLength = Math.hypot(inX, inY);
+      const outLength = Math.hypot(outX, outY);
+      const cross = inX * outY - inY * outX;
+
+      if (inLength < 0.001 || outLength < 0.001 || Math.abs(cross) < 0.001) {
+        parts.push("L", corner.x, corner.y);
+        continue;
+      }
+
+      const r = Math.min(radius, inLength / 2, outLength / 2);
+      const entry = {
+        x: corner.x - inX / inLength * r,
+        y: corner.y - inY / inLength * r
+      };
+      const exit = {
+        x: corner.x + outX / outLength * r,
+        y: corner.y + outY / outLength * r
+      };
+      parts.push("L", entry.x, entry.y, "Q", corner.x, corner.y, exit.x, exit.y);
+    }
+
+    const last = points[points.length - 1];
+    parts.push("L", last.x, last.y);
+    return parts.join(" ");
+  }
+
   function curve(a, b, sourceNode, targetNode, sourcePort, targetPort) {
     const sourceDirection = portDirection(sourceNode, sourcePort, 1);
     const targetDirection = portDirection(targetNode, targetPort, b.x >= a.x ? -1 : 1);
@@ -93,18 +131,14 @@
     // Если между концами есть нода, ведём линию через свободный коридор над ней.
     if (obstacles.length) {
       const lane = Math.max(12, Math.min(...obstacles.map(rect => rect.top)) - 24);
-      const startRadius = Math.min(12, Math.abs(lane - a.y) / 2, Math.abs(startStub.x - a.x));
-      const endRadius = Math.min(12, Math.abs(lane - b.y) / 2, Math.abs(endStub.x - b.x));
-      return [
-        "M", a.x, a.y,
-        "L", startStub.x, a.y,
-        "L", startStub.x, lane + (a.y > lane ? startRadius : -startRadius),
-        "Q", startStub.x, lane, startStub.x + sourceDirection * startRadius, lane,
-        "L", endStub.x - targetDirection * endRadius, lane,
-        "Q", endStub.x, lane, endStub.x, lane + (b.y > lane ? endRadius : -endRadius),
-        "L", endStub.x, b.y,
-        "L", b.x, b.y
-      ].join(" ");
+      return roundedPolyline([
+        a,
+        startStub,
+        { x: startStub.x, y: lane },
+        { x: endStub.x, y: lane },
+        { x: endStub.x, y: b.y },
+        b
+      ], 12);
     }
 
     const bend = Math.max(32, Math.min(72, Math.abs(b.x - a.x) * 0.42));
