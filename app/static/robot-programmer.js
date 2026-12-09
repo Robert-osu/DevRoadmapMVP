@@ -481,8 +481,11 @@
     if (!minimapSvg || !workspaceViewport) return;
     const mapWidth = 180;
     const mapHeight = 112;
-    const scaleX = mapWidth / Math.max(1, workspace.scrollWidth);
-    const scaleY = mapHeight / Math.max(1, workspace.scrollHeight);
+    // Мини-карта использует реальные размеры холста без CSS zoom.
+    const contentWidth = Math.max(1, workspace.offsetWidth);
+    const contentHeight = Math.max(1, workspace.offsetHeight);
+    const scaleX = mapWidth / contentWidth;
+    const scaleY = mapHeight / contentHeight;
     minimapSvg.replaceChildren();
 
     const background = document.createElementNS(minimapNS, "rect");
@@ -514,10 +517,11 @@
     });
 
     const visible = document.createElementNS(minimapNS, "rect");
-    visible.setAttribute("x", workspaceViewport.scrollLeft * scaleX);
-    visible.setAttribute("y", workspaceViewport.scrollTop * scaleY);
-    visible.setAttribute("width", Math.min(mapWidth, workspaceViewport.clientWidth * scaleX));
-    visible.setAttribute("height", Math.min(mapHeight, workspaceViewport.clientHeight * scaleY));
+    // scrollLeft/clientWidth измеряются в экранных пикселях с учётом zoom.
+    visible.setAttribute("x", (workspaceViewport.scrollLeft / workspaceZoom) * scaleX);
+    visible.setAttribute("y", (workspaceViewport.scrollTop / workspaceZoom) * scaleY);
+    visible.setAttribute("width", Math.min(mapWidth, (workspaceViewport.clientWidth / workspaceZoom) * scaleX));
+    visible.setAttribute("height", Math.min(mapHeight, (workspaceViewport.clientHeight / workspaceZoom) * scaleY));
     visible.setAttribute("class", "programmer-minimap-viewport");
     minimapSvg.appendChild(visible);
   }
@@ -527,8 +531,10 @@
     const rect = minimapSvg.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
-    workspaceViewport.scrollLeft = x * workspace.scrollWidth - workspaceViewport.clientWidth / 2;
-    workspaceViewport.scrollTop = y * workspace.scrollHeight - workspaceViewport.clientHeight / 2;
+    // Координаты клика переводим из мини-карты в координаты холста,
+    // затем учитываем текущий масштаб редактора.
+    workspaceViewport.scrollLeft = x * workspace.offsetWidth * workspaceZoom - workspaceViewport.clientWidth / 2;
+    workspaceViewport.scrollTop = y * workspace.offsetHeight * workspaceZoom - workspaceViewport.clientHeight / 2;
     renderMinimap();
   }
 
@@ -746,9 +752,25 @@
   }
   function centerViewportOnWorkspace() {
     if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return false;
-    const maxLeft = Math.max(0, workspaceViewport.scrollWidth - workspaceViewport.clientWidth);
-    const maxTop = Math.max(0, workspaceViewport.scrollHeight - workspaceViewport.clientHeight);
-    workspaceViewport.scrollTo({ left: Math.round(maxLeft / 2), top: Math.round(maxTop / 2), behavior: "instant" });
+
+    // Центрируем обзор по группе нод, а не по пустой середине большого холста.
+    // Сами ноды и их сохранённые координаты при этом не меняются.
+    const bounds = nodes.reduce((area, node) => ({
+      left: Math.min(area.left, node.offsetLeft),
+      top: Math.min(area.top, node.offsetTop),
+      right: Math.max(area.right, node.offsetLeft + node.offsetWidth),
+      bottom: Math.max(area.bottom, node.offsetTop + node.offsetHeight)
+    }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
+
+    if (!Number.isFinite(bounds.left)) return false;
+    const centerX = (bounds.left + bounds.right) / 2;
+    const centerY = (bounds.top + bounds.bottom) / 2;
+    const maxLeft = Math.max(0, workspace.scrollWidth - workspaceViewport.clientWidth);
+    const maxTop = Math.max(0, workspace.scrollHeight - workspaceViewport.clientHeight);
+    const left = Math.max(0, Math.min(maxLeft, centerX * workspaceZoom - workspaceViewport.clientWidth / 2));
+    const top = Math.max(0, Math.min(maxTop, centerY * workspaceZoom - workspaceViewport.clientHeight / 2));
+
+    workspaceViewport.scrollTo({ left: Math.round(left), top: Math.round(top), behavior: "instant" });
     renderMinimap();
     return true;
   }
