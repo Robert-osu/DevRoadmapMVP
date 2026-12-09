@@ -46,6 +46,9 @@
   const edgePaths = [visiblePath];
 
   const status = document.getElementById("programmer-run-status");
+  let workspaceViewport = null;
+  let minimap = null;
+  let minimapSvg = null;
 
   function port(node, type) {
     return node.querySelector(".program-node-port-" + type);
@@ -314,9 +317,9 @@
 
   const fullscreenButton = document.getElementById("programmer-fullscreen");
   const workspaceShell = workspace.closest(".programmer-workspace-shell");
-  const workspaceViewport = document.getElementById("programmer-viewport");
-  const minimap = document.getElementById("programmer-minimap");
-  const minimapSvg = document.getElementById("programmer-minimap-svg");
+  workspaceViewport = document.getElementById("programmer-viewport");
+  minimap = document.getElementById("programmer-minimap");
+  minimapSvg = document.getElementById("programmer-minimap-svg");
   const minimapNS = "http://www.w3.org/2000/svg";
   let minimapDragging = false;
 
