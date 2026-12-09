@@ -103,3 +103,11 @@
 .programmer-zoom-control output{min-width:38px;text-align:right;color:#5369dc;font-variant-numeric:tabular-nums}
 .programmer-workspace-shell:fullscreen .programmer-zoom-control{top:16px;left:16px}
 @media(max-width:700px){.programmer-zoom-control{top:10px;left:10px;gap:6px;padding:7px 9px}.programmer-zoom-control input{width:76px}}
+
+/* Быстрое меню добавления нод вокруг курсора */
+.programmer-pie-menu{position:absolute;z-index:30;display:flex;align-items:center;gap:16px;padding:0;pointer-events:auto}
+.programmer-pie-option{display:flex;align-items:center;justify-content:center;gap:9px;width:140px;min-height:52px;padding:9px 12px;border:1px solid #dce3f1;border-radius:13px;background:rgba(255,255,255,.98);box-shadow:0 8px 24px rgba(38,51,82,.18);color:#34415b;font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
+.programmer-pie-option:hover,.programmer-pie-option:focus-visible{transform:translateY(-3px);border-color:#8292e2;box-shadow:0 11px 28px rgba(38,51,82,.22);outline:none}
+.programmer-pie-option.is-move .programmer-pie-icon{background:#dff2e7;color:#28845a}
+.programmer-pie-option.is-turn .programmer-pie-icon{background:#fff0dd;color:#b87527}
+.programmer-pie-icon{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;font-size:16px}
