@@ -89,3 +89,9 @@
 .programmer-workspace-shell:fullscreen .programmer-workspace{width:3000px;min-width:3000px;height:1800px;min-height:1800px}
 .programmer-viewport{height:620px}
 .programmer-workspace-shell:fullscreen .programmer-viewport{height:100%;min-height:0}
+
+/* Панорамирование холста правой кнопкой мыши без видимых полос прокрутки */
+.programmer-viewport{overflow:auto;scrollbar-width:none;-ms-overflow-style:none;cursor:default}
+.programmer-viewport::-webkit-scrollbar{display:none;width:0;height:0}
+.programmer-viewport.is-panning{cursor:grabbing;user-select:none}
+.programmer-viewport.is-panning *{cursor:grabbing!important;user-select:none!important}
