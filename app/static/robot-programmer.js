@@ -285,7 +285,7 @@
     payload.nodes.forEach((saved, index) => {
       const template = saved.type === "turn" ? turnNode : saved.type === "move" ? moveNode : null;
       if (!template) return;
-      const node = cloneNode(template, "paste-" + (++quickNodeSequence), 0);
+      const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
       node.style.left = Math.max(0, Math.min(workspace.offsetWidth - node.offsetWidth,
         baseX + (Number(saved.x) || 0) + offset)) + "px";
       node.style.top = Math.max(0, Math.min(workspace.offsetHeight - node.offsetHeight,
