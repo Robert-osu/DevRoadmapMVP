@@ -175,17 +175,6 @@ body:has(#programmer-view:not(.hidden)){
 }
 
 
-/* Remove the reserved blank part of the compact hero while the programmer is open. */
-@media(min-width:701px){
-  .main:has(#programmer-view:not(.hidden))>.hero{
-    --hero-reserved-height:108px;
-    height:108px;
-    min-height:108px;
-  }
-  .main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
-    height:calc(100vh - 154px);
-  }
-}
 
 
 /* Компактный переходник: только маленькая перемычка между портами. */
