@@ -449,7 +449,7 @@
       if (!robot.walking && !robot.falling && !robot.turning && robot.commandQueue.length) {
         const command = robot.commandQueue.shift();
         if (command.type === "move") {
-          robot.stepsRemaining = Math.max(1, Math.min(99, Math.floor(Number(command.count) || 1)));
+          robot.stepsRemaining = Math.max(1, Math.min(9999, Math.floor(Number(command.count) || 1)));
           startRobotStep();
         } else if (command.type === "turn") {
           robot.turnStartRotation = robot.root.rotation.y;
