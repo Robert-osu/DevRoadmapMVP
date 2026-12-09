@@ -184,6 +184,7 @@
     });
     if (hitPath) hitPath.setAttribute("d", edges[0] ? edgePaths[0].getAttribute("d") : "");
 
+    renderMinimap();
     if (wireState) {
       const from = nodes.find(node => node.id === wireState.from);
       if (!from) return;
@@ -313,6 +314,78 @@
 
   const fullscreenButton = document.getElementById("programmer-fullscreen");
   const workspaceShell = workspace.closest(".programmer-workspace-shell");
+  const workspaceViewport = document.getElementById("programmer-viewport");
+  const minimap = document.getElementById("programmer-minimap");
+  const minimapSvg = document.getElementById("programmer-minimap-svg");
+  const minimapNS = "http://www.w3.org/2000/svg";
+  let minimapDragging = false;
+
+  function renderMinimap() {
+    if (!minimapSvg || !workspaceViewport) return;
+    const mapWidth = 180;
+    const mapHeight = 112;
+    const scaleX = mapWidth / Math.max(1, workspace.scrollWidth);
+    const scaleY = mapHeight / Math.max(1, workspace.scrollHeight);
+    minimapSvg.replaceChildren();
+
+    const background = document.createElementNS(minimapNS, "rect");
+    background.setAttribute("width", mapWidth);
+    background.setAttribute("height", mapHeight);
+    background.setAttribute("rx", "7");
+    background.setAttribute("class", "programmer-minimap-bg");
+    minimapSvg.appendChild(background);
+
+    edges.forEach(edge => {
+      const from = nodeById.get(edge.from);
+      const to = nodeById.get(edge.to);
+      if (!from || !to) return;
+      const line = document.createElementNS(minimapNS, "path");
+      line.setAttribute("d", `M ${(from.offsetLeft + from.offsetWidth / 2) * scaleX} ${(from.offsetTop + from.offsetHeight / 2) * scaleY} L ${(to.offsetLeft + to.offsetWidth / 2) * scaleX} ${(to.offsetTop + to.offsetHeight / 2) * scaleY}`);
+      line.setAttribute("class", "programmer-minimap-edge");
+      minimapSvg.appendChild(line);
+    });
+
+    nodes.forEach(node => {
+      const rect = document.createElementNS(minimapNS, "rect");
+      rect.setAttribute("x", node.offsetLeft * scaleX);
+      rect.setAttribute("y", node.offsetTop * scaleY);
+      rect.setAttribute("width", Math.max(3, node.offsetWidth * scaleX));
+      rect.setAttribute("height", Math.max(3, node.offsetHeight * scaleY));
+      rect.setAttribute("rx", "2");
+      rect.setAttribute("class", "programmer-minimap-node" + (node === startNode ? " is-start" : ""));
+      minimapSvg.appendChild(rect);
+    });
+
+    const visible = document.createElementNS(minimapNS, "rect");
+    visible.setAttribute("x", workspaceViewport.scrollLeft * scaleX);
+    visible.setAttribute("y", workspaceViewport.scrollTop * scaleY);
+    visible.setAttribute("width", Math.min(mapWidth, workspaceViewport.clientWidth * scaleX));
+    visible.setAttribute("height", Math.min(mapHeight, workspaceViewport.clientHeight * scaleY));
+    visible.setAttribute("class", "programmer-minimap-viewport");
+    minimapSvg.appendChild(visible);
+  }
+
+  function moveViewportFromMinimap(event) {
+    if (!minimapSvg || !workspaceViewport) return;
+    const rect = minimapSvg.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    workspaceViewport.scrollLeft = x * workspace.scrollWidth - workspaceViewport.clientWidth / 2;
+    workspaceViewport.scrollTop = y * workspace.scrollHeight - workspaceViewport.clientHeight / 2;
+    renderMinimap();
+  }
+
+  minimap?.addEventListener("pointerdown", event => {
+    minimapDragging = true;
+    minimap.setPointerCapture(event.pointerId);
+    moveViewportFromMinimap(event);
+  });
+  minimap?.addEventListener("pointermove", event => {
+    if (minimapDragging) moveViewportFromMinimap(event);
+  });
+  minimap?.addEventListener("pointerup", () => { minimapDragging = false; });
+  minimap?.addEventListener("pointercancel", () => { minimapDragging = false; });
+  workspaceViewport?.addEventListener("scroll", renderMinimap, { passive: true });
 
   function syncFullscreenButton() {
     const active = document.fullscreenElement === workspaceShell;
