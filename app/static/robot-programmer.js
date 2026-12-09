@@ -638,7 +638,10 @@
       edgePaths.push(path);
     }
     // Удаляем SVG-пути соединений, которые больше не соответствуют рёбрам.
-    while (edgePaths.length > edges.length) {
+    // Первый путь — это исходный #programmer-main-connection из HTML.
+    // Его нельзя удалять: при повторном добавлении связи он используется как точка вставки.
+    // Удаляем только дополнительные пути, созданные динамически.
+    while (edgePaths.length > Math.max(1, edges.length)) {
       edgePaths.pop()?.remove();
     }
     edgePaths.forEach((path, index) => {
