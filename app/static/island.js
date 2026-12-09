@@ -1282,8 +1282,12 @@
   const expandButton = holder.querySelector(".sidebar-island-expand");
   if (expandButton) expandButton.addEventListener("click", openZoom);
 
+  // Both mouse buttons orbit the island camera; suppress the browser context menu.
+  canvas.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+  });
   canvas.addEventListener("pointerdown", (event) => {
-    if (event.button !== 0 || drag) return;
+    if ((event.button !== 0 && event.button !== 2) || drag) return;
     drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture(event.pointerId);
     event.preventDefault();
