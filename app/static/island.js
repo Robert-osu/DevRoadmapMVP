@@ -103,9 +103,9 @@
     const nextZ = robot.gridZ + dz;
     const nextKey = String(nextX) + "," + String(nextZ);
 
-    // Water is a solid obstacle for the robot, not a fall trigger.
+    // An obstacle ends only the current movement command.
+    // Keep the remaining program queue intact so following nodes can run.
     if (robotWaterCells.has(nextKey) || robotHiveCells.has(nextKey) || robotFenceCells.has(nextKey) || robotTreeCells.has(nextKey)) {
-      haltProgramLoop("blocked");
       robot.stepsRemaining = 0;
       robot.walking = false;
       robot.moveSpeed = 0;
