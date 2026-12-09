@@ -79,8 +79,8 @@
   function finishSelection(event) {
     if (!selectionState || selectionState.pointerId !== event.pointerId) return;
     const area = workspace.getBoundingClientRect();
-    const x = event.clientX - area.left;
-    const y = event.clientY - area.top;
+    const x = (event.clientX - area.left) / workspaceZoom;
+    const y = (event.clientY - area.top) / workspaceZoom;
     const bounds = {
       left: Math.min(selectionState.startX, x),
       top: Math.min(selectionState.startY, y),
