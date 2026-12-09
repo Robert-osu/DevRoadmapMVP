@@ -116,7 +116,10 @@
     if (event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select, button"))) return;
-    if (!workspaceViewport || !workspaceViewport.contains(target) || !lastWorkspacePointer) return;
+    if (!workspaceViewport || !lastWorkspacePointer) return;
+    const viewportRect = workspaceViewport.getBoundingClientRect();
+    if (lastWorkspacePointer.x < viewportRect.left || lastWorkspacePointer.x > viewportRect.right ||
+        lastWorkspacePointer.y < viewportRect.top || lastWorkspacePointer.y > viewportRect.bottom) return;
     event.preventDefault();
     if (quickMenu) closeQuickNodeMenu();
     else openQuickNodeMenu(lastWorkspacePointer.x, lastWorkspacePointer.y);
@@ -408,6 +411,20 @@
     if (!data || ![1, 2, 3, 4].includes(data.version) || !Array.isArray(data.nodes)) {
       throw new Error("Некорректный формат программы");
     }
+
+    data.nodes.forEach(saved => {
+      if (!saved || typeof saved.id !== "string" || nodeById.has(saved.id)) return;
+      const template = saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
+        saved.id.startsWith(turnNode.id + "-quick-") ? turnNode : null;
+      if (!template) return;
+      const suffix = saved.id.slice(template.id.length + 1);
+      const dynamicNode = cloneNode(template, suffix, 0);
+      nodes.push(dynamicNode);
+      nodeById.set(dynamicNode.id, dynamicNode);
+      registerDynamicNode(dynamicNode);
+      const sequence = Number.parseInt(suffix.replace("quick-", ""), 10);
+      if (Number.isFinite(sequence)) quickNodeSequence = Math.max(quickNodeSequence, sequence);
+    });
 
     data.nodes.forEach(saved => {
       const node = nodes.find(item => item.id === saved.id);
@@ -873,6 +890,10 @@
     };
     header?.addEventListener("pointerup", stopDrag);
     header?.addEventListener("pointercancel", stopDrag);
+    node.querySelectorAll("input, select, textarea").forEach(field => {
+      field.addEventListener("input", save);
+      field.addEventListener("change", save);
+    });
   }
 
   nodes.forEach(registerDynamicNode);
