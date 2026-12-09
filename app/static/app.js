@@ -116,6 +116,7 @@ function activateView(view, restoreScroll = true) {
     button.setAttribute("aria-pressed", String(active));
   });
   validViews.forEach(name => $(name + "-view").classList.toggle("hidden", name !== view));
+  window.dispatchEvent(new CustomEvent("devroadmap:view-changed", { detail: { view } }));
   if (view === "cards") {
     renderFlashcardManager();
     ensureFlashcardsLoaded().catch(() => {});
