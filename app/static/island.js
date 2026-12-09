@@ -1131,7 +1131,8 @@
           return robot.commandQueue.length > 0;
         },
         startProgramLoop(commands = []) {
-          if (!robot || robot.programLoop || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
+          // A leftover queued command must not prevent a fresh Play press once the robot is idle.
+          if (!robot || robot.programLoop || robot.walking || robot.falling || robot.turning) return false;
           if (!Array.isArray(commands) || !commands.length) return false;
           const validCommands = commands.filter(command =>
             command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
