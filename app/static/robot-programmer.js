@@ -174,6 +174,44 @@
     nodes.forEach(node => node.classList.toggle("is-selected", selectedNodes.has(node)));
   }
 
+  function deleteSelectedNodes() {
+    const removable = Array.from(selectedNodes).filter(node => node !== startNode);
+    if (!removable.length) {
+      if (selectedNodes.has(startNode) && status) {
+        status.textContent = "Стартовую ноду удалить нельзя";
+      }
+      return false;
+    }
+
+    const removedIds = new Set(removable.map(node => node.id));
+    removable.forEach(node => {
+      nodeById.delete(node.id);
+      node.remove();
+      const index = nodes.indexOf(node);
+      if (index !== -1) nodes.splice(index, 1);
+    });
+
+    edges = edges.filter(edge => !removedIds.has(edge.from) && !removedIds.has(edge.to));
+    if (wireState && removedIds.has(wireState.from)) wireState = null;
+    selectedNodes.clear();
+    renderNodeSelection();
+    draw();
+    save();
+    return true;
+  }
+
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Delete" || event.repeat || event.isComposing) return;
+    const target = event.target;
+    if (target instanceof HTMLElement &&
+        (target.isContentEditable || target.matches("input, textarea, select"))) return;
+    if (!selectedNodes.size) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    deleteSelectedNodes();
+  }, true);
+
   function nodeRectInWorkspace(node) {
     return {
       left: node.offsetLeft,
