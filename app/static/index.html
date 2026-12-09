@@ -110,6 +110,7 @@
       </div>
       <div class="programmer-workspace-shell">
         <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
+        <div class="programmer-viewport" id="programmer-viewport">
         <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство программы робота">
           <svg class="programmer-connections" id="programmer-connections" aria-hidden="true"><path id="programmer-main-connection" d="" /><path id="programmer-preview-connection" d="" /><path id="programmer-connection-hit" d="" /></svg>
           <article class="program-node program-node-start" id="program-node-start" style="left:16%;top:39%">
@@ -130,6 +131,10 @@
           <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
           </article>
           <div class="programmer-workspace-hint">Потяни ноду, чтобы изменить расположение. Соединение перестроится автоматически.</div>
+        </div>
+        </div>
+        <div class="programmer-minimap" id="programmer-minimap" aria-label="Мини-карта нод" title="Нажми или перетащи, чтобы переместить обзор">
+          <svg id="programmer-minimap-svg" viewBox="0 0 180 112" role="img" aria-label="Обзор расположения нод"></svg>
         </div>
       </div>
     </section>
