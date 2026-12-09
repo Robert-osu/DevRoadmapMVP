@@ -174,12 +174,17 @@ body:has(#programmer-view:not(.hidden)){
   margin-top:0;
   flex-shrink:0;
 }
+
+/* Keep a clear gap between the full-size site header and the programmer title. */
+.main:has(#programmer-view:not(.hidden))>#programmer-view{
+  padding-top:24px;
+}
 .main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
-  height:calc(100vh - 260px);
+  height:calc(100vh - 284px);
 }
 @media(max-width:700px){
   .main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
-    height:calc(100vh - 290px);
+    height:calc(100vh - 314px);
   }
 }
 
