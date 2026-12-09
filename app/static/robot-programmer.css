@@ -265,3 +265,94 @@ body:has(#programmer-view:not(.hidden)){
     padding-top:16px;
   }
 }
+
+
+/* Split editor and live island preview only while the programmer is fullscreen. */
+.programmer-island-splitter,
+.programmer-island-pane { display: none; }
+
+.programmer-workspace-shell:fullscreen {
+  display: grid;
+  grid-template-columns: minmax(320px, var(--programmer-editor-width, 55%)) 8px minmax(280px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 0;
+  align-items: stretch;
+}
+.programmer-workspace-shell:fullscreen .programmer-viewport {
+  grid-column: 1;
+  grid-row: 1;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-splitter {
+  display: block;
+  grid-column: 2;
+  grid-row: 1;
+  width: 8px;
+  min-width: 8px;
+  height: 100%;
+  background: #dce2ef;
+  border-left: 1px solid #cbd3e2;
+  border-right: 1px solid #cbd3e2;
+  cursor: col-resize;
+  touch-action: none;
+  position: relative;
+  z-index: 12;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-splitter::after {
+  content: "";
+  position: absolute;
+  inset: 0 -5px;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-splitter:hover,
+.programmer-workspace-shell:fullscreen .programmer-island-splitter:focus-visible {
+  background: #8c9be0;
+  outline: none;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-pane {
+  display: flex;
+  grid-column: 3;
+  grid-row: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: #111a31;
+}
+.programmer-island-pane-heading {
+  flex: 0 0 auto;
+  padding: 13px 16px;
+  color: #dce5ff;
+  background: #1b2948;
+  border-bottom: 1px solid rgba(255,255,255,.1);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.programmer-island-canvas-host {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(ellipse at 50% 45%, #f7f9ff 0%, #e8edf8 72%, #dfe6f3 100%);
+}
+.programmer-island-canvas-host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+  touch-action: none;
+  cursor: grab;
+}
+.programmer-island-canvas-host canvas:active { cursor: grabbing; }
+.programmer-workspace-shell:fullscreen .programmer-minimap {
+  left: 16px;
+  right: auto;
+  bottom: 16px;
+}
