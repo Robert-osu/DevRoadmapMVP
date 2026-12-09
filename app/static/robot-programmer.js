@@ -408,6 +408,74 @@
   workspaceViewport = document.getElementById("programmer-viewport");
   minimap = document.getElementById("programmer-minimap");
   minimapSvg = document.getElementById("programmer-minimap-svg");
+  // Сохраняем положение камеры в координатах холста, а не в пикселях окна:
+  // так оно корректно восстанавливается и при изменении размера окна.
+  const cameraStorageKey = storageKey + ".camera";
+  let savedCamera = null;
+  let restoringCamera = false;
+  let cameraSaveTimer = null;
+  try {
+    const rawCamera = localStorage.getItem(cameraStorageKey);
+    const parsedCamera = rawCamera ? JSON.parse(rawCamera) : null;
+    if (parsedCamera && Number.isFinite(parsedCamera.centerX) &&
+        Number.isFinite(parsedCamera.centerY) && Number.isFinite(parsedCamera.zoom)) {
+      savedCamera = {
+        centerX: parsedCamera.centerX,
+        centerY: parsedCamera.centerY,
+        zoom: Math.max(minZoom, Math.min(maxZoom, parsedCamera.zoom))
+      };
+    }
+  } catch (error) {
+    console.warn("Не удалось прочитать положение камеры:", error);
+  }
+
+  function saveCameraState() {
+    if (restoringCamera || !workspaceViewport || workspaceViewport.clientWidth <= 0) return;
+    savedCamera = {
+      centerX: (workspaceViewport.scrollLeft + workspaceViewport.clientWidth / 2) / workspaceZoom,
+      centerY: (workspaceViewport.scrollTop + workspaceViewport.clientHeight / 2) / workspaceZoom,
+      zoom: workspaceZoom
+    };
+    try {
+      localStorage.setItem(cameraStorageKey, JSON.stringify(savedCamera));
+    } catch (error) {
+      console.warn("Не удалось сохранить положение камеры:", error);
+    }
+  }
+
+  function scheduleCameraSave() {
+    if (restoringCamera) return;
+    if (cameraSaveTimer !== null) window.clearTimeout(cameraSaveTimer);
+    cameraSaveTimer = window.setTimeout(() => {
+      cameraSaveTimer = null;
+      saveCameraState();
+    }, 140);
+  }
+
+  function restoreCameraOrCenter() {
+    if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return false;
+    if (!savedCamera) {
+      centerViewportOnWorkspace();
+      saveCameraState();
+      return true;
+    }
+    restoringCamera = true;
+    setWorkspaceZoom(savedCamera.zoom);
+    workspaceViewport.scrollLeft = savedCamera.centerX * workspaceZoom - workspaceViewport.clientWidth / 2;
+    workspaceViewport.scrollTop = savedCamera.centerY * workspaceZoom - workspaceViewport.clientHeight / 2;
+    restoringCamera = false;
+    renderMinimap();
+    draw();
+    return true;
+  }
+
+  workspaceViewport?.addEventListener("scroll", scheduleCameraSave, { passive: true });
+  window.addEventListener("pagehide", () => {
+    if (cameraSaveTimer !== null) window.clearTimeout(cameraSaveTimer);
+    cameraSaveTimer = null;
+    saveCameraState();
+  });
+
 
   // Панорамирование рабочей области правой кнопкой мыши.
   let panState = null;
@@ -436,6 +504,7 @@
     if (!panState || panState.pointerId !== event.pointerId) return;
     panState = null;
     workspaceViewport.classList.remove("is-panning");
+    saveCameraState();
   };
   workspaceViewport?.addEventListener("pointerup", stopPan);
   workspaceViewport?.addEventListener("pointercancel", stopPan);
@@ -467,10 +536,14 @@
     draw();
   }
 
-  zoomSlider?.addEventListener("input", () => setWorkspaceZoom(Number(zoomSlider.value) / 100));
+  zoomSlider?.addEventListener("input", () => {
+    setWorkspaceZoom(Number(zoomSlider.value) / 100);
+    saveCameraState();
+  });
   workspaceViewport?.addEventListener("wheel", event => {
     event.preventDefault();
     setWorkspaceZoom(workspaceZoom + (event.deltaY < 0 ? 0.05 : -0.05), event.clientX, event.clientY);
+    saveCameraState();
   }, { passive: false });
 
   centerViewportAfterLayout();
@@ -546,7 +619,7 @@
   minimap?.addEventListener("pointermove", event => {
     if (minimapDragging) moveViewportFromMinimap(event);
   });
-  minimap?.addEventListener("pointerup", () => { minimapDragging = false; });
+  minimap?.addEventListener("pointerup", () => { minimapDragging = false; saveCameraState(); });
   minimap?.addEventListener("pointercancel", () => { minimapDragging = false; });
   workspaceViewport?.addEventListener("scroll", renderMinimap, { passive: true });
 
@@ -777,7 +850,7 @@
 
   function centerViewportAfterLayout() {
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      centerViewportOnWorkspace();
+      restoreCameraOrCenter();
       draw();
     }));
   }
