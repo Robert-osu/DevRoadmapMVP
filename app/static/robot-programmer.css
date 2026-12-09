@@ -84,9 +84,9 @@
 @media(max-width:700px){.programmer-minimap{right:10px;bottom:10px;width:140px;height:88px}}
 
 
-/* Большой холст: исходная группа нод центрируется скриптом */
-.programmer-workspace{width:3000px;min-width:3000px;height:1800px;min-height:1800px}
-.programmer-workspace-shell:fullscreen .programmer-workspace{width:3000px;min-width:3000px;height:1800px;min-height:1800px}
+/* Увеличенное рабочее поле редактора: вдвое больше по ширине и высоте */
+.programmer-workspace{width:6000px;min-width:6000px;height:3600px;min-height:3600px}
+.programmer-workspace-shell:fullscreen .programmer-workspace{width:6000px;min-width:6000px;height:3600px;min-height:3600px}
 .programmer-viewport{height:620px}
 .programmer-workspace-shell:fullscreen .programmer-viewport{height:100%;min-height:0}
 
