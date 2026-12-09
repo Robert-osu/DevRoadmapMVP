@@ -526,7 +526,7 @@
         canvas,
         alpha: true,
         antialias: false,
-        powerPreference: "high-performance"
+        powerPreference: "low-power"
       });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2));
       renderer.setClearColor(0x000000, 0);
