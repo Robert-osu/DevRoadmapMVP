@@ -317,7 +317,9 @@
   function syncFullscreenButton() {
     const active = document.fullscreenElement === workspaceShell;
     if (!fullscreenButton) return;
-    fullscreenButton.textContent = active ? "× Выйти из полного экрана" : "⛶ На весь экран";
+    fullscreenButton.textContent = active ? "×" : "⛶";
+    fullscreenButton.setAttribute("aria-label", active ? "Выйти из полноэкранного режима" : "На весь экран");
+    fullscreenButton.title = active ? "Выйти из полноэкранного режима" : "На весь экран";
     fullscreenButton.setAttribute("aria-pressed", String(active));
     requestAnimationFrame(draw);
   }
