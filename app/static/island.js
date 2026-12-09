@@ -528,7 +528,7 @@
         antialias: false,
         powerPreference: "low-power"
       });
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.2));
+      updatePixelRatio(false);
       renderer.setClearColor(0x000000, 0);
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       const restoredDayPhase = readSavedDayPhase();
@@ -1084,6 +1084,12 @@
     camera.lookAt(0, .15, 0);
   }
 
+  function updatePixelRatio(isZoomed) {
+    if (!renderer) return;
+    const maxPixelRatio = isZoomed ? 1.0 : 1.2;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
+  }
+
   function resize() {
     if (!renderer || !activeViewport) return;
     const bounds = canvas.getBoundingClientRect();
@@ -1138,6 +1144,7 @@
       zoomOverlay.hidden = false;
       document.body.classList.add("island-zoom-open");
       activeViewport = zoomOverlay;
+      updatePixelRatio(true);
       zoomOverlay.append(canvas);
       resize();
       zoomOverlay.querySelector(".island-zoom-close").focus();
@@ -1150,6 +1157,7 @@
     zoomOverlay.hidden = true;
     document.body.classList.remove("island-zoom-open");
     activeViewport = holder;
+    updatePixelRatio(false);
     resize();
     const expandButton = holder.querySelector(".sidebar-island-expand");
     if (expandButton) expandButton.focus();
