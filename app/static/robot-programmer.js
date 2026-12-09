@@ -110,7 +110,7 @@
     quickMenuOptions = options;
 
     const diameter = 320;
-    const radius = options.length === 1 ? 0 : 112;
+    const radius = options.length === 1 ? 0 : 132;
     const sectorAngle = (Math.PI * 2) / options.length;
     options.forEach((option, index) => {
       const button = document.createElement("button");
