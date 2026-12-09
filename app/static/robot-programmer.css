@@ -385,3 +385,20 @@ body:has(#programmer-view:not(.hidden)){
   border-color: #f2c4bd;
   color: #b84435;
 }
+
+
+/* The island canvas fills its preview pane without the old sidebar caption. */
+.programmer-workspace-shell:fullscreen .programmer-island-pane {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-canvas-host {
+  width: 100%;
+  height: 100%;
+  flex: 1 1 0;
+}
+.programmer-workspace-shell:fullscreen .programmer-island-canvas-host canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
