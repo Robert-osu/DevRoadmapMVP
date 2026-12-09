@@ -968,7 +968,7 @@
     while (minimapEdgePaths.length < edges.length) {
       const line = document.createElementNS(minimapNS, "path");
       line.setAttribute("class", "programmer-minimap-edge");
-      minimapSvg.insertBefore(line, minimapViewport);
+      minimapSvg.insertBefore(line, minimapNodeRects[0] || minimapViewport);
       minimapEdgePaths.push(line);
     }
     while (minimapEdgePaths.length > edges.length) {
