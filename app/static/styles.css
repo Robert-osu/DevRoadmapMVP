@@ -1368,3 +1368,21 @@ html { overflow-anchor: none; }
 }
 
 .sidebar-bottom { margin-top: 0; }
+
+/* Compact sticky header: keep its original flow space, but shrink its actual
+   hit area so it cannot cover the page content below it. */
+.hero.is-compact {
+  height: 66px;
+  min-height: 66px;
+  margin-bottom: calc(var(--hero-reserved-height, 180px) - 66px);
+}
+
+/* Only visible mosaic tiles receive pointer input, not the whole banner. */
+.hero-mosaic {
+  pointer-events: none;
+  cursor: default;
+}
+.hero-mosaic .mosaic-cell {
+  pointer-events: auto;
+  cursor: pointer;
+}
