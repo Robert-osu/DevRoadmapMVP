@@ -91,7 +91,7 @@
       return fill + " " + start + "deg " + Math.max(start, end - 1) + "deg, " +
         "rgba(190, 201, 224, .95) " + Math.max(start, end - 1) + "deg " + end + "deg";
     });
-    quickMenu.style.background = "conic-gradient(from -90deg, " + segments.join(", ") + ")";
+    quickMenu.style.background = "conic-gradient(from 0deg, " + segments.join(", ") + ")";
   }
 
   function openQuickNodeMenu(clientX, clientY) {
