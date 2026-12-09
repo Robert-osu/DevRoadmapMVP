@@ -78,3 +78,10 @@
 .programmer-minimap-node.is-start{fill:#8bc6a4;stroke:#54a477}
 .programmer-minimap-viewport{fill:rgba(83,105,220,.09);stroke:#5369dc;stroke-width:1.5;pointer-events:none}
 @media(max-width:700px){.programmer-minimap{right:10px;bottom:10px;width:140px;height:88px}}
+
+
+/* Большой холст: исходная группа нод центрируется скриптом */
+.programmer-workspace{width:3000px;min-width:3000px;height:1800px;min-height:1800px}
+.programmer-workspace-shell:fullscreen .programmer-workspace{width:3000px;min-width:3000px;height:1800px;min-height:1800px}
+.programmer-viewport{height:620px}
+.programmer-workspace-shell:fullscreen .programmer-viewport{height:100%;min-height:0}
