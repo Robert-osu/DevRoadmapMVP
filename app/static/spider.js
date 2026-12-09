@@ -1079,7 +1079,15 @@
   }
 
   function syncAnimationState() {
-    if (document.hidden) saveState();
+    if (document.hidden) {
+      saveState();
+      if (saveTimer) {
+        window.clearInterval(saveTimer);
+        saveTimer = 0;
+      }
+    } else if (!saveTimer) {
+      if (!document.hidden) saveTimer = window.setInterval(saveState, saveIntervalMs);
+    }
     const shouldPause = document.hidden || motionPreference.matches || editorActive;
     if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
