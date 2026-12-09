@@ -363,3 +363,25 @@ body:has(#programmer-view:not(.hidden)){
   grid-template-columns: minmax(320px, var(--programmer-editor-width, 55%)) 8px minmax(280px, 1fr);
   grid-template-rows: minmax(0, 1fr);
 }
+
+
+/* Run/stop toggle stays inside the editor beside fullscreen control. */
+.programmer-play-button {
+  position: absolute;
+  top: 14px;
+  right: 62px;
+  z-index: 10;
+  min-height: 40px;
+  padding: 0 13px;
+  border-radius: 11px;
+  box-shadow: 0 3px 12px rgba(28,36,48,.12);
+}
+.programmer-workspace-shell:fullscreen .programmer-play-button {
+  top: 16px;
+  right: 64px;
+}
+.programmer-play-button.is-active {
+  background: #fff0ee;
+  border-color: #f2c4bd;
+  color: #b84435;
+}
