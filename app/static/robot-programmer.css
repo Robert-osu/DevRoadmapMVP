@@ -186,8 +186,34 @@ body:has(#programmer-view:not(.hidden)){
 }
 
 
-/* Нейтральная нода-разветвитель: не добавляет команд роботу. */
-.program-node-empty .program-node-header{background:#f0f2f7}
-.program-node-empty .program-node-icon{background:#e5e9f1;color:#68758a}
-.program-node-empty .program-node-body strong{color:#566176}
+/* Компактный переходник: только маленькая перемычка между портами. */
+.program-node-empty{
+  width:38px;
+  min-height:22px;
+  height:22px;
+  border-radius:11px;
+  background:#f0f2f7;
+  box-shadow:0 2px 7px rgba(38,51,82,.10);
+}
+.program-node-empty .program-node-header{
+  width:100%;
+  height:22px;
+  min-height:22px;
+  justify-content:center;
+  padding:0;
+  border:0;
+  border-radius:11px;
+  background:transparent;
+}
+.program-node-empty .program-node-header>span:not(.program-node-icon){display:none}
+.program-node-empty .program-node-icon{
+  width:12px;
+  height:12px;
+  border-radius:50%;
+  background:transparent;
+  color:#68758a;
+  font-size:11px;
+}
+.program-node-empty .program-node-body{display:none}
+.program-node-empty .program-node-port{width:9px;height:9px;margin-top:-4px;border-width:2px}
 .programmer-pie-option.is-empty .programmer-pie-icon{background:#e5e9f1;color:#68758a}
