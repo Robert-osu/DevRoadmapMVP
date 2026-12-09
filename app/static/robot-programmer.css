@@ -146,3 +146,17 @@ body:has(#programmer-view:not(.hidden)){
     height:calc(100vh - 190px);
   }
 }
+
+
+/* Keep the site banner visible in its compact scrolled state in the programmer. */
+.main:has(#programmer-view:not(.hidden))>.hero{
+  display:flex;
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+  height:calc(100vh - 226px);
+}
+@media(max-width:700px){
+  .main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+    height:calc(100vh - 256px);
+  }
+}
