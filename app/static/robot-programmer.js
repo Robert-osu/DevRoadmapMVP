@@ -127,8 +127,26 @@
       rect.bottom > top - 12 && rect.top < bottom + 12
     );
 
-    // У каждого порта свой внешний отступ: слева — влево, справа — вправо.
-    // Если между концами есть нода, ведём линию через свободный коридор над ней.
+    // При соединении с нодой слева нельзя вести кривую напрямую:
+    // она может пройти под карточками. Обходим обе связанные ноды сверху.
+    if (targetNode && b.x < a.x) {
+      const sourceRect = sourceNode.getBoundingClientRect();
+      const targetRect = targetNode.getBoundingClientRect();
+      const lane = Math.max(12, Math.min(
+        sourceRect.top - area.top,
+        targetRect.top - area.top
+      ) - 24);
+      return roundedPolyline([
+        a,
+        startStub,
+        { x: startStub.x, y: lane },
+        { x: endStub.x, y: lane },
+        { x: endStub.x, y: b.y },
+        b
+      ], 12);
+    }
+
+    // Если между концами есть другая нода, ведём линию через свободный коридор над ней.
     if (obstacles.length) {
       const lane = Math.max(12, Math.min(...obstacles.map(rect => rect.top)) - 24);
       return roundedPolyline([
