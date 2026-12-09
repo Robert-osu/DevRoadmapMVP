@@ -29,6 +29,7 @@
   let robotWalkableCells = [];
   let robotWaterCells = new Set();
   let robotHiveCells = new Set();
+  let robotFenceCells = new Set();
   let robotEdgeTargets = [];
   let clouds = [];
   let pollen = [];
@@ -83,7 +84,7 @@
     const nextKey = String(nextX) + "," + String(nextZ);
 
     // Water is a solid obstacle for the robot, not a fall trigger.
-    if (robotWaterCells.has(nextKey) || robotHiveCells.has(nextKey)) {
+    if (robotWaterCells.has(nextKey) || robotHiveCells.has(nextKey) || robotFenceCells.has(nextKey)) {
       robot.stepsRemaining = 0;
       robot.walking = false;
       robot.moveSpeed = 0;
@@ -678,6 +679,7 @@
       const rock = ["#827d7b", "#928985", "#77757a", "#a29a91"];
       const inside = (x, z, scale = 1) => x * x + (z * 1.15) ** 2 < 52 * scale;
       robotWalkableCells = [];
+      robotFenceCells = new Set();
 
       // Broad oval island with a visible, irregular layered underside.
       for (let x = -6; x <= 6; x++) {
@@ -822,6 +824,7 @@
       function fence(x, z, count) {
         for (let i = 0; i < count; i++) {
           const px = x + i * .48;
+          robotFenceCells.add(String(Math.round(px)) + "," + String(Math.round(z)));
           addVoxel("#79563c", px, .25, z, .12, .52, .12);
           addVoxel("#b58a5e", px, .49, z, .14, .08, .14);
         }
@@ -830,6 +833,15 @@
       }
       fence(-3.4, -4.23, 3);
       fence(2.95, -3.65, 2);
+      // Fence cells must be excluded from both direct movement and pathfinding.
+      robotWalkableCells = robotWalkableCells.filter(({ x, z }) =>
+        !robotFenceCells.has(String(x) + "," + String(z))
+      );
+      robotEdgeTargets = robotWalkableCells.flatMap(({ x, z }) =>
+        edgeDirections
+          .filter(([dx, dz]) => !isIslandCell(x + dx, z + dz))
+          .map(([dx, dz]) => ({ fromX: x, fromZ: z, x: x + dx, z: z + dz }))
+      );
 
       // Flowers in small, irregular groups instead of a uniform grid.
       [
