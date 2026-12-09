@@ -110,6 +110,7 @@ function restoreViewScroll(view = activeView) {
 function activateView(view, restoreScroll = true) {
   if (!validViews.includes(view)) view = "roadmap";
   activeView = view;
+  updateHeroCompactState();
   document.querySelectorAll(".nav-item[data-view]").forEach(button => {
     const active = button.dataset.view === view;
     button.classList.toggle("active", active);
@@ -1223,7 +1224,7 @@ loadSubjects().then(async () => {
 // Карточки загружаются только при первом открытии их раздела или панели повторения.
 const heroElement = document.querySelector(".hero");
 function updateHeroCompactState(scrollPosition = window.scrollY) {
-  if (heroElement) heroElement.classList.toggle("is-compact", scrollPosition > 90);
+  if (heroElement) heroElement.classList.toggle("is-compact", activeView === "programmer" || scrollPosition > 90);
 }
 window.addEventListener("scroll", () => {
   if (!restoringScroll) updateHeroCompactState();
