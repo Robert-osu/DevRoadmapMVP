@@ -479,7 +479,8 @@
 
   function curve(a, b, sourceNode, targetNode, sourcePort, targetPort) {
     const sourceDirection = portDirection(sourceNode, sourcePort, 1);
-    const targetDirection = portDirection(targetNode, targetPort, b.x >= a.x ? -1 : 1);
+    // Даже во время перетаскивания свободный конец имитирует входной порт: линия подходит к нему слева направо.
+    const targetDirection = portDirection(targetNode, targetPort, -1);
     const startStub = { x: a.x + sourceDirection * 24, y: a.y };
     const endStub = { x: b.x + targetDirection * 24, y: b.y };
     const left = Math.min(a.x, b.x, startStub.x, endStub.x);
