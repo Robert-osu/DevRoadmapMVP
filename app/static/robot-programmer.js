@@ -44,6 +44,85 @@
   let edges = [{ from: startNode.id, to: moveNode.id }];
   const svgNS = "http://www.w3.org/2000/svg";
   const edgePaths = [visiblePath];
+  const selectedNodes = new Set();
+  let selectionBox = null;
+  let selectionState = null;
+
+  function renderNodeSelection() {
+    nodes.forEach(node => node.classList.toggle("is-selected", selectedNodes.has(node)));
+  }
+
+  function nodeRectInWorkspace(node) {
+    return {
+      left: node.offsetLeft,
+      top: node.offsetTop,
+      right: node.offsetLeft + node.offsetWidth,
+      bottom: node.offsetTop + node.offsetHeight
+    };
+  }
+
+  function updateSelectionBox(event) {
+    if (!selectionState || selectionState.pointerId !== event.pointerId || !selectionBox) return;
+    const area = workspace.getBoundingClientRect();
+    const x = event.clientX - area.left;
+    const y = event.clientY - area.top;
+    const left = Math.min(selectionState.startX, x);
+    const top = Math.min(selectionState.startY, y);
+    const width = Math.abs(x - selectionState.startX);
+    const height = Math.abs(y - selectionState.startY);
+    Object.assign(selectionBox.style, {
+      left: left + "px", top: top + "px",
+      width: width + "px", height: height + "px"
+    });
+  }
+
+  function finishSelection(event) {
+    if (!selectionState || selectionState.pointerId !== event.pointerId) return;
+    const area = workspace.getBoundingClientRect();
+    const x = event.clientX - area.left;
+    const y = event.clientY - area.top;
+    const bounds = {
+      left: Math.min(selectionState.startX, x),
+      top: Math.min(selectionState.startY, y),
+      right: Math.max(selectionState.startX, x),
+      bottom: Math.max(selectionState.startY, y)
+    };
+    if (Math.abs(x - selectionState.startX) > 4 || Math.abs(y - selectionState.startY) > 4) {
+      if (!selectionState.additive) selectedNodes.clear();
+      nodes.forEach(node => {
+        const rect = nodeRectInWorkspace(node);
+        const intersects = rect.right >= bounds.left && rect.left <= bounds.right &&
+          rect.bottom >= bounds.top && rect.top <= bounds.bottom;
+        if (intersects) selectedNodes.add(node);
+      });
+    } else if (!selectionState.additive) {
+      selectedNodes.clear();
+    }
+    selectionBox?.remove();
+    selectionBox = null;
+    selectionState = null;
+    renderNodeSelection();
+  }
+
+  workspace.addEventListener("pointerdown", event => {
+    if (event.button !== 0 || event.target !== workspace) return;
+    const area = workspace.getBoundingClientRect();
+    selectionState = {
+      pointerId: event.pointerId,
+      startX: event.clientX - area.left,
+      startY: event.clientY - area.top,
+      additive: event.ctrlKey || event.metaKey || event.shiftKey
+    };
+    selectionBox = document.createElement("div");
+    selectionBox.className = "programmer-selection-box";
+    workspace.appendChild(selectionBox);
+    workspace.setPointerCapture(event.pointerId);
+    updateSelectionBox(event);
+    event.preventDefault();
+  });
+  workspace.addEventListener("pointermove", updateSelectionBox);
+  workspace.addEventListener("pointerup", finishSelection);
+  workspace.addEventListener("pointercancel", finishSelection);
 
   const status = document.getElementById("programmer-run-status");
   let workspaceViewport = null;
@@ -524,32 +603,49 @@
     const header = node.querySelector(".program-node-header");
     header?.addEventListener("pointerdown", event => {
       if (event.button !== 0 || event.target.closest(".program-node-port")) return;
-      const area = workspace.getBoundingClientRect();
-      const rect = node.getBoundingClientRect();
-      node.style.left = (rect.left - area.left) + "px";
-      node.style.top = (rect.top - area.top) + "px";
+      if (event.ctrlKey || event.metaKey || event.shiftKey) {
+        if (selectedNodes.has(node)) selectedNodes.delete(node);
+        else selectedNodes.add(node);
+        renderNodeSelection();
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (!selectedNodes.has(node)) {
+        selectedNodes.clear();
+        selectedNodes.add(node);
+        renderNodeSelection();
+      }
+      const startPositions = new Map();
+      selectedNodes.forEach(selected => {
+        startPositions.set(selected, { left: selected.offsetLeft, top: selected.offsetTop });
+        selected.classList.add("is-dragging");
+      });
       dragState = {
         node,
         pointerId: event.pointerId,
-        offsetX: event.clientX - rect.left,
-        offsetY: event.clientY - rect.top
+        startX: event.clientX,
+        startY: event.clientY,
+        startPositions
       };
       header.setPointerCapture(event.pointerId);
-      node.classList.add("is-dragging");
       event.preventDefault();
     });
     header?.addEventListener("pointermove", event => {
       if (!dragState || dragState.node !== node || dragState.pointerId !== event.pointerId) return;
-      const area = workspace.getBoundingClientRect();
-      const left = Math.max(0, Math.min(workspace.clientWidth - node.offsetWidth, event.clientX - area.left - dragState.offsetX));
-      const top = Math.max(0, Math.min(workspace.clientHeight - node.offsetHeight, event.clientY - area.top - dragState.offsetY));
-      node.style.left = left + "px";
-      node.style.top = top + "px";
+      const dx = event.clientX - dragState.startX;
+      const dy = event.clientY - dragState.startY;
+      dragState.startPositions.forEach((position, selected) => {
+        const left = Math.max(0, Math.min(workspace.clientWidth - selected.offsetWidth, position.left + dx));
+        const top = Math.max(0, Math.min(workspace.clientHeight - selected.offsetHeight, position.top + dy));
+        selected.style.left = left + "px";
+        selected.style.top = top + "px";
+      });
       draw();
     });
     const stopDrag = event => {
       if (!dragState || dragState.node !== node || dragState.pointerId !== event.pointerId) return;
-      node.classList.remove("is-dragging");
+      dragState.startPositions.forEach((position, selected) => selected.classList.remove("is-dragging"));
       dragState = null;
       save();
     };
