@@ -231,3 +231,37 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-test .program-node-header{background:#f0f2f7}
 .program-node-test .program-node-icon{background:#e5e9f1;color:#68758a}
 .program-node-test .program-node-body strong{color:#566176}
+
+
+/* Fit the programmer workspace to the actual remaining viewport height. */
+.main:has(#programmer-view:not(.hidden)){
+  display:flex;
+  flex-direction:column;
+}
+.main:has(#programmer-view:not(.hidden))>#programmer-view{
+  display:flex;
+  flex:1 1 auto;
+  flex-direction:column;
+  min-height:0;
+  margin-top:0;
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-heading{
+  flex:0 0 auto;
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+  display:flex;
+  flex:1 1 0;
+  flex-direction:column;
+  min-height:0;
+  height:auto;
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-viewport{
+  flex:1 1 auto;
+  min-height:0;
+  height:100%;
+}
+@media(max-width:700px){
+  .main:has(#programmer-view:not(.hidden))>#programmer-view{
+    padding-top:16px;
+  }
+}
