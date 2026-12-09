@@ -42,6 +42,8 @@
   let quickNodeSequence = 0;
   let quickMenu = null;
   let quickMenuPosition = null;
+  let quickMenuOptions = [];
+  let quickMenuActiveIndex = -1;
   let lastWorkspacePointer = null;
 
   function closeQuickNodeMenu() {
@@ -49,6 +51,45 @@
     quickMenu.remove();
     quickMenu = null;
     quickMenuPosition = null;
+    quickMenuOptions = [];
+    quickMenuActiveIndex = -1;
+  }
+
+  function updateQuickNodeMenuSelection(clientX, clientY) {
+    if (!quickMenu || !quickMenuOptions.length) return;
+    const rect = quickMenu.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    const dx = clientX - centerX;
+    const dy = clientY - centerY;
+    const distance = Math.hypot(dx, dy);
+    const radius = Math.min(rect.width, rect.height) / 2;
+    let nextIndex = -1;
+
+    if (distance >= 18 && distance <= radius) {
+      const step = (Math.PI * 2) / quickMenuOptions.length;
+      const angle = Math.atan2(dy, dx);
+      const relativeAngle = (angle + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
+      nextIndex = Math.min(quickMenuOptions.length - 1, Math.floor(relativeAngle / step));
+    }
+
+    if (nextIndex === quickMenuActiveIndex) return;
+    quickMenuActiveIndex = nextIndex;
+    quickMenu.querySelectorAll(".programmer-pie-option").forEach((button, index) => {
+      button.classList.toggle("is-active", index === nextIndex);
+    });
+
+    const stepDegrees = 360 / quickMenuOptions.length;
+    const segments = quickMenuOptions.map((_, index) => {
+      const start = index * stepDegrees;
+      const end = (index + 1) * stepDegrees;
+      const fill = index === nextIndex
+        ? "rgba(111, 129, 220, .30)"
+        : index % 2 ? "rgba(247, 249, 253, .98)" : "rgba(255, 255, 255, .98)";
+      return fill + " " + start + "deg " + Math.max(start, end - 1) + "deg, " +
+        "rgba(190, 201, 224, .95) " + Math.max(start, end - 1) + "deg " + end + "deg";
+    });
+    quickMenu.style.background = "conic-gradient(from -90deg, " + segments.join(", ") + ")";
   }
 
   function openQuickNodeMenu(clientX, clientY) {
@@ -75,35 +116,32 @@
         className: "is-test"
       }))
     ];
+    quickMenuOptions = options;
 
-    options.forEach(option => {
+    const diameter = 320;
+    const radius = options.length === 1 ? 0 : 112;
+    const sectorAngle = (Math.PI * 2) / options.length;
+    options.forEach((option, index) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "programmer-pie-option " + option.className;
       button.dataset.nodeKind = option.kind;
       button.innerHTML = '<span class="programmer-pie-icon">' + option.icon + '</span><span>' + option.label + '</span>';
       button.setAttribute("aria-label", "Добавить ноду " + option.label.toLowerCase());
+      const angle = -Math.PI / 2 + (index + 0.5) * sectorAngle;
+      button.style.left = (50 + Math.cos(angle) * radius / diameter * 100) + "%";
+      button.style.top = (50 + Math.sin(angle) * radius / diameter * 100) + "%";
       menu.appendChild(button);
       button.addEventListener("click", () => addQuickNode(option.kind));
     });
 
-    const columns = 4;
-    const optionWidth = 140;
-    const optionHeight = 52;
-    const gap = 12;
-    const rows = Math.ceil(options.length / columns);
-    const groupWidth = columns * optionWidth + (columns - 1) * gap;
-    const groupHeight = rows * optionHeight + (rows - 1) * gap;
-    menu.style.width = groupWidth + "px";
-    menu.style.display = "grid";
-    menu.style.gridTemplateColumns = "repeat(" + columns + ", " + optionWidth + "px)";
-    menu.style.gap = gap + "px";
-    const left = Math.max(8, Math.min(workspace.offsetWidth - groupWidth - 8, point.x - groupWidth / 2));
-    const top = Math.max(8, Math.min(workspace.offsetHeight - groupHeight - 8, point.y - groupHeight / 2));
+    const left = Math.max(8, Math.min(workspace.offsetWidth - diameter - 8, point.x - diameter / 2));
+    const top = Math.max(8, Math.min(workspace.offsetHeight - diameter - 8, point.y - diameter / 2));
     menu.style.left = left + "px";
     menu.style.top = top + "px";
     workspace.appendChild(menu);
     quickMenu = menu;
+    updateQuickNodeMenuSelection(clientX, clientY);
   }
 
   function configureTestNode(node, number) {
@@ -146,6 +184,7 @@
 
   workspace.addEventListener("pointermove", event => {
     lastWorkspacePointer = { x: event.clientX, y: event.clientY };
+    updateQuickNodeMenuSelection(event.clientX, event.clientY);
   }, { passive: true });
 
   document.addEventListener("keydown", event => {
@@ -179,12 +218,9 @@
     event.preventDefault();
     event.stopPropagation();
 
-    const hovered = lastWorkspacePointer
-      ? document.elementFromPoint(lastWorkspacePointer.x, lastWorkspacePointer.y)
-      : null;
-    const option = hovered instanceof Element ? hovered.closest(".programmer-pie-option") : null;
+    const option = quickMenuActiveIndex >= 0 ? quickMenuOptions[quickMenuActiveIndex] : null;
 
-    if (option?.dataset.nodeKind) addQuickNode(option.dataset.nodeKind);
+    if (option?.kind) addQuickNode(option.kind);
     else closeQuickNodeMenu();
   }, true);
   document.addEventListener("keydown", event => {
