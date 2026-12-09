@@ -87,7 +87,6 @@
 
     movement.addEventListener("click", () => addQuickNode("move"));
     turning.addEventListener("click", () => addQuickNode("turn"));
-    movement.focus({ preventScroll: true });
   }
 
   function addQuickNode(kind) {
