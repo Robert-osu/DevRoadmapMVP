@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="/static/styles.css?v=island-orbit-fix-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
   <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
-  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-graph-25">
+  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-graph-26">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
@@ -134,6 +134,12 @@
             <header class="program-node-header"><span class="program-node-icon">↻</span><span>Поворот</span><span class="program-node-menu">•••</span></header>
             <div class="program-node-body"><strong>Повернуть</strong><label class="program-node-setting" for="program-node-turn-direction">Направление</label><select class="program-node-number" id="program-node-turn-direction" aria-label="Направление поворота"><option value="right">Направо</option><option value="left">Налево</option></select></div>
           <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-empty" id="program-node-empty" hidden aria-label="Шаблон пустой ноды">
+            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">◇</span><span>Связь</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Пустая нода</strong><small>Передаёт соединение дальше</small></div>
+            <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
           </article>
           <div class="programmer-workspace-hint">Потяни ноду, чтобы изменить расположение. Соединение перестроится автоматически.</div>
         </div>
