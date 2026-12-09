@@ -1252,6 +1252,9 @@
       pointerId: event.pointerId,
       pointer: { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom }
     };
+    // Capture on the stable workspace, not on a port/node that may move
+    // underneath the pointer while the connection is being dragged.
+    workspace.setPointerCapture(event.pointerId);
     save();
     draw(wireState.pointer);
     event.preventDefault();
@@ -1297,7 +1300,9 @@
         startY: event.clientY,
         startPositions
       };
-      header.setPointerCapture(event.pointerId);
+      // Keep pointer capture on the stationary workspace. Capturing the
+      // moving header can interrupt subsequent pointer events in some browsers.
+      workspace.setPointerCapture(event.pointerId);
       event.preventDefault();
     });
     // Drag movement and completion are handled at document level below.
