@@ -30,6 +30,7 @@
   let robotWaterCells = new Set();
   let robotHiveCells = new Set();
   let robotFenceCells = new Set();
+  let robotTreeCells = new Set();
   let robotEdgeTargets = [];
   let clouds = [];
   let pollen = [];
@@ -84,7 +85,7 @@
     const nextKey = String(nextX) + "," + String(nextZ);
 
     // Water is a solid obstacle for the robot, not a fall trigger.
-    if (robotWaterCells.has(nextKey) || robotHiveCells.has(nextKey) || robotFenceCells.has(nextKey)) {
+    if (robotWaterCells.has(nextKey) || robotHiveCells.has(nextKey) || robotFenceCells.has(nextKey) || robotTreeCells.has(nextKey)) {
       robot.stepsRemaining = 0;
       robot.walking = false;
       robot.moveSpeed = 0;
@@ -680,6 +681,7 @@
       const inside = (x, z, scale = 1) => x * x + (z * 1.15) ** 2 < 52 * scale;
       robotWalkableCells = [];
       robotFenceCells = new Set();
+      robotTreeCells = new Set();
 
       // Broad oval island with a visible, irregular layered underside.
       for (let x = -6; x <= 6; x++) {
@@ -743,6 +745,7 @@
       });
 
       function tree(x, z, scale, leaves) {
+        robotTreeCells.add(String(Math.round(x)) + "," + String(Math.round(z)));
         const v = (color, dx, y, dz, sx, sy, sz) =>
           addVoxel(color, x + dx * scale, -.02 + y * scale, z + dz * scale,
             sx * scale, sy * scale, sz * scale);
@@ -764,6 +767,15 @@
       }
       tree(1.45, -3.55, 1.27, ["#57975a", "#75ac5d", "#3f8250"]);
       tree(4.68, -2.57, .86, ["#6aa45c", "#8cba67", "#4b8d50"]);
+      // Tree trunks occupy their grid cells: block movement and pathfinding.
+      robotWalkableCells = robotWalkableCells.filter(({ x, z }) =>
+        !robotTreeCells.has(String(x) + "," + String(z))
+      );
+      robotEdgeTargets = robotWalkableCells.flatMap(({ x, z }) =>
+        edgeDirections
+          .filter(([dx, dz]) => !isIslandCell(x + dx, z + dz))
+          .map(([dx, dz]) => ({ fromX: x, fromZ: z, x: x + dx, z: z + dz }))
+      );
 
       function flower(x, z, petal, scale = 1) {
         addVoxel("#4c8750", x, -.005 + .28 * scale, z, .065 * scale, .50 * scale, .065 * scale);
