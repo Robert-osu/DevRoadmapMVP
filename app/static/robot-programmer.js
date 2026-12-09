@@ -57,14 +57,27 @@
     return { x: rect.left + rect.width / 2 - area.left, y: rect.top + rect.height / 2 - area.top };
   }
 
-  function curve(a, b, sourceNode, targetNode) {
-    const left = Math.min(a.x, b.x);
-    const right = Math.max(a.x, b.x);
+  function portDirection(node, portElement, fallback) {
+    if (!node || !portElement) return fallback;
+    const nodeRect = node.getBoundingClientRect();
+    const portRect = portElement.getBoundingClientRect();
+    const nodeCenter = nodeRect.left + nodeRect.width / 2;
+    const portCenter = portRect.left + portRect.width / 2;
+    return portCenter < nodeCenter ? -1 : 1;
+  }
+
+  function curve(a, b, sourceNode, targetNode, sourcePort, targetPort) {
+    const sourceDirection = portDirection(sourceNode, sourcePort, 1);
+    const targetDirection = portDirection(targetNode, targetPort, b.x >= a.x ? -1 : 1);
+    const startStub = { x: a.x + sourceDirection * 24, y: a.y };
+    const endStub = { x: b.x + targetDirection * 24, y: b.y };
+    const left = Math.min(a.x, b.x, startStub.x, endStub.x);
+    const right = Math.max(a.x, b.x, startStub.x, endStub.x);
     const top = Math.min(a.y, b.y);
     const bottom = Math.max(a.y, b.y);
+    const area = workspace.getBoundingClientRect();
     const obstacles = nodes.filter(node => node !== sourceNode && node !== targetNode).map(node => {
       const rect = node.getBoundingClientRect();
-      const area = workspace.getBoundingClientRect();
       return {
         left: rect.left - area.left,
         right: rect.right - area.left,
@@ -76,27 +89,29 @@
       rect.bottom > top - 12 && rect.top < bottom + 12
     );
 
-    // Если линия пересекает другую ноду, проводим её отдельным коридором над нодами.
+    // У каждого порта свой внешний отступ: слева — влево, справа — вправо.
+    // Если между концами есть нода, ведём линию через свободный коридор над ней.
     if (obstacles.length) {
       const lane = Math.max(12, Math.min(...obstacles.map(rect => rect.top)) - 24);
-      const direction = b.x >= a.x ? 1 : -1;
-      const startX = a.x + direction * 22;
-      const endX = b.x - direction * 22;
-      const radius = Math.min(18, Math.abs(endX - startX) / 3);
+      const startRadius = Math.min(12, Math.abs(lane - a.y) / 2, Math.abs(startStub.x - a.x));
+      const endRadius = Math.min(12, Math.abs(lane - b.y) / 2, Math.abs(endStub.x - b.x));
       return [
         "M", a.x, a.y,
-        "L", startX, a.y,
-        "Q", startX + direction * radius, a.y, startX + direction * radius, a.y + (lane - a.y) * 0.35,
-        "Q", startX + direction * radius, lane, startX + direction * radius * 2, lane,
-        "L", endX - direction * radius * 2, lane,
-        "Q", endX - direction * radius, lane, endX - direction * radius, lane + (b.y - lane) * 0.35,
-        "Q", endX - direction * radius, b.y, endX, b.y,
+        "L", startStub.x, a.y,
+        "L", startStub.x, lane + (a.y > lane ? startRadius : -startRadius),
+        "Q", startStub.x, lane, startStub.x + sourceDirection * startRadius, lane,
+        "L", endStub.x - targetDirection * endRadius, lane,
+        "Q", endStub.x, lane, endStub.x, lane + (b.y > lane ? endRadius : -endRadius),
+        "L", endStub.x, b.y,
         "L", b.x, b.y
       ].join(" ");
     }
 
-    const bend = Math.max(48, Math.abs(b.x - a.x) * 0.42);
-    return "M " + a.x + " " + a.y + " C " + (a.x + bend) + " " + a.y + ", " + (b.x - bend) + " " + b.y + ", " + b.x + " " + b.y;
+    const bend = Math.max(32, Math.min(72, Math.abs(b.x - a.x) * 0.42));
+    return "M " + a.x + " " + a.y +
+      " C " + (a.x + sourceDirection * bend) + " " + a.y +
+      ", " + (b.x + targetDirection * bend) + " " + b.y +
+      ", " + b.x + " " + b.y;
   }
 
   function draw(pointer) {
@@ -113,7 +128,7 @@
       }
       const from = nodes.find(node => node.id === edge.from);
       const to = nodes.find(node => node.id === edge.to);
-      path.setAttribute("d", from && to ? curve(pointFor(port(from, "output")), pointFor(port(to, "input")), from, to) : "");
+      path.setAttribute("d", from && to ? curve(pointFor(port(from, "output")), pointFor(port(to, "input")), from, to, port(from, "output"), port(to, "input")) : "");
     });
     if (hitPath) hitPath.setAttribute("d", edges[0] ? edgePaths[0].getAttribute("d") : "");
 
@@ -121,7 +136,7 @@
       const from = nodes.find(node => node.id === wireState.from);
       if (!from) return;
       const cursor = pointer || wireState.pointer;
-      previewPath.setAttribute("d", curve(pointFor(port(from, "output")), cursor));
+      previewPath.setAttribute("d", curve(pointFor(port(from, "output")), cursor, from, null, port(from, "output"), null));
     } else {
       previewPath.setAttribute("d", "");
     }
