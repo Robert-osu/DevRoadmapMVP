@@ -18,7 +18,7 @@
   <script src="/static/app.js?v=header-hitarea-1" defer></script>
   <script src="/static/spider.js?v=background-idle-1" defer></script>
   <script src="/static/island.js?v=robot-loop-1" defer></script>
-  <script src="/static/robot-programmer.js?v=robot-loop-1" defer></script>
+  <script src="/static/robot-programmer.js?v=robot-step-restore-1" defer></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -106,7 +106,7 @@
     <section class="content-section hidden" id="programmer-view">
       <div class="section-heading programmer-heading">
         <div><div class="eyebrow">ROBOT CONTROL</div><h2>Программатор робота</h2><p class="muted">Собирай последовательность действий из нод. Перетаскивай блоки за заголовок, а соединения — между круглыми портами.</p></div>
-        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden><button class="primary-button" id="programmer-play" type="button" aria-pressed="false">▶ Плей</button><button class="secondary-button" id="programmer-stop" type="button" disabled>■ Стоп</button><button id="programmer-run-step" type="button" hidden>Выполнить один проход</button></div>
+        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden><button class="secondary-button" id="programmer-run-once" type="button">▷ Шаг</button><button class="primary-button" id="programmer-play" type="button" aria-pressed="false">▶ Плей</button><button class="secondary-button" id="programmer-stop" type="button" disabled>■ Стоп</button><button id="programmer-run-step" type="button" hidden>Выполнить один проход</button></div>
       </div>
       <div class="programmer-workspace-shell">
         <div class="programmer-zoom-control" id="programmer-zoom-control">
