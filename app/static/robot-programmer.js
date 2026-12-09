@@ -1072,7 +1072,69 @@
       if (status) status.textContent = "Не удалось открыть редактор на весь экран";
     }
   });
-  document.addEventListener("fullscreenchange", syncFullscreenButton);
+  const islandPane = document.getElementById("programmer-island-canvas-host");
+  const islandSplitter = document.getElementById("programmer-island-splitter");
+  const splitStorageKey = "devroadmap:programmer-split:v1";
+  let splitRatio = 0.55;
+  try {
+    const savedRatio = Number(localStorage.getItem(splitStorageKey));
+    if (Number.isFinite(savedRatio) && savedRatio >= 0.30 && savedRatio <= 0.75) splitRatio = savedRatio;
+  } catch (_) {}
+
+  function applySplitRatio() {
+    if (!workspaceShell) return;
+    workspaceShell.style.setProperty("--programmer-editor-width", (splitRatio * 100) + "%");
+    islandSplitter?.setAttribute("aria-valuenow", String(Math.round(splitRatio * 100)));
+  }
+  applySplitRatio();
+
+  function updateSplitFromPointer(event) {
+    if (!workspaceShell) return;
+    const rect = workspaceShell.getBoundingClientRect();
+    const minRatio = Math.max(320 / rect.width, 0.30);
+    const maxRatio = Math.min(1 - 288 / rect.width, 0.75);
+    splitRatio = Math.max(minRatio, Math.min(maxRatio, (event.clientX - rect.left) / rect.width));
+    applySplitRatio();
+  }
+  islandSplitter?.addEventListener("pointerdown", event => {
+    if (document.fullscreenElement !== workspaceShell || event.button !== 0) return;
+    islandSplitter.setPointerCapture(event.pointerId);
+    updateSplitFromPointer(event);
+    event.preventDefault();
+  });
+  islandSplitter?.addEventListener("pointermove", event => {
+    if (islandSplitter.hasPointerCapture(event.pointerId)) updateSplitFromPointer(event);
+  });
+  const finishSplitDrag = event => {
+    if (!islandSplitter?.hasPointerCapture(event.pointerId)) return;
+    islandSplitter.releasePointerCapture(event.pointerId);
+    try { localStorage.setItem(splitStorageKey, String(splitRatio)); } catch (_) {}
+  };
+  islandSplitter?.addEventListener("pointerup", finishSplitDrag);
+  islandSplitter?.addEventListener("pointercancel", finishSplitDrag);
+  islandSplitter?.addEventListener("keydown", event => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    splitRatio = Math.max(0.30, Math.min(0.75, splitRatio + (event.key === "ArrowRight" ? 0.02 : -0.02)));
+    applySplitRatio();
+    try { localStorage.setItem(splitStorageKey, String(splitRatio)); } catch (_) {}
+    event.preventDefault();
+  });
+
+  function syncFullscreenButton() {
+    const active = document.fullscreenElement === workspaceShell;
+    if (!fullscreenButton) return;
+    fullscreenButton.innerHTML = active
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'
+      : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>';
+    fullscreenButton.setAttribute("aria-label", active ? "Выйти из полноэкранного режима" : "На весь экран");
+    fullscreenButton.title = active ? "Выйти из полноэкранного режима" : "На весь экран";
+    fullscreenButton.setAttribute("aria-pressed", String(active));
+    if (window.DevRoadmapIsland?.setProgrammerHost) {
+      window.DevRoadmapIsland.setProgrammerHost(active ? islandPane : null);
+    }
+    applySplitRatio();
+    centerViewportAfterLayout();
+  }
 
   document.getElementById("programmer-export-json")?.addEventListener("click", exportJson);
   const importInput = document.getElementById("programmer-import-file");
