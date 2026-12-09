@@ -174,7 +174,7 @@
     save();
   }
 
-  workspace.addEventListener("pointermove", event => {
+  document.addEventListener("pointermove", event => {
     lastWorkspacePointer = { x: event.clientX, y: event.clientY };
     updateQuickNodeMenuSelection(event.clientX, event.clientY);
   }, { passive: true });
@@ -277,7 +277,6 @@
   }, true);
 
   const nodeClipboardKey = storageKey + ".node-clipboard";
-  let clipboardPasteSequence = 0;
 
   function isEditableTarget(target) {
     return target instanceof HTMLElement &&
@@ -339,8 +338,6 @@
     if (payload?.version !== 1 || !Array.isArray(payload.nodes) || !payload.nodes.length) return false;
 
     const created = [];
-    const offset = 28 + (clipboardPasteSequence % 8) * 12;
-    clipboardPasteSequence++;
 
     payload.nodes.forEach((saved, index) => {
       const template = saved.type === "turn" ? turnNode : saved.type === "move" ? moveNode : saved.type === "empty" ? emptyNode : null;
@@ -364,21 +361,24 @@
     const pointerInsideViewport = viewportRect && lastWorkspacePointer &&
       lastWorkspacePointer.x >= viewportRect.left && lastWorkspacePointer.x <= viewportRect.right &&
       lastWorkspacePointer.y >= viewportRect.top && lastWorkspacePointer.y <= viewportRect.bottom;
-    const workspaceRect = workspace.getBoundingClientRect();
-    const anchorX = pointerInsideViewport
-      ? (lastWorkspacePointer.x - workspaceRect.left) / workspaceZoom
-      : ((workspaceViewport?.scrollLeft || 0) + (workspaceViewport?.clientWidth || 0) / 2) / workspaceZoom;
-    const anchorY = pointerInsideViewport
-      ? (lastWorkspacePointer.y - workspaceRect.top) / workspaceZoom
-      : ((workspaceViewport?.scrollTop || 0) + (workspaceViewport?.clientHeight || 0) / 2) / workspaceZoom;
+    const anchorX = workspaceViewport
+      ? ((workspaceViewport.scrollLeft + (pointerInsideViewport
+          ? lastWorkspacePointer.x - viewportRect.left
+          : workspaceViewport.clientWidth / 2)) / workspaceZoom)
+      : workspace.offsetWidth / 2;
+    const anchorY = workspaceViewport
+      ? ((workspaceViewport.scrollTop + (pointerInsideViewport
+          ? lastWorkspacePointer.y - viewportRect.top
+          : workspaceViewport.clientHeight / 2)) / workspaceZoom)
+      : workspace.offsetHeight / 2;
     const groupWidth = Math.max(...created.map((node, index) =>
       node ? (Number(payload.nodes[index].x) || 0) + node.offsetWidth : 0));
     const groupHeight = Math.max(...created.map((node, index) =>
       node ? (Number(payload.nodes[index].y) || 0) + node.offsetHeight : 0));
     const baseX = Math.max(0, Math.min(workspace.offsetWidth - groupWidth,
-      anchorX - groupWidth / 2 + offset));
+      anchorX - groupWidth / 2));
     const baseY = Math.max(0, Math.min(workspace.offsetHeight - groupHeight,
-      anchorY - groupHeight / 2 + offset));
+      anchorY - groupHeight / 2));
 
     created.forEach((node, index) => {
       if (!node) return;
