@@ -1,7 +1,7 @@
 .programmer-heading{align-items:center;gap:18px}
 .programmer-heading .muted{margin:8px 0 0}
 .programmer-status{flex-shrink:0;padding:7px 10px;border:1px solid #dfe5f1;border-radius:999px;background:#fff;color:#778397;font-size:var(--font-sm);font-weight:700}
-.programmer-workspace-shell{overflow:auto;border:1px solid #e1e6ef;border-radius:16px;background:#f8f9fc;box-shadow:0 8px 28px rgba(28,36,48,.045)}
+.programmer-workspace-shell{position:relative;overflow:auto;border:1px solid #e1e6ef;border-radius:16px;background:#f8f9fc;box-shadow:0 8px 28px rgba(28,36,48,.045)}
 .programmer-workspace{position:relative;isolation:isolate;min-width:1720px;height:540px;overflow:hidden;background-color:#f8f9fc;background-image:radial-gradient(#d7ddea 1px,transparent 1px);background-size:20px 20px}
 .programmer-connections{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;pointer-events:none}
 .programmer-connections path{fill:none;stroke:#8998c9;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 1px 1px #fff)}
@@ -55,3 +55,9 @@
   position: fixed;
   bottom: 18px;
 }
+
+
+/* Кнопка полноэкранного режима закреплена в углу поля редактора */
+.programmer-fullscreen-button{position:absolute;top:14px;right:14px;z-index:10;display:grid;place-items:center;width:40px;height:40px;padding:0;border:1px solid #dfe5f1;border-radius:11px;background:rgba(255,255,255,.96);color:#5369dc;font-size:24px;line-height:1;box-shadow:0 3px 12px rgba(28,36,48,.12);cursor:pointer}
+.programmer-fullscreen-button:hover{background:#eef1ff;border-color:#cbd3f5}
+.programmer-workspace-shell:fullscreen .programmer-fullscreen-button{top:16px;right:16px}
