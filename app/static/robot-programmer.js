@@ -66,7 +66,9 @@
     const radius = Math.min(rect.width, rect.height) / 2;
     let nextIndex = -1;
 
-    if (distance >= 18 && distance <= radius) {
+    if (quickMenuOptions.length === 1 && distance <= radius) {
+      nextIndex = 0;
+    } else if (distance >= 18 && distance <= radius) {
       const step = (Math.PI * 2) / quickMenuOptions.length;
       const angle = Math.atan2(dy, dx);
       const relativeAngle = (angle + Math.PI / 2 + Math.PI * 2) % (Math.PI * 2);
