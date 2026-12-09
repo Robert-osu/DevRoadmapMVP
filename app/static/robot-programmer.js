@@ -158,9 +158,10 @@
       })).filter(edge =>
         edge && nodeById.has(edge.from) && nodeById.has(edge.to) && edge.from !== edge.to
       );
+      // У каждой ноды может быть только один следующий шаг,
+      // но к одной ноде могут вести несколько входящих соединений.
       edges = valid.filter((edge, index) =>
-        valid.findIndex(item => item.from === edge.from) === index &&
-        valid.findIndex(item => item.to === edge.to) === index
+        valid.findIndex(item => item.from === edge.from) === index
       );
     }
   }
@@ -334,7 +335,9 @@
     const targetPort = document.elementFromPoint(event.clientX, event.clientY)?.closest(".program-node-port-input");
     const targetNode = targetPort?.closest(".program-node");
     if (targetNode && targetNode.id !== wireState.from) {
-      edges = edges.filter(item => item.from !== wireState.from && item.to !== targetNode.id);
+      // Заменяем только исходящее соединение текущей ноды.
+      // Существующие входящие соединения целевой ноды сохраняем.
+      edges = edges.filter(item => item.from !== wireState.from);
       edges.push({ from: wireState.from, to: targetNode.id });
     } else if (wireState.reconnect) {
       edges = edges.filter(item => !(item.from === wireState.from && item.to === wireState.previousTo));
