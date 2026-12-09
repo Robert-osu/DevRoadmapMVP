@@ -64,8 +64,8 @@
   function updateSelectionBox(event) {
     if (!selectionState || selectionState.pointerId !== event.pointerId || !selectionBox) return;
     const area = workspace.getBoundingClientRect();
-    const x = event.clientX - area.left;
-    const y = event.clientY - area.top;
+    const x = (event.clientX - area.left) / workspaceZoom;
+    const y = (event.clientY - area.top) / workspaceZoom;
     const left = Math.min(selectionState.startX, x);
     const top = Math.min(selectionState.startY, y);
     const width = Math.abs(x - selectionState.startX);
@@ -109,8 +109,8 @@
     const area = workspace.getBoundingClientRect();
     selectionState = {
       pointerId: event.pointerId,
-      startX: event.clientX - area.left,
-      startY: event.clientY - area.top,
+      startX: (event.clientX - area.left) / workspaceZoom,
+      startY: (event.clientY - area.top) / workspaceZoom,
       additive: event.ctrlKey || event.metaKey || event.shiftKey
     };
     selectionBox = document.createElement("div");
@@ -133,10 +133,15 @@
     return node.querySelector(".program-node-port-" + type);
   }
 
+  let workspaceZoom = 1;
+
   function pointFor(element) {
     const area = workspace.getBoundingClientRect();
     const rect = element.getBoundingClientRect();
-    return { x: rect.left + rect.width / 2 - area.left, y: rect.top + rect.height / 2 - area.top };
+    return {
+      x: (rect.left + rect.width / 2 - area.left) / workspaceZoom,
+      y: (rect.top + rect.height / 2 - area.top) / workspaceZoom
+    };
   }
 
   function portDirection(node, portElement, fallback) {
@@ -458,7 +463,39 @@
   };
   workspaceViewport?.addEventListener("pointerup", stopPan);
   workspaceViewport?.addEventListener("pointercancel", stopPan);
-  workspaceViewport?.addEventListener("wheel", event => event.preventDefault(), { passive: false });
+  const zoomSlider = document.getElementById("programmer-zoom");
+  const zoomValue = document.getElementById("programmer-zoom-value");
+  const minZoom = 0.4;
+  const maxZoom = 1.5;
+
+  function setWorkspaceZoom(nextZoom, anchorX, anchorY) {
+    if (!workspaceViewport) return;
+    const next = Math.max(minZoom, Math.min(maxZoom, Math.round(nextZoom * 100) / 100));
+    const old = workspaceZoom;
+    if (Math.abs(next - old) < 0.001) return;
+
+    const viewportRect = workspaceViewport.getBoundingClientRect();
+    const x = anchorX ?? viewportRect.left + workspaceViewport.clientWidth / 2;
+    const y = anchorY ?? viewportRect.top + workspaceViewport.clientHeight / 2;
+    const localX = x - viewportRect.left;
+    const localY = y - viewportRect.top;
+    const contentX = (workspaceViewport.scrollLeft + localX) / old;
+    const contentY = (workspaceViewport.scrollTop + localY) / old;
+
+    workspaceZoom = next;
+    workspace.style.zoom = String(next);
+    workspaceViewport.scrollLeft = contentX * next - localX;
+    workspaceViewport.scrollTop = contentY * next - localY;
+    if (zoomSlider) zoomSlider.value = String(Math.round(next * 100));
+    if (zoomValue) zoomValue.textContent = Math.round(next * 100) + "%";
+    draw();
+  }
+
+  zoomSlider?.addEventListener("input", () => setWorkspaceZoom(Number(zoomSlider.value) / 100));
+  workspaceViewport?.addEventListener("wheel", event => {
+    event.preventDefault();
+    setWorkspaceZoom(workspaceZoom + (event.deltaY < 0 ? 0.05 : -0.05), event.clientX, event.clientY);
+  }, { passive: false });
 
   requestAnimationFrame(() => {
     if (!workspaceViewport) return;
@@ -627,7 +664,7 @@
     wireState = {
       from: sourceNode.id,
       pointerId: event.pointerId,
-      pointer: { x: event.clientX - area.left, y: event.clientY - area.top }
+      pointer: { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom }
     };
     save();
     draw(wireState.pointer);
@@ -677,8 +714,8 @@
     });
     header?.addEventListener("pointermove", event => {
       if (!dragState || dragState.node !== node || dragState.pointerId !== event.pointerId) return;
-      const dx = event.clientX - dragState.startX;
-      const dy = event.clientY - dragState.startY;
+      const dx = (event.clientX - dragState.startX) / workspaceZoom;
+      const dy = (event.clientY - dragState.startY) / workspaceZoom;
       dragState.startPositions.forEach((position, selected) => {
         const left = Math.max(0, Math.min(workspace.clientWidth - selected.offsetWidth, position.left + dx));
         const top = Math.max(0, Math.min(workspace.clientHeight - selected.offsetHeight, position.top + dy));
@@ -700,7 +737,7 @@
   document.addEventListener("pointermove", event => {
     if (!wireState || wireState.pointerId !== event.pointerId) return;
     const area = workspace.getBoundingClientRect();
-    wireState.pointer = { x: event.clientX - area.left, y: event.clientY - area.top };
+    wireState.pointer = { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom };
     draw(wireState.pointer);
   });
 
