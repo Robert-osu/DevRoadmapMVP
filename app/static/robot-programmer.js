@@ -37,6 +37,97 @@
   const turnNode3 = cloneNode(turnNode, "3", 1460);
   const nodes = [startNode, moveNode, turnNode, moveNode2, turnNode2, moveNode3, turnNode3];
   const actionNodes = nodes.filter(node => node !== startNode);
+  let quickNodeSequence = 0;
+  let quickMenu = null;
+  let quickMenuPosition = null;
+  let lastWorkspacePointer = null;
+
+  function closeQuickNodeMenu() {
+    if (!quickMenu) return;
+    quickMenu.remove();
+    quickMenu = null;
+    quickMenuPosition = null;
+  }
+
+  function openQuickNodeMenu(clientX, clientY) {
+    closeQuickNodeMenu();
+    const area = workspace.getBoundingClientRect();
+    const point = {
+      x: Math.max(0, Math.min(workspace.offsetWidth, (clientX - area.left) / workspaceZoom)),
+      y: Math.max(0, Math.min(workspace.offsetHeight, (clientY - area.top) / workspaceZoom))
+    };
+    quickMenuPosition = point;
+    const menu = document.createElement("div");
+    menu.className = "programmer-pie-menu";
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", "Добавить ноду");
+
+    const movement = document.createElement("button");
+    movement.type = "button";
+    movement.className = "programmer-pie-option is-move";
+    movement.innerHTML = '<span class="programmer-pie-icon">↗</span><span>Движение</span>';
+    movement.setAttribute("aria-label", "Добавить ноду движения");
+
+    const turning = document.createElement("button");
+    turning.type = "button";
+    turning.className = "programmer-pie-option is-turn";
+    turning.innerHTML = '<span class="programmer-pie-icon">↻</span><span>Поворот</span>';
+    turning.setAttribute("aria-label", "Добавить ноду поворота");
+
+    const optionWidth = 140;
+    const gap = 16;
+    const groupWidth = optionWidth * 2 + gap;
+    const left = Math.max(8, Math.min(workspace.offsetWidth - groupWidth - 8, point.x - groupWidth / 2));
+    const top = Math.max(8, Math.min(workspace.offsetHeight - 56, point.y - 28));
+    menu.style.left = left + "px";
+    menu.style.top = top + "px";
+    menu.append(movement, turning);
+    workspace.appendChild(menu);
+    quickMenu = menu;
+
+    movement.addEventListener("click", () => addQuickNode("move"));
+    turning.addEventListener("click", () => addQuickNode("turn"));
+    movement.focus({ preventScroll: true });
+  }
+
+  function addQuickNode(kind) {
+    if (!quickMenu || !quickMenuPosition) return;
+    const point = { ...quickMenuPosition };
+    closeQuickNodeMenu();
+    const source = kind === "move" ? moveNode : turnNode;
+    const node = cloneNode(source, "quick-" + (++quickNodeSequence), 0);
+    node.style.left = Math.max(0, Math.min(workspace.offsetWidth - node.offsetWidth, point.x - node.offsetWidth / 2)) + "px";
+    node.style.top = Math.max(0, Math.min(workspace.offsetHeight - node.offsetHeight, point.y - node.offsetHeight / 2)) + "px";
+    nodes.push(node);
+    nodeById.set(node.id, node);
+    registerDynamicNode(node);
+    selectedNodes.clear();
+    selectedNodes.add(node);
+    renderNodeSelection();
+    draw();
+    save();
+  }
+
+  workspace.addEventListener("pointermove", event => {
+    lastWorkspacePointer = { x: event.clientX, y: event.clientY };
+  }, { passive: true });
+
+  document.addEventListener("keydown", event => {
+    if (event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select, button"))) return;
+    if (!workspaceViewport || !workspaceViewport.contains(target) || !lastWorkspacePointer) return;
+    event.preventDefault();
+    if (quickMenu) closeQuickNodeMenu();
+    else openQuickNodeMenu(lastWorkspacePointer.x, lastWorkspacePointer.y);
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && quickMenu) closeQuickNodeMenu();
+  });
+  document.addEventListener("pointerdown", event => {
+    if (quickMenu && !quickMenu.contains(event.target)) closeQuickNodeMenu();
+  });
+
   const nodeById = new Map(nodes.map(node => [node.id, node]));
   const storageKey = "devroadmap.robot-programmer.v1";
   let dragState = null;
@@ -722,7 +813,7 @@
     event.stopPropagation();
   }
 
-  nodes.forEach(node => {
+  function registerDynamicNode(node) {
     port(node, "output")?.addEventListener("pointerdown", event => startWire(event, node, false, null));
     port(node, "input")?.addEventListener("pointerdown", event => {
       const edge = edges.find(item => item.to === node.id);
@@ -782,7 +873,9 @@
     };
     header?.addEventListener("pointerup", stopDrag);
     header?.addEventListener("pointercancel", stopDrag);
-  });
+  }
+
+  nodes.forEach(registerDynamicNode);
 
   document.addEventListener("pointermove", event => {
     if (!wireState || wireState.pointerId !== event.pointerId) return;
