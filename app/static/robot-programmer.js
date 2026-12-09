@@ -1109,7 +1109,7 @@
   }
 
   const playButton = document.getElementById("programmer-play");
-  const stopButton = document.getElementById("programmer-stop");
+  let programLoopRunning = false;
 
   function getProgramCommands() {
     if (!edges.some(edge => edge.from === startNode.id)) {
@@ -1135,6 +1135,10 @@
       if (status) status.textContent = "Робот ещё загружается";
       return;
     }
+    if (programLoopRunning) {
+      robot.stopProgramLoop();
+      return;
+    }
     const commands = getProgramCommands();
     if (!commands) return;
     const started = robot.startProgramLoop(commands);
@@ -1142,18 +1146,14 @@
     save();
   });
 
-  stopButton?.addEventListener("click", () => {
-    const robot = window.DevRoadmapRobot;
-    if (!robot?.stopProgramLoop()) return;
-  });
-
   window.addEventListener("devroadmap:program-loop-state", event => {
     const running = Boolean(event.detail?.running);
+    programLoopRunning = running;
     if (playButton) {
-      playButton.disabled = running;
+      playButton.textContent = running ? "■ Стоп" : "▶ Плей";
       playButton.setAttribute("aria-pressed", String(running));
+      playButton.classList.toggle("is-active", running);
     }
-    if (stopButton) stopButton.disabled = !running;
     if (status && event.detail?.reason === "blocked") {
       status.textContent = "Путь заблокирован — цикл остановлен";
     } else if (status && event.detail?.reason === "fall") {
