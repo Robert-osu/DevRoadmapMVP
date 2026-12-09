@@ -1108,23 +1108,72 @@
     return commands;
   }
 
-  document.getElementById("programmer-run-step")?.addEventListener("click", () => {
+  const playButton = document.getElementById("programmer-play");
+  const stopButton = document.getElementById("programmer-stop");
+
+  function getProgramCommands() {
     if (!edges.some(edge => edge.from === startNode.id)) {
       if (status) status.textContent = "Сначала соедини ноды";
-      return;
+      return null;
     }
+    try {
+      const commands = buildCommands();
+      if (!commands.length) {
+        if (status) status.textContent = "В программе пока нет действий";
+        return null;
+      }
+      return commands;
+    } catch (error) {
+      if (status) status.textContent = error.message;
+      return null;
+    }
+  }
+
+  playButton?.addEventListener("click", () => {
     const robot = window.DevRoadmapRobot;
     if (!robot) {
       if (status) status.textContent = "Робот ещё загружается";
       return;
     }
-    let commands;
-    try {
-      commands = buildCommands();
-    } catch (error) {
-      if (status) status.textContent = error.message;
+    const commands = getProgramCommands();
+    if (!commands) return;
+    const started = robot.startProgramLoop(commands);
+    if (!started && status) status.textContent = "Робот сейчас занят";
+    save();
+  });
+
+  stopButton?.addEventListener("click", () => {
+    const robot = window.DevRoadmapRobot;
+    if (!robot?.stopProgramLoop()) return;
+  });
+
+  window.addEventListener("devroadmap:program-loop-state", event => {
+    const running = Boolean(event.detail?.running);
+    if (playButton) {
+      playButton.disabled = running;
+      playButton.setAttribute("aria-pressed", String(running));
+    }
+    if (stopButton) stopButton.disabled = !running;
+    if (status && event.detail?.reason === "blocked") {
+      status.textContent = "Путь заблокирован — цикл остановлен";
+    } else if (status && event.detail?.reason === "fall") {
+      status.textContent = "Робот падает — цикл остановлен";
+    } else if (status && running) {
+      status.textContent = "Программа выполняется по кругу…";
+    } else if (status && event.detail?.reason === "stopped") {
+      status.textContent = "Программа остановлена";
+    }
+  });
+
+  // Скрытая однократная команда остаётся для кнопки шага в увеличенном виде острова.
+  document.getElementById("programmer-run-step")?.addEventListener("click", () => {
+    const robot = window.DevRoadmapRobot;
+    if (!robot) {
+      if (status) status.textContent = "Робот ещё загружается";
       return;
     }
+    const commands = getProgramCommands();
+    if (!commands) return;
     const started = robot.runProgram(commands);
     if (status) status.textContent = started ? "Программа выполняется…" : "Робот сейчас занят";
     save();
