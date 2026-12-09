@@ -356,3 +356,10 @@ body:has(#programmer-view:not(.hidden)){
   right: auto;
   bottom: 16px;
 }
+
+/* Override the normal programmer flex layout when the shell enters fullscreen. */
+.main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell:fullscreen {
+  display: grid;
+  grid-template-columns: minmax(320px, var(--programmer-editor-width, 55%)) 8px minmax(280px, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
