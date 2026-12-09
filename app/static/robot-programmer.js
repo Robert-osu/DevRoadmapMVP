@@ -212,6 +212,130 @@
     deleteSelectedNodes();
   }, true);
 
+  const nodeClipboardKey = storageKey + ".node-clipboard";
+  let clipboardPasteSequence = 0;
+
+  function isEditableTarget(target) {
+    return target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea, select"));
+  }
+
+  function copySelectedNodes() {
+    const copied = Array.from(selectedNodes).filter(node => node !== startNode);
+    if (!copied.length) return false;
+
+    const left = Math.min(...copied.map(node => node.offsetLeft));
+    const top = Math.min(...copied.map(node => node.offsetTop));
+    const copiedIds = new Set(copied.map(node => node.id));
+    const payload = {
+      version: 1,
+      nodes: copied.map(node => ({
+        type: node.classList.contains("program-node-turn") ? "turn" : "move",
+        x: node.offsetLeft - left,
+        y: node.offsetTop - top,
+        values: Array.from(node.querySelectorAll("input, select, textarea")).map(field => field.value)
+      })),
+      connections: edges.filter(edge => copiedIds.has(edge.from) && copiedIds.has(edge.to))
+        .map(edge => ({ from: copied.findIndex(node => node.id === edge.from), to: copied.findIndex(node => node.id === edge.to) }))
+    };
+
+    const serialized = JSON.stringify(payload);
+    try {
+      localStorage.setItem(nodeClipboardKey, serialized);
+    } catch (error) {
+      console.warn("Не удалось сохранить буфер нод:", error);
+      if (status) status.textContent = "Не удалось сохранить копию нод";
+      return false;
+    }
+
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(serialized).catch(() => {});
+    }
+    if (status) status.textContent = copied.length === 1
+      ? "Нода скопирована"
+      : "Скопировано нод: " + copied.length;
+    return true;
+  }
+
+  function pasteCopiedNodes() {
+    let serialized = null;
+    try {
+      serialized = localStorage.getItem(nodeClipboardKey);
+    } catch (error) {
+      console.warn("Не удалось прочитать буфер нод:", error);
+    }
+    if (!serialized) return false;
+
+    let payload;
+    try {
+      payload = JSON.parse(serialized);
+    } catch {
+      return false;
+    }
+    if (payload?.version !== 1 || !Array.isArray(payload.nodes) || !payload.nodes.length) return false;
+
+    const created = [];
+    const offset = 28 + (clipboardPasteSequence % 8) * 12;
+    clipboardPasteSequence++;
+    const baseX = Math.max(0, Math.min(workspace.offsetWidth - 180,
+      (workspaceViewport?.scrollLeft || 0) / workspaceZoom + 80));
+    const baseY = Math.max(0, Math.min(workspace.offsetHeight - 120,
+      (workspaceViewport?.scrollTop || 0) / workspaceZoom + 80));
+
+    payload.nodes.forEach((saved, index) => {
+      const template = saved.type === "turn" ? turnNode : saved.type === "move" ? moveNode : null;
+      if (!template) return;
+      const node = cloneNode(template, "paste-" + (++quickNodeSequence), 0);
+      node.style.left = Math.max(0, Math.min(workspace.offsetWidth - node.offsetWidth,
+        baseX + (Number(saved.x) || 0) + offset)) + "px";
+      node.style.top = Math.max(0, Math.min(workspace.offsetHeight - node.offsetHeight,
+        baseY + (Number(saved.y) || 0) + offset)) + "px";
+      Array.from(node.querySelectorAll("input, select, textarea")).forEach((field, fieldIndex) => {
+        if (saved.values && saved.values[fieldIndex] !== undefined) {
+          field.value = String(saved.values[fieldIndex]);
+        }
+      });
+      nodes.push(node);
+      nodeById.set(node.id, node);
+      registerDynamicNode(node);
+      created[index] = node;
+    });
+
+    (payload.connections || []).forEach(edge => {
+      const from = created[edge.from];
+      const to = created[edge.to];
+      if (from && to && from !== to) edges.push({ from: from.id, to: to.id });
+    });
+
+    if (!created.some(Boolean)) return false;
+    selectedNodes.clear();
+    created.filter(Boolean).forEach(node => selectedNodes.add(node));
+    renderNodeSelection();
+    draw();
+    save();
+    if (status) status.textContent = created.filter(Boolean).length === 1
+      ? "Нода вставлена"
+      : "Вставлено нод: " + created.filter(Boolean).length;
+    return true;
+  }
+
+  document.addEventListener("keydown", event => {
+    if (event.isComposing || isEditableTarget(event.target)) return;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
+
+    const key = event.key.toLowerCase();
+    if (key === "c" && selectedNodes.size) {
+      event.preventDefault();
+      event.stopPropagation();
+      copySelectedNodes();
+    } else if (key === "v") {
+      if (pasteCopiedNodes()) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }
+  }, true);
+
   function nodeRectInWorkspace(node) {
     return {
       left: node.offsetLeft,
