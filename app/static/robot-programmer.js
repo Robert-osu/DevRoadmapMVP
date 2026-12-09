@@ -123,7 +123,6 @@
       button.style.left = (50 + Math.cos(angle) * radius / diameter * 100) + "%";
       button.style.top = (50 + Math.sin(angle) * radius / diameter * 100) + "%";
       menu.appendChild(button);
-      button.addEventListener("click", () => addQuickNode(option.kind));
     });
 
     const left = Math.max(8, Math.min(workspace.offsetWidth - diameter - 8, point.x - diameter / 2));
@@ -200,9 +199,19 @@
       event.stopPropagation();
     }
 
-    if (quickMenu) return;
-    if (!pointerInsideViewport) return;
+    if (quickMenu || !pointerInsideViewport) return;
     openQuickNodeMenu(lastWorkspacePointer.x, lastWorkspacePointer.y);
+  }, true);
+
+  // Выбор фиксируется только при отпускании пробела: пока клавиша зажата,
+  // курсор свободно перемещается между пунктами кругового меню.
+  document.addEventListener("keyup", event => {
+    if (event.code !== "Space" || !quickMenu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const selectedOption = quickMenuOptions[quickMenuActiveIndex];
+    if (selectedOption) addQuickNode(selectedOption.kind);
+    else closeQuickNodeMenu();
   }, true);
 
   document.addEventListener("keydown", event => {
