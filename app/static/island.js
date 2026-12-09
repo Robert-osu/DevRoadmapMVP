@@ -1211,9 +1211,9 @@
     zoomStepButton.className = "island-zoom-step";
     zoomStepButton.type = "button";
     zoomStepButton.textContent = "Выполнить шаг";
-    zoomStepButton.disabled = true;
+    zoomStepButton.disabled = false;
     zoomStepButton.addEventListener("click", () => {
-      document.getElementById("programmer-run-step")?.click();
+      document.getElementById("programmer-run-once")?.click();
     });
     zoomOverlay.append(closeButton, zoomStepButton);
     document.body.append(zoomOverlay);
