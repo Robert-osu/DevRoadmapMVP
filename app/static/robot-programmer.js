@@ -510,13 +510,28 @@
   const minZoom = 0.4;
   const maxZoom = 1.5;
 
-  function pointFor(element) {
+  function pointFromClient(clientX, clientY) {
+    const svg = visiblePath.ownerSVGElement;
+    const matrix = svg?.getScreenCTM();
+    if (matrix) {
+      const point = svg.createSVGPoint();
+      point.x = clientX;
+      point.y = clientY;
+      const local = point.matrixTransform(matrix.inverse());
+      return { x: local.x, y: local.y };
+    }
+
+    // Запасной расчёт на случай, если браузер ещё не создал SVG-матрицу.
     const area = workspace.getBoundingClientRect();
-    const rect = element.getBoundingClientRect();
     return {
-      x: (rect.left + rect.width / 2 - area.left) / workspaceZoom,
-      y: (rect.top + rect.height / 2 - area.top) / workspaceZoom
+      x: (clientX - area.left) / workspaceZoom,
+      y: (clientY - area.top) / workspaceZoom
     };
+  }
+
+  function pointFor(element) {
+    const rect = element.getBoundingClientRect();
+    return pointFromClient(rect.left + rect.width / 2, rect.top + rect.height / 2);
   }
 
   function portDirection(node, portElement, fallback) {
@@ -1243,14 +1258,13 @@
 
   function startWire(event, sourceNode, reconnect, previousTo) {
     if (event.button !== 0) return;
-    const area = workspace.getBoundingClientRect();
     // Как только начинаем тянуть усик из ноды, сразу убираем её прежний выход.
     // Поэтому у источника никогда не отображается два исходящих соединения.
     edges = edges.filter(item => item.from !== sourceNode.id);
     wireState = {
       from: sourceNode.id,
       pointerId: event.pointerId,
-      pointer: { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom }
+      pointer: pointFromClient(event.clientX, event.clientY)
     };
     // Capture on the stable workspace, not on a port/node that may move
     // underneath the pointer while the connection is being dragged.
@@ -1329,8 +1343,7 @@
       draw();
     }
     if (wireState && wireState.pointerId === event.pointerId) {
-      const area = workspace.getBoundingClientRect();
-      wireState.pointer = { x: (event.clientX - area.left) / workspaceZoom, y: (event.clientY - area.top) / workspaceZoom };
+      wireState.pointer = pointFromClient(event.clientX, event.clientY);
       draw();
     }
   });
