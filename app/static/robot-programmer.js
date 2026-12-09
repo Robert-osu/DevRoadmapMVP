@@ -266,13 +266,15 @@
   function startWire(event, sourceNode, reconnect, previousTo) {
     if (event.button !== 0) return;
     const area = workspace.getBoundingClientRect();
+    // Как только начинаем тянуть усик из ноды, сразу убираем её прежний выход.
+    // Поэтому у источника никогда не отображается два исходящих соединения.
+    edges = edges.filter(item => item.from !== sourceNode.id);
     wireState = {
-      reconnect,
-      previousTo,
       from: sourceNode.id,
       pointerId: event.pointerId,
       pointer: { x: event.clientX - area.left, y: event.clientY - area.top }
     };
+    save();
     draw(wireState.pointer);
     event.preventDefault();
     event.stopPropagation();
@@ -339,8 +341,6 @@
       // Существующие входящие соединения целевой ноды сохраняем.
       edges = edges.filter(item => item.from !== wireState.from);
       edges.push({ from: wireState.from, to: targetNode.id });
-    } else if (wireState.reconnect) {
-      edges = edges.filter(item => !(item.from === wireState.from && item.to === wireState.previousTo));
     }
     wireState = null;
     save();
