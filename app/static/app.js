@@ -1233,7 +1233,7 @@ loadSubjects().then(async () => {
 // Карточки загружаются только при первом открытии их раздела или панели повторения.
 const heroElement = document.querySelector(".hero");
 function updateHeroCompactState(scrollPosition = window.scrollY) {
-  if (heroElement) heroElement.classList.toggle("is-compact", activeView === "programmer" || scrollPosition > 90);
+  if (heroElement) heroElement.classList.toggle("is-compact", scrollPosition > 90);
 }
 window.addEventListener("scroll", () => {
   if (!restoringScroll) updateHeroCompactState();
