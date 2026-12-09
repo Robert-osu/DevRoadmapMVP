@@ -497,7 +497,14 @@
             if (robot.stepsRemaining > 0) {
               startRobotStep();
             } else {
-              robot.switchAnimation("idle");
+              // At the end of a cyclic program, keep walk active when the
+              // first command is also movement. The next frame refills the
+              // queue and starts that move without an idle/reset frame.
+              const continuesWalkAcrossLoop =
+                robot.programLoop &&
+                robot.commandQueue.length === 0 &&
+                robot.programLoopCommands[0]?.type === "move";
+              if (!continuesWalkAcrossLoop) robot.switchAnimation("idle");
             }
           }
         } else {
