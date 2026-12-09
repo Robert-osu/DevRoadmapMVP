@@ -11,14 +11,14 @@
   <link rel="stylesheet" href="/static/styles.css?v=island-orbit-fix-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
   <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
-  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-graph-11">
+  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-graph-12">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
   <script src="/static/app.js?v=font-settings-ui-2" defer></script>
   <script src="/static/spider.js?v=editor-pause-1" defer></script>
   <script src="/static/island.js?v=robots-obj-1" defer></script>
-  <script src="/static/robot-programmer.js?v=robot-graph-11" defer></script>
+  <script src="/static/robot-programmer.js?v=robot-graph-12" defer></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -109,6 +109,11 @@
         <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden><button class="primary-button" id="programmer-run-step" type="button">Выполнить шаг</button></div>
       </div>
       <div class="programmer-workspace-shell">
+        <div class="programmer-zoom-control" id="programmer-zoom-control">
+          <label for="programmer-zoom">Масштаб</label>
+          <input id="programmer-zoom" type="range" min="40" max="150" step="5" value="100" aria-label="Масштаб рабочей области">
+          <output id="programmer-zoom-value" for="programmer-zoom">100%</output>
+        </div>
         <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
         <div class="programmer-viewport" id="programmer-viewport">
         <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство программы робота">
