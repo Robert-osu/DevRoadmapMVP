@@ -782,6 +782,11 @@
     }));
   }
 
+  // При загрузке приложение может восстановить программатор программно,
+  // поэтому ждём событие после снятия .hidden, а не только клик по меню.
+  window.addEventListener("devroadmap:view-changed", event => {
+    if (event.detail?.view === "programmer") centerViewportAfterLayout();
+  });
   document.querySelector('.nav-item[data-view="programmer"]')?.addEventListener("click", centerViewportAfterLayout);
   centerViewportAfterLayout();
 })();
