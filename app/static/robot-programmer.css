@@ -7,6 +7,10 @@
 .programmer-connections path{fill:none;stroke:#8998c9;stroke-width:3;stroke-linecap:round;filter:drop-shadow(0 1px 1px #fff)}
 .program-node{position:absolute;z-index:2;width:220px;min-height:116px;border:1px solid #dce2ee;border-radius:12px;background:#fff;box-shadow:0 8px 22px rgba(38,51,82,.09);user-select:none;touch-action:pan-y}
 .program-node.is-dragging{z-index:4;box-shadow:0 14px 32px rgba(38,51,82,.18);cursor:grabbing}
+.program-node.is-selected{border-color:#667be0;box-shadow:0 0 0 2px rgba(83,105,220,.22),0 8px 22px rgba(38,51,82,.12)}
+.program-node.is-selected .program-node-header{background:#edf0ff}
+.program-node.is-dragging{z-index:5}
+.programmer-selection-box{position:absolute;z-index:20;border:1px solid #667be0;border-radius:4px;background:rgba(83,105,220,.12);pointer-events:none}
 .program-node-header{height:36px;display:flex;align-items:center;gap:8px;padding:0 11px;border-bottom:1px solid #edf0f5;border-radius:11px 11px 0 0;background:#f4f6fb;color:#748099;font-size:var(--font-sm);font-weight:700;cursor:grab;touch-action:none}
 .program-node-icon{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#e7ebff;color:#586bd6;font-size:12px}
 .program-node-menu{margin-left:auto;letter-spacing:2px;color:#a1a9b7}
