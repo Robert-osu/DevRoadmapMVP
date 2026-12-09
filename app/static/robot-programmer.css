@@ -165,12 +165,21 @@ body:has(#programmer-view:not(.hidden)){
 .main:has(#programmer-view:not(.hidden))>.hero{
   display:flex;
 }
+
+/* In the programmer, keep the expanded header in normal document flow.
+   This prevents the sticky banner from overlapping the page heading. */
+.main:has(#programmer-view:not(.hidden))>.hero{
+  position:relative;
+  top:auto;
+  margin-top:0;
+  flex-shrink:0;
+}
 .main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
-  height:calc(100vh - 226px);
+  height:calc(100vh - 260px);
 }
 @media(max-width:700px){
   .main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
-    height:calc(100vh - 256px);
+    height:calc(100vh - 290px);
   }
 }
 
