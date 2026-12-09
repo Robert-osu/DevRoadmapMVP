@@ -160,3 +160,16 @@ body:has(#programmer-view:not(.hidden)){
     height:calc(100vh - 256px);
   }
 }
+
+
+/* Remove the reserved blank part of the compact hero while the programmer is open. */
+@media(min-width:701px){
+  .main:has(#programmer-view:not(.hidden))>.hero{
+    --hero-reserved-height:66px;
+    height:66px;
+    min-height:66px;
+  }
+  .main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+    height:calc(100vh - 112px);
+  }
+}
