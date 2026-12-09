@@ -139,6 +139,7 @@
   const svgNS = "http://www.w3.org/2000/svg";
   const edgePaths = [visiblePath];
   const selectedNodes = new Set();
+  const registeredNodes = new WeakSet();
   let selectionBox = null;
   let selectionState = null;
 
@@ -831,6 +832,8 @@
   }
 
   function registerDynamicNode(node) {
+    if (registeredNodes.has(node)) return;
+    registeredNodes.add(node);
     port(node, "output")?.addEventListener("pointerdown", event => startWire(event, node, false, null));
     port(node, "input")?.addEventListener("pointerdown", event => {
       const edge = edges.find(item => item.to === node.id);
