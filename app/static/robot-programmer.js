@@ -400,33 +400,7 @@
 
   restore();
 
-  function centerNodeGroup() {
-    const bounds = nodes.reduce((box, node) => ({
-      left: Math.min(box.left, node.offsetLeft),
-      top: Math.min(box.top, node.offsetTop),
-      right: Math.max(box.right, node.offsetLeft + node.offsetWidth),
-      bottom: Math.max(box.bottom, node.offsetTop + node.offsetHeight)
-    }), { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity });
-    const shiftX = Math.round(workspace.clientWidth / 2 - (bounds.left + bounds.right) / 2);
-    const shiftY = Math.round(workspace.clientHeight / 2 - (bounds.top + bounds.bottom) / 2);
-    nodes.forEach(node => {
-      node.style.left = (node.offsetLeft + shiftX) + "px";
-      node.style.top = (node.offsetTop + shiftY) + "px";
-    });
-  }
-
-  let nodeGroupCentered = false;
-  function ensureNodeGroupCentered() {
-    if (nodeGroupCentered || workspace.clientWidth <= 0 || workspace.clientHeight <= 0) return;
-    centerNodeGroup();
-    nodeGroupCentered = true;
-    save();
-    draw();
-  }
-
-  // Вкладка программатора изначально скрыта, поэтому центрируем
-  // ноды только после того, как она станет видимой и получит размеры.
-  requestAnimationFrame(ensureNodeGroupCentered);
+  // Ноды не двигаем автоматически: центрируем только обзор редактора.
   draw();
 
   const fullscreenButton = document.getElementById("programmer-fullscreen");
@@ -500,9 +474,7 @@
   }, { passive: false });
 
   requestAnimationFrame(() => {
-    if (!workspaceViewport) return;
-    workspaceViewport.scrollLeft = Math.max(0, (workspace.scrollWidth - workspaceViewport.clientWidth) / 2);
-    workspaceViewport.scrollTop = Math.max(0, (workspace.scrollHeight - workspaceViewport.clientHeight) / 2);
+    centerViewportOnWorkspace();
     draw();
   });
   const minimapNS = "http://www.w3.org/2000/svg";
@@ -584,7 +556,10 @@
     fullscreenButton.setAttribute("aria-label", active ? "Выйти из полноэкранного режима" : "На весь экран");
     fullscreenButton.title = active ? "Выйти из полноэкранного режима" : "На весь экран";
     fullscreenButton.setAttribute("aria-pressed", String(active));
-    requestAnimationFrame(draw);
+    requestAnimationFrame(() => {
+      centerViewportOnWorkspace();
+      draw();
+    });
   }
 
   fullscreenButton?.addEventListener("click", async () => {
@@ -775,14 +750,21 @@
   } else {
     window.addEventListener("resize", () => draw());
   }
+  function centerViewportOnWorkspace() {
+    if (!workspaceViewport || workspaceViewport.clientWidth <= 0 || workspaceViewport.clientHeight <= 0) return;
+    workspaceViewport.scrollLeft = Math.max(0, (workspace.scrollWidth - workspaceViewport.clientWidth) / 2);
+    workspaceViewport.scrollTop = Math.max(0, (workspace.scrollHeight - workspaceViewport.clientHeight) / 2);
+    renderMinimap();
+  }
+
   document.querySelector('.nav-item[data-view="programmer"]')?.addEventListener("click", () => {
     requestAnimationFrame(() => {
-      ensureNodeGroupCentered();
+      centerViewportOnWorkspace();
       draw();
     });
   });
   requestAnimationFrame(() => {
-    ensureNodeGroupCentered();
+    centerViewportOnWorkspace();
     draw();
   });
 })();
