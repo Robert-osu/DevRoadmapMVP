@@ -8,10 +8,12 @@
   const startNode = document.getElementById("program-node-start");
   const moveNode = document.getElementById("program-node-move");
   const turnNode = document.getElementById("program-node-turn");
-  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode) return;
+  const emptyNode = document.getElementById("program-node-empty");
+  if (!workspace || !visiblePath || !previewPath || !startNode || !moveNode || !turnNode || !emptyNode) return;
 
   function cloneNode(source, suffix, left) {
     const clone = source.cloneNode(true);
+    clone.hidden = false;
     clone.id = source.id + "-" + suffix;
     clone.querySelectorAll("[id]").forEach(field => {
       field.id = field.id.replace(source.id, clone.id);
@@ -74,26 +76,33 @@
     turning.innerHTML = '<span class="programmer-pie-icon">↻</span><span>Поворот</span>';
     turning.setAttribute("aria-label", "Добавить ноду поворота");
 
+    const empty = document.createElement("button");
+    empty.type = "button";
+    empty.className = "programmer-pie-option is-empty";
+    empty.innerHTML = '<span class="programmer-pie-icon">◇</span><span>Пустая</span>';
+    empty.setAttribute("aria-label", "Добавить пустую ноду");
+
     const optionWidth = 140;
     const gap = 16;
-    const groupWidth = optionWidth * 2 + gap;
+    const groupWidth = optionWidth * 3 + gap * 2;
     const left = Math.max(8, Math.min(workspace.offsetWidth - groupWidth - 8, point.x - groupWidth / 2));
     const top = Math.max(8, Math.min(workspace.offsetHeight - 56, point.y - 28));
     menu.style.left = left + "px";
     menu.style.top = top + "px";
-    menu.append(movement, turning);
+    menu.append(movement, turning, empty);
     workspace.appendChild(menu);
     quickMenu = menu;
 
     movement.addEventListener("click", () => addQuickNode("move"));
     turning.addEventListener("click", () => addQuickNode("turn"));
+    empty.addEventListener("click", () => addQuickNode("empty"));
   }
 
   function addQuickNode(kind) {
     if (!quickMenu || !quickMenuPosition) return;
     const point = { ...quickMenuPosition };
     closeQuickNodeMenu();
-    const source = kind === "move" ? moveNode : turnNode;
+    const source = kind === "move" ? moveNode : kind === "turn" ? turnNode : emptyNode;
     const node = cloneNode(source, "quick-" + (++quickNodeSequence), 0);
     node.style.left = Math.max(0, Math.min(workspace.offsetWidth - node.offsetWidth, point.x - node.offsetWidth / 2)) + "px";
     node.style.top = Math.max(0, Math.min(workspace.offsetHeight - node.offsetHeight, point.y - node.offsetHeight / 2)) + "px";
@@ -149,6 +158,7 @@
 
     if (option?.classList.contains("is-move")) addQuickNode("move");
     else if (option?.classList.contains("is-turn")) addQuickNode("turn");
+    else if (option?.classList.contains("is-empty")) addQuickNode("empty");
     else closeQuickNodeMenu();
   }, true);
   document.addEventListener("keydown", event => {
@@ -230,7 +240,7 @@
     const payload = {
       version: 1,
       nodes: copied.map(node => ({
-        type: node.classList.contains("program-node-turn") ? "turn" : "move",
+        type: node.classList.contains("program-node-turn") ? "turn" : node.classList.contains("program-node-empty") ? "empty" : "move",
         x: node.offsetLeft - left,
         y: node.offsetTop - top,
         values: Array.from(node.querySelectorAll("input, select, textarea")).map(field => field.value)
@@ -283,7 +293,7 @@
       (workspaceViewport?.scrollTop || 0) / workspaceZoom + 80));
 
     payload.nodes.forEach((saved, index) => {
-      const template = saved.type === "turn" ? turnNode : saved.type === "move" ? moveNode : null;
+      const template = saved.type === "turn" ? turnNode : saved.type === "move" ? moveNode : saved.type === "empty" ? emptyNode : null;
       if (!template) return;
       const node = cloneNode(template, "quick-" + (++quickNodeSequence), 0);
       node.style.left = Math.max(0, Math.min(workspace.offsetWidth - node.offsetWidth,
@@ -606,7 +616,8 @@
     data.nodes.forEach(saved => {
       if (!saved || typeof saved.id !== "string" || nodeById.has(saved.id)) return;
       const template = saved.id.startsWith(moveNode.id + "-quick-") ? moveNode :
-        saved.id.startsWith(turnNode.id + "-quick-") ? turnNode : null;
+        saved.id.startsWith(turnNode.id + "-quick-") ? turnNode :
+        saved.id.startsWith(emptyNode.id + "-quick-") ? emptyNode : null;
       if (!template) return;
       const suffix = saved.id.slice(template.id.length + 1);
       const dynamicNode = cloneNode(template, suffix, 0);
