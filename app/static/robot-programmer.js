@@ -408,7 +408,18 @@
     });
   }
 
-  centerNodeGroup();
+  let nodeGroupCentered = false;
+  function ensureNodeGroupCentered() {
+    if (nodeGroupCentered || workspace.clientWidth <= 0 || workspace.clientHeight <= 0) return;
+    centerNodeGroup();
+    nodeGroupCentered = true;
+    save();
+    draw();
+  }
+
+  // Вкладка программатора изначально скрыта, поэтому центрируем
+  // ноды только после того, как она станет видимой и получит размеры.
+  requestAnimationFrame(ensureNodeGroupCentered);
   draw();
 
   const fullscreenButton = document.getElementById("programmer-fullscreen");
@@ -725,6 +736,14 @@
   } else {
     window.addEventListener("resize", () => draw());
   }
-  document.querySelector('.nav-item[data-view="programmer"]')?.addEventListener("click", () => requestAnimationFrame(draw));
-  requestAnimationFrame(draw);
+  document.querySelector('.nav-item[data-view="programmer"]')?.addEventListener("click", () => {
+    requestAnimationFrame(() => {
+      ensureNodeGroupCentered();
+      draw();
+    });
+  });
+  requestAnimationFrame(() => {
+    ensureNodeGroupCentered();
+    draw();
+  });
 })();
