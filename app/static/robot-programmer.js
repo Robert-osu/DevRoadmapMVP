@@ -57,7 +57,44 @@
     return { x: rect.left + rect.width / 2 - area.left, y: rect.top + rect.height / 2 - area.top };
   }
 
-  function curve(a, b) {
+  function curve(a, b, sourceNode, targetNode) {
+    const left = Math.min(a.x, b.x);
+    const right = Math.max(a.x, b.x);
+    const top = Math.min(a.y, b.y);
+    const bottom = Math.max(a.y, b.y);
+    const obstacles = nodes.filter(node => node !== sourceNode && node !== targetNode).map(node => {
+      const rect = node.getBoundingClientRect();
+      const area = workspace.getBoundingClientRect();
+      return {
+        left: rect.left - area.left,
+        right: rect.right - area.left,
+        top: rect.top - area.top,
+        bottom: rect.bottom - area.top
+      };
+    }).filter(rect =>
+      rect.right > left + 8 && rect.left < right - 8 &&
+      rect.bottom > top - 12 && rect.top < bottom + 12
+    );
+
+    // Если линия пересекает другую ноду, проводим её отдельным коридором над нодами.
+    if (obstacles.length) {
+      const lane = Math.max(12, Math.min(...obstacles.map(rect => rect.top)) - 24);
+      const direction = b.x >= a.x ? 1 : -1;
+      const startX = a.x + direction * 22;
+      const endX = b.x - direction * 22;
+      const radius = Math.min(18, Math.abs(endX - startX) / 3);
+      return [
+        "M", a.x, a.y,
+        "L", startX, a.y,
+        "Q", startX + direction * radius, a.y, startX + direction * radius, a.y + (lane - a.y) * 0.35,
+        "Q", startX + direction * radius, lane, startX + direction * radius * 2, lane,
+        "L", endX - direction * radius * 2, lane,
+        "Q", endX - direction * radius, lane, endX - direction * radius, lane + (b.y - lane) * 0.35,
+        "Q", endX - direction * radius, b.y, endX, b.y,
+        "L", b.x, b.y
+      ].join(" ");
+    }
+
     const bend = Math.max(48, Math.abs(b.x - a.x) * 0.42);
     return "M " + a.x + " " + a.y + " C " + (a.x + bend) + " " + a.y + ", " + (b.x - bend) + " " + b.y + ", " + b.x + " " + b.y;
   }
@@ -76,7 +113,7 @@
       }
       const from = nodes.find(node => node.id === edge.from);
       const to = nodes.find(node => node.id === edge.to);
-      path.setAttribute("d", from && to ? curve(pointFor(port(from, "output")), pointFor(port(to, "input"))) : "");
+      path.setAttribute("d", from && to ? curve(pointFor(port(from, "output")), pointFor(port(to, "input")), from, to) : "");
     });
     if (hitPath) hitPath.setAttribute("d", edges[0] ? edgePaths[0].getAttribute("d") : "");
 
