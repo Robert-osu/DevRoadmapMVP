@@ -416,6 +416,39 @@
   workspaceViewport = document.getElementById("programmer-viewport");
   minimap = document.getElementById("programmer-minimap");
   minimapSvg = document.getElementById("programmer-minimap-svg");
+
+  // Панорамирование рабочей области правой кнопкой мыши.
+  let panState = null;
+  workspaceViewport?.addEventListener("contextmenu", event => event.preventDefault());
+  workspaceViewport?.addEventListener("pointerdown", event => {
+    if (event.button !== 2 || event.target.closest("#programmer-minimap")) return;
+    panState = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      scrollLeft: workspaceViewport.scrollLeft,
+      scrollTop: workspaceViewport.scrollTop
+    };
+    workspaceViewport.setPointerCapture(event.pointerId);
+    workspaceViewport.classList.add("is-panning");
+    event.preventDefault();
+  });
+  workspaceViewport?.addEventListener("pointermove", event => {
+    if (!panState || panState.pointerId !== event.pointerId) return;
+    workspaceViewport.scrollLeft = panState.scrollLeft - (event.clientX - panState.startX);
+    workspaceViewport.scrollTop = panState.scrollTop - (event.clientY - panState.startY);
+    renderMinimap();
+    event.preventDefault();
+  });
+  const stopPan = event => {
+    if (!panState || panState.pointerId !== event.pointerId) return;
+    panState = null;
+    workspaceViewport.classList.remove("is-panning");
+  };
+  workspaceViewport?.addEventListener("pointerup", stopPan);
+  workspaceViewport?.addEventListener("pointercancel", stopPan);
+  workspaceViewport?.addEventListener("wheel", event => event.preventDefault(), { passive: false });
+
   requestAnimationFrame(() => {
     if (!workspaceViewport) return;
     workspaceViewport.scrollLeft = Math.max(0, (workspace.scrollWidth - workspaceViewport.clientWidth) / 2);
