@@ -111,3 +111,38 @@
 .programmer-pie-option.is-move .programmer-pie-icon{background:#dff2e7;color:#28845a}
 .programmer-pie-option.is-turn .programmer-pie-icon{background:#fff0dd;color:#b87527}
 .programmer-pie-icon{display:grid;place-items:center;width:27px;height:27px;border-radius:8px;font-size:16px}
+
+
+/* Keep the programmer inside the browser viewport without page scrolling. */
+body:has(#programmer-view:not(.hidden)){
+  height:100vh;
+  min-height:0;
+  overflow:hidden;
+}
+.main:has(#programmer-view:not(.hidden)){
+  height:100vh;
+  min-height:0;
+  overflow:hidden;
+  padding-top:20px;
+  padding-bottom:20px;
+}
+.main:has(#programmer-view:not(.hidden))>.hero{
+  display:none;
+}
+.main:has(#programmer-view:not(.hidden))>#programmer-view{
+  margin-top:0;
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+  height:calc(100vh - 160px);
+}
+.main:has(#programmer-view:not(.hidden)) .programmer-viewport{
+  height:100%;
+}
+@media(max-width:700px){
+  .main:has(#programmer-view:not(.hidden)){
+    padding:14px 13px;
+  }
+  .main:has(#programmer-view:not(.hidden)) .programmer-workspace-shell{
+    height:calc(100vh - 190px);
+  }
+}
