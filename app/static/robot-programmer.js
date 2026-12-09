@@ -628,6 +628,10 @@
       visiblePath.parentNode.insertBefore(path, previewPath);
       edgePaths.push(path);
     }
+    // Удаляем SVG-пути соединений, которые больше не соответствуют рёбрам.
+    while (edgePaths.length > edges.length) {
+      edgePaths.pop()?.remove();
+    }
     edgePaths.forEach((path, index) => {
       const edge = edges[index];
       if (!edge) {
@@ -935,6 +939,10 @@
   centerViewportAfterLayout();
   const minimapNS = "http://www.w3.org/2000/svg";
   let minimapDragging = false;
+  let minimapBackground = null;
+  let minimapViewport = null;
+  const minimapEdgePaths = [];
+  const minimapNodeRects = [];
 
   function renderMinimap() {
     if (!minimapSvg || !workspaceViewport) return;
@@ -945,44 +953,66 @@
     const contentHeight = Math.max(1, workspace.offsetHeight);
     const scaleX = mapWidth / contentWidth;
     const scaleY = mapHeight / contentHeight;
-    minimapSvg.replaceChildren();
 
-    const background = document.createElementNS(minimapNS, "rect");
-    background.setAttribute("width", mapWidth);
-    background.setAttribute("height", mapHeight);
-    background.setAttribute("rx", "7");
-    background.setAttribute("class", "programmer-minimap-bg");
-    minimapSvg.appendChild(background);
+    // Постоянные SVG-элементы переиспользуются: обновляем атрибуты вместо
+    // полного удаления и повторного создания DOM при каждом движении.
+    if (!minimapBackground) {
+      minimapBackground = document.createElementNS(minimapNS, "rect");
+      minimapBackground.setAttribute("width", mapWidth);
+      minimapBackground.setAttribute("height", mapHeight);
+      minimapBackground.setAttribute("rx", "7");
+      minimapBackground.setAttribute("class", "programmer-minimap-bg");
+      minimapSvg.appendChild(minimapBackground);
+    }
 
-    edges.forEach(edge => {
+    while (minimapEdgePaths.length < edges.length) {
+      const line = document.createElementNS(minimapNS, "path");
+      line.setAttribute("class", "programmer-minimap-edge");
+      minimapSvg.insertBefore(line, minimapViewport);
+      minimapEdgePaths.push(line);
+    }
+    while (minimapEdgePaths.length > edges.length) {
+      minimapEdgePaths.pop()?.remove();
+    }
+    edges.forEach((edge, index) => {
       const from = nodeById.get(edge.from);
       const to = nodeById.get(edge.to);
-      if (!from || !to) return;
-      const line = document.createElementNS(minimapNS, "path");
+      const line = minimapEdgePaths[index];
+      if (!from || !to) {
+        line.setAttribute("d", "");
+        return;
+      }
       line.setAttribute("d", `M ${(from.offsetLeft + from.offsetWidth / 2) * scaleX} ${(from.offsetTop + from.offsetHeight / 2) * scaleY} L ${(to.offsetLeft + to.offsetWidth / 2) * scaleX} ${(to.offsetTop + to.offsetHeight / 2) * scaleY}`);
-      line.setAttribute("class", "programmer-minimap-edge");
-      minimapSvg.appendChild(line);
     });
 
-    nodes.forEach(node => {
+    while (minimapNodeRects.length < nodes.length) {
       const rect = document.createElementNS(minimapNS, "rect");
+      rect.setAttribute("rx", "2");
+      minimapSvg.insertBefore(rect, minimapViewport);
+      minimapNodeRects.push(rect);
+    }
+    while (minimapNodeRects.length > nodes.length) {
+      minimapNodeRects.pop()?.remove();
+    }
+    nodes.forEach((node, index) => {
+      const rect = minimapNodeRects[index];
       rect.setAttribute("x", node.offsetLeft * scaleX);
       rect.setAttribute("y", node.offsetTop * scaleY);
       rect.setAttribute("width", Math.max(3, node.offsetWidth * scaleX));
       rect.setAttribute("height", Math.max(3, node.offsetHeight * scaleY));
-      rect.setAttribute("rx", "2");
       rect.setAttribute("class", "programmer-minimap-node" + (node === startNode ? " is-start" : ""));
-      minimapSvg.appendChild(rect);
     });
 
-    const visible = document.createElementNS(minimapNS, "rect");
+    if (!minimapViewport) {
+      minimapViewport = document.createElementNS(minimapNS, "rect");
+      minimapViewport.setAttribute("class", "programmer-minimap-viewport");
+      minimapSvg.appendChild(minimapViewport);
+    }
     // scrollLeft/clientWidth измеряются в экранных пикселях с учётом zoom.
-    visible.setAttribute("x", (workspaceViewport.scrollLeft / workspaceZoom) * scaleX);
-    visible.setAttribute("y", (workspaceViewport.scrollTop / workspaceZoom) * scaleY);
-    visible.setAttribute("width", Math.min(mapWidth, (workspaceViewport.clientWidth / workspaceZoom) * scaleX));
-    visible.setAttribute("height", Math.min(mapHeight, (workspaceViewport.clientHeight / workspaceZoom) * scaleY));
-    visible.setAttribute("class", "programmer-minimap-viewport");
-    minimapSvg.appendChild(visible);
+    minimapViewport.setAttribute("x", (workspaceViewport.scrollLeft / workspaceZoom) * scaleX);
+    minimapViewport.setAttribute("y", (workspaceViewport.scrollTop / workspaceZoom) * scaleY);
+    minimapViewport.setAttribute("width", Math.min(mapWidth, (workspaceViewport.clientWidth / workspaceZoom) * scaleX));
+    minimapViewport.setAttribute("height", Math.min(mapHeight, (workspaceViewport.clientHeight / workspaceZoom) * scaleY));
   }
 
   function moveViewportFromMinimap(event) {
