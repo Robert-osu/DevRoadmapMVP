@@ -115,22 +115,42 @@
     if (event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
     const target = event.target;
     const focusedFullscreenButton = target instanceof HTMLElement && target.id === "programmer-fullscreen";
-    if (target instanceof HTMLElement &&
-        (target.isContentEditable || target.matches("input, textarea, select, button") && !focusedFullscreenButton)) return;
+    const editable = target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea, select"));
+    if (editable) return;
 
-    // После клика по полноэкранной кнопке фокус остаётся на ней.
-    // Не позволяем Space повторно активировать её и закрыть редактор.
-    if (focusedFullscreenButton) event.preventDefault();
+    const pointerInsideViewport = workspaceViewport && lastWorkspacePointer && (() => {
+      const rect = workspaceViewport.getBoundingClientRect();
+      return lastWorkspacePointer.x >= rect.left && lastWorkspacePointer.x <= rect.right &&
+        lastWorkspacePointer.y >= rect.top && lastWorkspacePointer.y <= rect.bottom;
+    })();
 
-    if (!workspaceViewport || !lastWorkspacePointer) return;
-    const viewportRect = workspaceViewport.getBoundingClientRect();
-    if (lastWorkspacePointer.x < viewportRect.left || lastWorkspacePointer.x > viewportRect.right ||
-        lastWorkspacePointer.y < viewportRect.top || lastWorkspacePointer.y > viewportRect.bottom) return;
+    // Пока используется Space в редакторе, браузер не должен прокручивать страницу
+    // или активировать сфокусированную кнопку.
+    if (quickMenu || pointerInsideViewport || focusedFullscreenButton) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
 
+    if (quickMenu) return;
+    if (!pointerInsideViewport) return;
+    openQuickNodeMenu(lastWorkspacePointer.x, lastWorkspacePointer.y);
+  }, true);
+
+  document.addEventListener("keyup", event => {
+    if (event.code !== "Space" || !quickMenu) return;
     event.preventDefault();
-    if (quickMenu) closeQuickNodeMenu();
-    else openQuickNodeMenu(lastWorkspacePointer.x, lastWorkspacePointer.y);
-  });
+    event.stopPropagation();
+
+    const hovered = lastWorkspacePointer
+      ? document.elementFromPoint(lastWorkspacePointer.x, lastWorkspacePointer.y)
+      : null;
+    const option = hovered instanceof Element ? hovered.closest(".programmer-pie-option") : null;
+
+    if (option?.classList.contains("is-move")) addQuickNode("move");
+    else if (option?.classList.contains("is-turn")) addQuickNode("turn");
+    else closeQuickNodeMenu();
+  }, true);
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && quickMenu) closeQuickNodeMenu();
   });
