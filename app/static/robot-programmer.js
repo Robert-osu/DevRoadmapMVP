@@ -318,7 +318,7 @@
     const active = document.fullscreenElement === workspaceShell;
     if (!fullscreenButton) return;
     fullscreenButton.innerHTML = active
-      ? '<span aria-hidden="true">×</span>'
+      ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>'
       : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>';
     fullscreenButton.setAttribute("aria-label", active ? "Выйти из полноэкранного режима" : "На весь экран");
     fullscreenButton.title = active ? "Выйти из полноэкранного режима" : "На весь экран";
