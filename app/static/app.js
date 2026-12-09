@@ -270,7 +270,8 @@ function triggerHeroMosaicWave(originCell = null) {
 if (heroMosaic) {
   heroMosaic.addEventListener("click", event => {
     const cell = event.target.closest(".mosaic-cell");
-    triggerHeroMosaicWave(cell && heroMosaic.contains(cell) ? cell : null);
+    if (!cell || !heroMosaic.contains(cell)) return;
+    triggerHeroMosaicWave(cell);
   });
   heroMosaic.addEventListener("keydown", event => {
     if (event.key === "Enter" || event.key === " ") {
