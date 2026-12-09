@@ -1098,9 +1098,16 @@
         target: { x: 0, z: 0 },
         switchAnimation(name) {
           const next = this.actions[name] || this.actions.idle;
-          if (!next || this.activeAction === next) return;
+          if (!next) return;
+          // A movement clip must keep looping across cell boundaries.
+          if (name === "walk") {
+            next.setLoop(THREE.LoopRepeat, Infinity);
+            next.clampWhenFinished = false;
+          }
+          // Keep an already-running action alive; only restart it if it really stopped.
+          if (this.activeAction === next && next.isRunning()) return;
           next.reset().fadeIn(.3).play();
-          if (this.activeAction) this.activeAction.fadeOut(.3);
+          if (this.activeAction && this.activeAction !== next) this.activeAction.fadeOut(.3);
           this.activeAction = next;
         }
       };
