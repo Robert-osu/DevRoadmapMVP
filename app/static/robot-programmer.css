@@ -35,6 +35,17 @@
 
 .programmer-connections #programmer-connection-hit{fill:none;stroke:transparent;stroke-width:18;stroke-linecap:round;pointer-events:stroke;cursor:grab}
 .program-node-port{cursor:crosshair;touch-action:none}
+.program-node-port::before{
+  content:"";
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  transform:translate(-50%,-50%);
+  background:transparent;
+}
 .programmer-controls .secondary-button{white-space:nowrap}
 
 .program-node-turn .program-node-icon{background:#fff0dd;color:#b87527}
