@@ -95,3 +95,11 @@
 .programmer-viewport::-webkit-scrollbar{display:none;width:0;height:0}
 .programmer-viewport.is-panning{cursor:grabbing;user-select:none}
 .programmer-viewport.is-panning *{cursor:grabbing!important;user-select:none!important}
+
+
+/* Фиксированный контрол масштаба в левом верхнем углу редактора */
+.programmer-zoom-control{position:absolute;top:14px;left:14px;z-index:11;display:flex;align-items:center;gap:9px;padding:9px 12px;border:1px solid #dfe5f1;border-radius:11px;background:rgba(255,255,255,.96);box-shadow:0 3px 12px rgba(28,36,48,.12);color:#536078;font-size:12px;font-weight:700}
+.programmer-zoom-control input{width:112px;margin:0;accent-color:#5369dc;cursor:pointer}
+.programmer-zoom-control output{min-width:38px;text-align:right;color:#5369dc;font-variant-numeric:tabular-nums}
+.programmer-workspace-shell:fullscreen .programmer-zoom-control{top:16px;left:16px}
+@media(max-width:700px){.programmer-zoom-control{top:10px;left:10px;gap:6px;padding:7px 9px}.programmer-zoom-control input{width:76px}}
