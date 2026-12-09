@@ -76,6 +76,25 @@
 
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
+  function notifyProgramLoopState(running, reason = "") {
+    window.dispatchEvent(new CustomEvent("devroadmap:program-loop-state", {
+      detail: { running, reason }
+    }));
+  }
+
+  function haltProgramLoop(reason = "stopped") {
+    if (!robot) return false;
+    const wasRunning = robot.programLoop;
+    robot.programLoop = false;
+    robot.programLoopCommands = [];
+    robot.commandQueue.length = 0;
+    // Доводим текущий шаг/поворот до безопасного завершения, но не начинаем следующий.
+    if (robot.walking) robot.stepsRemaining = 1;
+    else if (!robot.turning) robot.stepsRemaining = 0;
+    if (wasRunning) notifyProgramLoopState(false, reason);
+    return wasRunning;
+  }
+
   function startRobotStep() {
     if (!robot) return false;
     const dx = Math.round(Math.sin(robot.root.rotation.y));
@@ -86,6 +105,7 @@
 
     // Water is a solid obstacle for the robot, not a fall trigger.
     if (robotWaterCells.has(nextKey) || robotHiveCells.has(nextKey) || robotFenceCells.has(nextKey) || robotTreeCells.has(nextKey)) {
+      haltProgramLoop("blocked");
       robot.stepsRemaining = 0;
       robot.walking = false;
       robot.moveSpeed = 0;
@@ -423,6 +443,9 @@
         zoomStepButton.textContent = robot.falling ? "Робот падает…" : robot.walking ? "Шаг выполняется…" : "Сделать шаг";
       }
       if (robot.mixer && !reducedMotion.matches) robot.mixer.update(dt);
+      if (robot.programLoop && !robot.walking && !robot.falling && !robot.turning && !robot.commandQueue.length) {
+        robot.commandQueue = robot.programLoopCommands.map(command => ({ ...command }));
+      }
       if (!robot.walking && !robot.falling && !robot.turning && robot.commandQueue.length) {
         const command = robot.commandQueue.shift();
         if (command.type === "move") {
@@ -457,6 +480,7 @@
           if (robot.target.fall) {
             robot.stepsRemaining = 0;
             robot.commandQueue.length = 0;
+            haltProgramLoop("fall");
             robot.falling = true;
             robot.fallVelocity = 0;
             robot.fallTime = 0;
@@ -1069,7 +1093,8 @@
         random: makeRandom(9041),
         gridX: 0, gridZ: 0, path: [], falling: false, fallVelocity: 0,
         fallTime: 0, fallDirection: { x: 0, z: 0 }, stepsRemaining: 0,
-        commandQueue: [], turning: false, turnElapsed: 0, turnStartRotation: 0, turnDelta: 0,
+        commandQueue: [], programLoop: false, programLoopCommands: [],
+        turning: false, turnElapsed: 0, turnStartRotation: 0, turnDelta: 0,
         target: { x: 0, z: 0 },
         switchAnimation(name) {
           const next = this.actions[name] || this.actions.idle;
@@ -1090,6 +1115,23 @@
             (command.type === "turn" && (command.direction === "left" || command.direction === "right")))
           ).map(command => ({ ...command }));
           return robot.commandQueue.length > 0;
+        },
+        startProgramLoop(commands = []) {
+          if (!robot || robot.programLoop || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
+          if (!Array.isArray(commands) || !commands.length) return false;
+          const validCommands = commands.filter(command =>
+            command && ((command.type === "move" && Number.isFinite(Number(command.count))) ||
+            (command.type === "turn" && (command.direction === "left" || command.direction === "right")))
+          ).map(command => ({ ...command }));
+          if (!validCommands.length) return false;
+          robot.programLoopCommands = validCommands;
+          robot.programLoop = true;
+          robot.commandQueue = validCommands.map(command => ({ ...command }));
+          notifyProgramLoopState(true);
+          return true;
+        },
+        stopProgramLoop() {
+          return haltProgramLoop("stopped");
         },
         runSteps(count = 1) {
           if (!robot || robot.walking || robot.falling || robot.turning || robot.commandQueue.length) return false;
