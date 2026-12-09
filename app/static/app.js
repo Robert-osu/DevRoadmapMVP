@@ -7,7 +7,7 @@ const state = {
 };
 const $ = (id) => document.getElementById(id);
 const UI_STATE_KEY = "devroadmap-ui-state";
-const validViews = ["roadmap", "progress", "cards"];
+const validViews = ["roadmap", "progress", "cards", "programmer", "settings"];
 let savedUiState = {view:"roadmap", stage:"all", scroll:{}};
 let activeView = "roadmap";
 let flashcardsLoadPromise = null;
@@ -32,7 +32,9 @@ function saveUiState() {
 const scrollAnchorSelectors = {
   roadmap: ".topic-card",
   progress: ".progress-row",
-  cards: ".collection-card, .flashcard-manager-item"
+  cards: ".collection-card, .flashcard-manager-item",
+  settings: null,
+  programmer: null
 };
 function getScrollAnchor(view) {
   const selector = scrollAnchorSelectors[view];
@@ -108,12 +110,14 @@ function restoreViewScroll(view = activeView) {
 function activateView(view, restoreScroll = true) {
   if (!validViews.includes(view)) view = "roadmap";
   activeView = view;
+  updateHeroCompactState();
   document.querySelectorAll(".nav-item[data-view]").forEach(button => {
     const active = button.dataset.view === view;
     button.classList.toggle("active", active);
     button.setAttribute("aria-pressed", String(active));
   });
   validViews.forEach(name => $(name + "-view").classList.toggle("hidden", name !== view));
+  window.dispatchEvent(new CustomEvent("devroadmap:view-changed", { detail: { view } }));
   if (view === "cards") {
     renderFlashcardManager();
     ensureFlashcardsLoaded().catch(() => {});
@@ -266,7 +270,8 @@ function triggerHeroMosaicWave(originCell = null) {
 if (heroMosaic) {
   heroMosaic.addEventListener("click", event => {
     const cell = event.target.closest(".mosaic-cell");
-    triggerHeroMosaicWave(cell && heroMosaic.contains(cell) ? cell : null);
+    if (!cell || !heroMosaic.contains(cell)) return;
+    triggerHeroMosaicWave(cell);
   });
   heroMosaic.addEventListener("keydown", event => {
     if (event.key === "Enter" || event.key === " ") {
@@ -274,9 +279,17 @@ if (heroMosaic) {
       triggerHeroMosaicWave();
     }
   });
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    mosaicWaveTimer = setInterval(() => triggerHeroMosaicWave(), 8500);
+  function startMosaicWaveTimer() {
+    if (mosaicWaveTimer !== null || document.hidden ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    mosaicWaveTimer = window.setInterval(() => triggerHeroMosaicWave(), 8500);
   }
+  function stopMosaicWaveTimer() {
+    if (mosaicWaveTimer === null) return;
+    window.clearInterval(mosaicWaveTimer);
+    mosaicWaveTimer = null;
+  }
+  startMosaicWaveTimer();
 }
 function renderProgress(progress) {
   $("progress-details").setAttribute("aria-busy", "false");
@@ -398,6 +411,64 @@ async function loadSubjects() {
   select.value = state.subjectId;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
 }
+const FONT_SETTINGS_KEY = "devroadmap-font-settings";
+const FONT_STACKS = {
+  mixed: '"Comic Cards", monospace',
+  true: '"Comic True Mono", monospace',
+  system: 'system-ui, sans-serif'
+};
+function readFontSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FONT_SETTINGS_KEY) || "{}");
+    return {
+      interface: ["mixed", "true", "system"].includes(saved.interface) ? saved.interface : "mixed",
+      cards: ["mixed", "true", "system"].includes(saved.cards) ? saved.cards : "mixed",
+      scale: Number.isFinite(Number(saved.scale)) && Number(saved.scale) >= 80 && Number(saved.scale) <= 150
+        ? Math.round(Number(saved.scale) / 5) * 5
+        : 100
+    };
+  } catch (_) {
+    return {interface: "mixed", cards: "mixed", scale: 100};
+  }
+}
+function applyFontSettings(settings, persist = false) {
+  const root = document.documentElement;
+  const interfaceStack = FONT_STACKS[settings.interface] || FONT_STACKS.mixed;
+  const cardsStack = FONT_STACKS[settings.cards] || FONT_STACKS.mixed;
+  root.style.setProperty("--font-main", interfaceStack);
+  root.style.setProperty("--font-headings", interfaceStack);
+  root.style.setProperty("--font-review-card", cardsStack);
+  root.style.setProperty("--font-card-list", cardsStack);
+  const scale = Number.isFinite(Number(settings.scale)) ? Math.min(150, Math.max(80, Number(settings.scale))) : 100;
+  root.style.setProperty("--ui-font-scale", String(scale / 100));
+  $("interface-font-select").value = settings.interface;
+  $("cards-font-select").value = settings.cards;
+  $("font-scale-range").value = String(scale);
+  $("font-scale-value").value = scale + "%";
+  if (persist) {
+    try {
+      localStorage.setItem(FONT_SETTINGS_KEY, JSON.stringify(settings));
+      $("font-settings-status").textContent = "Сохранено на этом устройстве.";
+    } catch (_) {
+      $("font-settings-status").textContent = "Браузер не разрешил сохранить настройки.";
+    }
+  }
+}
+let fontSettings = readFontSettings();
+applyFontSettings(fontSettings);
+$("interface-font-select").addEventListener("change", event => {
+  fontSettings.interface = event.target.value;
+  applyFontSettings(fontSettings, true);
+});
+$("cards-font-select").addEventListener("change", event => {
+  fontSettings.cards = event.target.value;
+  applyFontSettings(fontSettings, true);
+});
+$("font-scale-range").addEventListener("input", event => {
+  fontSettings.scale = Number(event.target.value);
+  applyFontSettings(fontSettings, true);
+});
+
 document.querySelectorAll(".nav-item[data-view]").forEach(button => button.addEventListener("click", () => {
   saveCurrentScroll();
   activateView(button.dataset.view);
@@ -1198,14 +1269,21 @@ window.addEventListener("pagehide", () => {
   if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
   saveCurrentScroll();
 });
- document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") {
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
     if (scrollSaveTimer !== null) window.clearTimeout(scrollSaveTimer);
     saveCurrentScroll();
+    stopMosaicWaveTimer();
+    stopFlashcardClock();
+  } else {
+    startMosaicWaveTimer();
+    startFlashcardClock();
+    updateFlashcardClock();
   }
 });
-// Фоновая проверка расписания работает только после первой загрузки колоды.
-window.setInterval(() => {
+// Таймер расписания работает только пока вкладка видима.
+let flashcardClockTimer = null;
+function updateFlashcardClock() {
   if (!state.flashcardsLoaded || state.currentCard || !state.flashcards.length) return;
   const nextDue = Math.min(...state.flashcards
     .map(card => new Date(card.next_due).getTime())
@@ -1218,4 +1296,14 @@ window.setInterval(() => {
     return;
   }
   $("review-question").textContent = formatTimeUntilNextCard();
-}, 1000);
+}
+function startFlashcardClock() {
+  if (flashcardClockTimer !== null || document.hidden) return;
+  flashcardClockTimer = window.setInterval(updateFlashcardClock, 1000);
+}
+function stopFlashcardClock() {
+  if (flashcardClockTimer === null) return;
+  window.clearInterval(flashcardClockTimer);
+  flashcardClockTimer = null;
+}
+startFlashcardClock();

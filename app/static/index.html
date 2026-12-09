@@ -7,10 +7,18 @@
   <meta name="theme-color" content="#111b54">
   <link rel="icon" type="image/png" href="/static/icon.png?v=app-icon-1">
   <link rel="apple-touch-icon" href="/static/icon.png?v=app-icon-1">
-  <link rel="stylesheet" href="/static/styles.css?v=initial-shell-1">
+  <link rel="stylesheet" href="/static/settings.css?v=font-scale-3">
+  <link rel="stylesheet" href="/static/styles.css?v=header-hitarea-2">
   <link rel="stylesheet" href="/static/spider.css?v=spider-prototype-1">
-  <script src="/static/app.js?v=subject-errors-1" defer></script>
-  <script src="/static/spider.js?v=stationary-preload-1" defer></script>
+  <link rel="stylesheet" href="/static/island.css?v=island-zoom-2">
+  <link rel="stylesheet" href="/static/robot-programmer.css?v=robot-island-preview-2">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
+  </script>
+  <script src="/static/app.js?v=header-hitarea-1" defer></script>
+  <script src="/static/spider.js?v=pause-expanded-programmer-1" defer></script>
+  <script src="/static/island.js?v=play-retry-stale-queue-1" defer></script>
+  <script src="/static/robot-programmer.js?v=preserve-primary-svg-wire-1" defer></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -19,7 +27,14 @@
       <button class="nav-item active" data-view="roadmap"><span>▦</span> Roadmap</button>
       <button class="nav-item" data-view="progress"><span>◷</span> Прогресс</button>
       <button class="nav-item" data-view="cards"><span>▤</span> Карточки</button>
+      <button class="nav-item" data-view="programmer"><span>⌘</span> Программатор</button>
+      <button class="nav-item" data-view="settings"><span>⚙</span> Настройки</button>
     </nav>
+    <section class="sidebar-island" aria-label="Декоративный трёхмерный остров">
+      <canvas id="sidebar-island-canvas" aria-hidden="true"></canvas>
+      <button class="sidebar-island-expand" type="button" aria-label="Увеличить остров" title="Увеличить остров">⛶</button>
+      <span class="sidebar-island-caption">A LITTLE WORLD</span>
+    </section>
     <div class="sidebar-bottom"><span class="dot"></span> Локальный режим <small>Данные хранятся на этом компьютере</small></div>
   </aside>
   <a class="github-link github-link--fixed" href="https://github.com/Robert-osu/Mine3d" target="_blank" rel="noreferrer">↗ Mine3d на GitHub</a>
@@ -87,6 +102,97 @@
         <div class="skeleton-progress" aria-hidden="true"><i class="skeleton-block skeleton-progress-title"></i><i class="skeleton-block skeleton-progress-track"></i></div>
       </div>
       <div class="note-box"><b>Как читать прогресс</b><p>Процент показывает долю тем со статусом «Проверено». Это трекер учебного плана, а не объективная оценка уровня разработчика. Коммуникацию, наставничество и ответственность по одному репозиторию измерить нельзя.</p></div>
+    </section>
+    <section class="content-section hidden" id="programmer-view">
+      <div class="section-heading programmer-heading">
+        <div><div class="eyebrow">ROBOT CONTROL</div><h2>Программатор робота</h2><p class="muted">Собирай последовательность действий из нод. Перетаскивай блоки за заголовок, а соединения — между круглыми портами.</p></div>
+        <div class="programmer-controls"><span class="programmer-status" id="programmer-run-status" role="status" aria-live="polite">Готов к запуску</span><button class="secondary-button" id="programmer-export-json" type="button">↓ JSON</button><button class="secondary-button" id="programmer-import-json" type="button">↑ JSON</button><input id="programmer-import-file" type="file" accept="application/json,.json" hidden><button class="secondary-button" id="programmer-run-once" type="button">▷ Шаг</button><button id="programmer-run-step" type="button" hidden>Выполнить один проход</button></div>
+      </div>
+      <div class="programmer-workspace-shell">
+        <div class="programmer-zoom-control" id="programmer-zoom-control">
+          <label for="programmer-zoom">Масштаб</label>
+          <input id="programmer-zoom" type="range" min="40" max="150" step="5" value="100" aria-label="Масштаб рабочей области">
+          <output id="programmer-zoom-value" for="programmer-zoom">100%</output>
+        </div>
+        <button class="programmer-play-button primary-button" id="programmer-play" type="button" aria-pressed="false">▶ Плей</button>
+        <button class="programmer-fullscreen-button" id="programmer-fullscreen" type="button" aria-label="На весь экран" title="На весь экран" aria-pressed="false">⛶</button>
+        <div class="programmer-viewport" id="programmer-viewport">
+        <div class="programmer-workspace" id="programmer-workspace" aria-label="Рабочее пространство программы робота">
+          <svg class="programmer-connections" id="programmer-connections" aria-hidden="true"><path id="programmer-main-connection" d="" /><path id="programmer-preview-connection" d="" /><path id="programmer-connection-hit" d="" /></svg>
+          <article class="program-node program-node-start" id="program-node-start" style="left:16%;top:39%">
+            <header class="program-node-header"><span class="program-node-icon">▶</span><span>Событие</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Начало программы</strong><small>Запускает последовательность</small></div>
+            <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-action" id="program-node-move" style="left:37%;top:39%">
+            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">↗</span><span>Движение</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Идти вперёд</strong><label class="program-node-setting" for="program-node-move-count">Количество шагов</label><input class="program-node-number" id="program-node-move-count" type="number" min="1" max="99" step="1" value="1" inputmode="numeric" aria-label="Количество шагов вперёд"></div>
+            <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-action program-node-turn" id="program-node-turn" style="left:70%;top:39%">
+            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">↻</span><span>Поворот</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Повернуть</strong><label class="program-node-setting" for="program-node-turn-direction">Направление</label><select class="program-node-number" id="program-node-turn-direction" aria-label="Направление поворота"><option value="right">Направо</option><option value="left">Налево</option></select></div>
+          <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <article class="program-node program-node-empty" id="program-node-empty" hidden aria-label="Шаблон пустой ноды" title="Пустая нода — переходник соединений">
+            <span class="program-node-port program-node-port-input" aria-label="Вход"></span>
+            <header class="program-node-header"><span class="program-node-icon">◇</span><span>Связь</span><span class="program-node-menu">•••</span></header>
+            <div class="program-node-body"><strong>Пустая нода</strong><small>Передаёт соединение дальше</small></div>
+            <span class="program-node-port program-node-port-output" aria-label="Выход"></span>
+          </article>
+          <div class="programmer-workspace-hint">Потяни ноду, чтобы изменить расположение. Соединение перестроится автоматически.</div>
+        </div>
+        </div>
+        <div class="programmer-island-splitter" id="programmer-island-splitter" role="separator" aria-orientation="vertical" aria-label="Изменить ширину редактора и острова" aria-valuemin="30" aria-valuemax="75" aria-valuenow="55" tabindex="0"></div>
+        <aside class="programmer-island-pane" id="programmer-island-pane" aria-label="Проверка программы на острове">
+          <div class="programmer-island-canvas-host" id="programmer-island-canvas-host"></div>
+        </aside>
+        <div class="programmer-minimap" id="programmer-minimap" aria-label="Мини-карта нод" title="Нажми или перетащи, чтобы переместить обзор">
+          <svg id="programmer-minimap-svg" viewBox="0 0 180 112" role="img" aria-label="Обзор расположения нод"></svg>
+        </div>
+      </div>
+    </section>
+    <section class="content-section hidden" id="settings-view">
+      <div class="section-heading"><div><div class="eyebrow">PREFERENCES</div><h2>Настройки</h2></div></div>
+      <div class="settings-panel">
+        <div class="settings-group">
+          <label class="field-label" for="interface-font-select">Шрифт интерфейса</label>
+          <select id="interface-font-select" class="full-input">
+            <option value="mixed">Comic Mono (EN) + Comic True Mono (RU)</option>
+            <option value="true">Comic True Mono для всего текста</option>
+            <option value="system">Системный шрифт</option>
+          </select>
+          <p class="settings-help">Меняет шрифт навигации, заголовков, описаний и элементов управления.</p>
+          <div class="font-preview" id="interface-font-preview">
+            <span>English sample — Backend development</span>
+            <span>Русский текст — Разработка и архитектура</span>
+          </div>
+        </div>
+        <div class="settings-group">
+          <label class="field-label" for="cards-font-select">Шрифт карточек</label>
+          <select id="cards-font-select" class="full-input">
+            <option value="mixed">Comic Mono (EN) + Comic True Mono (RU)</option>
+            <option value="true">Comic True Mono для всего текста</option>
+            <option value="system">Системный шрифт</option>
+          </select>
+          <p class="settings-help">Применяется к коллекции, списку, окну повторения и увеличенному просмотру карточки.</p>
+          <div class="font-preview font-preview-cards" id="cards-font-preview">
+            <span>English sample — What is REST?</span>
+            <span>Русский текст — Что такое REST?</span>
+          </div>
+        </div>
+        <div class="settings-group">
+          <label class="field-label" for="font-scale-range">Размер текста</label>
+          <div class="font-scale-row">
+            <input id="font-scale-range" class="font-scale-range" type="range" min="80" max="150" step="5" value="100" aria-describedby="font-scale-help">
+            <output id="font-scale-value" class="font-scale-value" for="font-scale-range">100%</output>
+          </div>
+          <p class="settings-help" id="font-scale-help">Масштабирует текст интерфейса и карточек. Размеры элементов и отступы не меняются.</p>
+        </div>
+        <p class="settings-saved" id="font-settings-status" role="status" aria-live="polite">Настройки сохраняются автоматически на этом устройстве.</p>
+      </div>
     </section>
   </main>
 
