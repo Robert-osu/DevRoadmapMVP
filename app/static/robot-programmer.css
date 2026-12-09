@@ -228,3 +228,12 @@ body:has(#programmer-view:not(.hidden)){
 .program-node-test .program-node-header{background:#f0f2f7}
 .program-node-test .program-node-icon{background:#e5e9f1;color:#68758a}
 .program-node-test .program-node-body strong{color:#566176}
+
+/* The compact hero must occupy its own layout space in the programmer,
+   not stick over the controls below it. */
+.main:has(#programmer-view:not(.hidden))>.hero{
+  position:relative;
+  top:auto;
+  z-index:0;
+  margin-top:0;
+}
