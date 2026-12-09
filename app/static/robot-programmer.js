@@ -1165,8 +1165,8 @@
     }
   });
 
-  // Скрытая однократная команда остаётся для кнопки шага в увеличенном виде острова.
-  document.getElementById("programmer-run-step")?.addEventListener("click", () => {
+  // Один проход программы по кнопке «Шаг» и из увеличенного вида острова.
+  const runSinglePass = () => {
     const robot = window.DevRoadmapRobot;
     if (!robot) {
       if (status) status.textContent = "Робот ещё загружается";
@@ -1177,7 +1177,9 @@
     const started = robot.runProgram(commands);
     if (status) status.textContent = started ? "Программа выполняется…" : "Робот сейчас занят";
     save();
-  });
+  };
+  document.getElementById("programmer-run-once")?.addEventListener("click", runSinglePass);
+  document.getElementById("programmer-run-step")?.addEventListener("click", runSinglePass);
 
   function startWire(event, sourceNode, reconnect, previousTo) {
     if (event.button !== 0) return;
