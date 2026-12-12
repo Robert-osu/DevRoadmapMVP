@@ -627,10 +627,11 @@
           y: cursor.y + dy / length * config.webOvershootDistance
         };
         webShot.phase = "flight";
+        const flightDistance = length + config.webOvershootDistance;
         webShot.projectile = {
           x: origin.x, y: origin.y, previousX: origin.x, previousY: origin.y,
           vx: dx / length * 280, vy: dy / length * 280, target,
-          startedAt: now, expiresAt: now + clamp(length / 280 * 1000 + 260, 650, 2600)
+          startedAt: now, expiresAt: now + flightDistance / 280 * 1000 + 350
         };
       }
       return;
