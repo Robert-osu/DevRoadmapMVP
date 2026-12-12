@@ -1386,3 +1386,11 @@ html { overflow-anchor: none; }
   pointer-events: auto;
   cursor: pointer;
 }
+
+
+/* Quick paste hint for the add-card button. */
+#add-flashcard{font-size:0;white-space:nowrap;transition:background .18s ease,border-color .18s ease,transform .18s ease}
+#add-flashcard::before{content:"＋ Добавить карточку";font-size:var(--font-md)}
+#add-flashcard:hover::before,#add-flashcard:focus-visible::before{content:"Вставить из буфера · Ctrl+V"}
+#add-flashcard:hover,#add-flashcard:focus-visible{background:#4056c8;border-color:#4056c8;transform:translateY(-1px)}
+#add-flashcard:disabled{opacity:.65;cursor:wait;transform:none}
