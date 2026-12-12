@@ -1079,17 +1079,17 @@
   }
 
   function syncAnimationState() {
-    if (document.hidden) {
+    const modalOpen = window.AppModalManager ? window.AppModalManager.isOpen() : Boolean(document.querySelector("dialog[open]"));
+    if (document.hidden || modalOpen) {
       saveState();
       if (saveTimer) {
         window.clearInterval(saveTimer);
         saveTimer = 0;
       }
     } else if (!saveTimer) {
-      if (!document.hidden) saveTimer = window.setInterval(saveState, saveIntervalMs);
+      saveTimer = window.setInterval(saveState, saveIntervalMs);
     }
     const programmerExpanded = document.fullscreenElement === document.querySelector(".programmer-workspace-shell");
-    const modalOpen = window.AppModalManager ? window.AppModalManager.isOpen() : Boolean(document.querySelector("dialog[open]"));
     const shouldPause = document.hidden || motionPreference.matches || editorActive || modalOpen || programmerExpanded;
     if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
