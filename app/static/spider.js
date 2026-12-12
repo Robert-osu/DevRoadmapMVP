@@ -566,9 +566,27 @@
         }
         followStartedAt = 0;
       } else {
-        cursorMode = "freeze";
-        fleeGoal = null;
-        fleeCursorOrigin = null;
+        if (spiderHeat >= 50) {
+          // At high rage, keep advancing around the cursor instead of freezing
+          // in place when it enters web range. Maintain a short striking distance.
+          cursorMode = "flee";
+          const cursorMoved = !fleeCursorOrigin || distance(cursor, fleeCursorOrigin) > 24;
+          if (!fleeGoal || cursorMoved || distance(body, fleeGoal) < 24) {
+            const dx = body.x - cursor.x;
+            const dy = body.y - cursor.y;
+            const length = Math.hypot(dx, dy) || 1;
+            const strikingDistance = 105 * cursorDistanceMultiplier();
+            fleeGoal = {
+              x: clamp(cursor.x + dx / length * strikingDistance, 40, Math.max(41, width - 40)),
+              y: clamp(cursor.y + dy / length * strikingDistance, 48, Math.max(49, height - 48))
+            };
+            fleeCursorOrigin = { x: cursor.x, y: cursor.y };
+          }
+        } else {
+          cursorMode = "freeze";
+          fleeGoal = null;
+          fleeCursorOrigin = null;
+        }
         if (!followStartedAt) followStartedAt = now;
         const heatTier = Math.min(3, Math.floor(spiderHeat / 25));
         const webShotCooldown = config.webShotCooldowns[heatTier];
