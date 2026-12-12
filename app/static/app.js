@@ -1425,50 +1425,96 @@ $("show-review-answer").addEventListener("click",()=>{
     ratingButtons.forEach(button => button.disabled = false);
   }, 700);
 });
-async function animateForgottenCard() {
+function createForgottenCardModal() {
   const source = $("review-card");
-  if (!source || !state.currentCard) return;
+  if (!source || !state.currentCard) return null;
   const rect = source.getBoundingClientRect();
-  if (!rect.width || !rect.height) return;
+  if (!rect.width || !rect.height) return null;
 
+  const previousOverflow = document.body.style.overflow;
+  const modal = document.createElement("div");
+  modal.className = "forgotten-card-modal";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-label", "Карточка после ответа «Забыл»");
+
+  const content = document.createElement("div");
+  content.className = "forgotten-card-modal-content";
   const clone = source.cloneNode(true);
   clone.removeAttribute("id");
   clone.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
-  Object.assign(clone.style, {
-    position: "fixed",
-    zIndex: "2147483000",
-    left: rect.left + "px",
-    top: rect.top + "px",
-    width: rect.width + "px",
-    height: rect.height + "px",
-    margin: "0",
-    pointerEvents: "none",
-    transformOrigin: "center center",
-    visibility: "visible"
-  });
-  document.body.appendChild(clone);
-  source.style.visibility = "hidden";
+  clone.classList.add("forgotten-card-modal-card");
+  clone.style.visibility = "visible";
 
-  const targetX = (window.innerWidth - rect.width) / 2 - rect.left;
-  const targetY = (window.innerHeight - rect.height) / 2 - rect.top;
-  try {
-    if (typeof clone.animate === "function") {
-      await clone.animate([
-        { transform: "translate(0,0) scale(1)", opacity: 1 },
-        { transform: `translate(${targetX}px,${targetY}px) scale(1.08)`, opacity: 1, offset: 0.72 },
-        { transform: `translate(${targetX}px,${targetY}px) scale(1)`, opacity: 0.96 }
-      ], { duration: 700, easing: "cubic-bezier(.2,.75,.25,1)", fill: "forwards" }).finished;
-    } else {
-      clone.style.transition = "transform 700ms cubic-bezier(.2,.75,.25,1), opacity 700ms ease";
-      void clone.offsetWidth;
-      clone.style.transform = `translate(${targetX}px,${targetY}px) scale(1)`;
-      clone.style.opacity = "0.96";
-      await new Promise(resolve => window.setTimeout(resolve, 720));
-    }
-  } finally {
-    clone.remove();
+  const note = document.createElement("p");
+  note.className = "forgotten-card-modal-note";
+  note.textContent = "Сложность и редкость карточки обновлены.";
+
+  const confirm = document.createElement("button");
+  confirm.type = "button";
+  confirm.className = "primary-button forgotten-card-confirm";
+  confirm.textContent = "Подтвердить";
+
+  content.append(clone, note, confirm);
+  modal.appendChild(content);
+  document.body.appendChild(modal);
+  source.style.visibility = "hidden";
+  document.body.style.overflow = "hidden";
+
+  const dx = rect.left + rect.width / 2 - window.innerWidth / 2;
+  const dy = rect.top + rect.height / 2 - window.innerHeight / 2;
+  const animation = content.animate
+    ? content.animate([
+        { transform: `translate(${dx}px,${dy}px) scale(.72)`, opacity: .7 },
+        { transform: "translate(0,0) scale(1.025)", opacity: 1, offset: .78 },
+        { transform: "translate(0,0) scale(1)", opacity: 1 }
+      ], { duration: 650, easing: "cubic-bezier(.2,.75,.25,1)", fill: "both" })
+    : null;
+
+  let settled = false;
+  let resolveConfirmation;
+  const confirmed = new Promise(resolve => { resolveConfirmation = resolve; });
+  const close = () => {
+    if (settled) return;
+    settled = true;
+    modal.remove();
     source.style.visibility = "";
-  }
+    document.body.style.overflow = previousOverflow;
+    resolveConfirmation();
+  };
+  confirm.addEventListener("click", close);
+
+  const update = card => {
+    const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
+    const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
+    const rarity = card.rarity || "common";
+    clone.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+    clone.classList.add("rarity-surface-" + rarity);
+    const rarityBadge = clone.querySelector(".rarity-badge");
+    if (rarityBadge) {
+      rarityBadge.className = "rarity-badge rarity-" + rarity;
+      rarityBadge.textContent = rarityLabels[rarity] || rarityLabels.common;
+    }
+    const difficultyBadge = clone.querySelector(".review-difficulty");
+    if (difficultyBadge) {
+      const difficulty = card.difficulty || "very_easy";
+      difficultyBadge.className = "review-difficulty difficulty-" + difficulty;
+      difficultyBadge.textContent = difficultyLabels[difficulty] || difficultyLabels.very_easy;
+      difficultyBadge.classList.remove("hidden");
+    }
+    const symbol = clone.querySelector(".review-card-symbol");
+    if (symbol) symbol.textContent = ({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"})[rarity] || "◇";
+  };
+
+  return {
+    update,
+    async waitForConfirmation() {
+      if (animation) await animation.finished.catch(() => {});
+      confirm.focus();
+      await confirmed;
+    },
+    close
+  };
 }
 
 $("review-ratings").addEventListener("click",async event=>{
@@ -1481,12 +1527,21 @@ $("review-ratings").addEventListener("click",async event=>{
   ratingButtons.forEach(item => item.disabled = true);
 
   try {
-    const forgottenAnimation = rating === "again" ? animateForgottenCard() : Promise.resolve();
-    const reviewedCard = await api("/api/flashcards/"+cardId+"/review", {
-      method:"POST",
-      body:JSON.stringify({rating})
-    });
-    await forgottenAnimation;
+    const forgottenModal = rating === "again" ? createForgottenCardModal() : null;
+    let reviewedCard;
+    try {
+      reviewedCard = await api("/api/flashcards/"+cardId+"/review", {
+        method:"POST",
+        body:JSON.stringify({rating})
+      });
+      if (forgottenModal) {
+        forgottenModal.update(reviewedCard);
+        await forgottenModal.waitForConfirmation();
+      }
+    } catch (reviewError) {
+      forgottenModal?.close();
+      throw reviewError;
+    }
     const existingCard = state.flashcards.find(card => card.id === reviewedCard.id);
     if (existingCard) Object.assign(existingCard, reviewedCard);
     if (state.currentCard?.id === reviewedCard.id) Object.assign(state.currentCard, reviewedCard);
