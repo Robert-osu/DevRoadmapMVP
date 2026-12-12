@@ -1472,6 +1472,10 @@ async function animateForgottenCard() {
 }
 
 $("review-ratings").addEventListener("click",async event=>{
+  const button = event.target.closest("[data-rating]");
+  if (!button || button.disabled || !state.currentCard || Date.now() < state.ratingLockedUntil) return;
+
+  const cardId = state.currentCard.id;
   const rating = button.dataset.rating;
   const ratingButtons = $("review-ratings").querySelectorAll("[data-rating]");
   ratingButtons.forEach(item => item.disabled = true);
