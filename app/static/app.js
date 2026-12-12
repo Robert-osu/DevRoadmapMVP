@@ -1456,6 +1456,8 @@ function createForgottenCardModal() {
     frontText.innerHTML = state.currentCard.question_is_html
       ? state.currentCard.question
       : esc(state.currentCard.question);
+    // Match the regular card's automatic question-size class.
+    applyReviewTextScale(frontText, "question");
     modalSide.appendChild(frontText);
   }
 
