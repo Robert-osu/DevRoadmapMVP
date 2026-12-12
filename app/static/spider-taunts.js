@@ -605,7 +605,7 @@
    *
    * random is injectable to make the selector deterministic in tests.
    */
-  function chooseTaunt(list, random = Math.random) {
+  function chooseTaunt(list, random = Math.random, weights = rarityWeights) {
     if (!Array.isArray(list) || list.length === 0) return "";
 
     const weighted = list.map(entry => {
@@ -617,13 +617,13 @@
       const variants = Array.isArray(item.variants)
         ? item.variants
         : [item.text];
-      const rarity = Object.prototype.hasOwnProperty.call(rarityWeights, item.rarity)
+      const rarity = Object.prototype.hasOwnProperty.call(weights, item.rarity)
         ? item.rarity
         : "common";
 
       return {
         variants: variants.filter(text => typeof text === "string" && text.length > 0),
-        weight: rarityWeights[rarity]
+        weight: weights[rarity]
       };
     }).filter(item => item && item.variants.length > 0 && item.weight > 0);
 
@@ -645,28 +645,34 @@
   }
 
   /**
-   * Get a list by event type and zero-based tier.
-   * Event types: "taunt" (ordinary dialogue), "miss" (missed web shot).
+   * Build an independent dialogue engine for any character.
+   * data is an object of event type -> tier index -> phrase list.
    */
-  function getTauntList(type, tier) {
-    if (!Number.isInteger(tier) || tier < 0 || tier > 3) return [];
-    if (type === "taunt") return spiderTauntsByTier[tier] || [];
-    if (type === "miss") return spiderMissTauntsByTier[tier] || [];
-    return [];
+  function createEngine(data, weights = rarityWeights) {
+    function getTauntList(type, tier) {
+      if (!Number.isInteger(tier) || tier < 0) return [];
+      const list = data && data[type] && data[type][tier];
+      return Array.isArray(list) ? list : [];
+    }
+
+    function choose(type, tier, random = Math.random) {
+      return chooseTaunt(getTauntList(type, tier), random, weights);
+    }
+
+    return Object.freeze({ data, getTauntList, choose });
   }
 
-  function choose(type, tier, random = Math.random) {
-    return chooseTaunt(getTauntList(type, tier), random);
-  }
-
-  window.SpiderTaunts = Object.freeze({
-    data: Object.freeze({
-      taunt: spiderTauntsByTier,
-      miss: spiderMissTauntsByTier
-    }),
-    rarityWeights,
-    getTauntList,
-    chooseTaunt,
-    choose
+  const spiderTaunts = createEngine({
+    taunt: spiderTauntsByTier,
+    miss: spiderMissTauntsByTier
   });
+
+  window.CharacterTauntEngine = Object.freeze({
+    createEngine,
+    chooseTaunt,
+    rarityWeights
+  });
+
+  // Backward-compatible facade used by the current spider behaviour.
+  window.SpiderTaunts = spiderTaunts;
 })();
