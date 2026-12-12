@@ -117,6 +117,10 @@ def list_subjects():
             "title": curriculum["title"],
             "description": curriculum.get("description", ""),
             "version": curriculum.get("version", 1),
+            "stages": [
+                {"id": stage.get("id"), "title": stage.get("title", stage.get("id")), "order": stage.get("order", index)}
+                for index, stage in enumerate(curriculum.get("stages", []))
+            ],
         })
     return subjects
 
@@ -194,13 +198,25 @@ def progress(subject_id: str = "backend", db: Session = Depends(get_db)):
     total = len(topics)
     verified = sum(t.status == "verified" for t in topics)
     active = sum(t.status in ("learning", "practice") for t in topics)
+    subjects_dir = BASE_DIR.parent / "data" / "subjects"
+    curriculum = {"stages": []}
+    for curriculum_path in subjects_dir.glob("*.json"):
+        if curriculum_path.name.startswith("_"):
+            continue
+        candidate = json.loads(curriculum_path.read_text(encoding="utf-8"))
+        if candidate.get("id") == subject_id:
+            curriculum = candidate
+            break
     stages = {}
-    for stage in ("Junior", "Middle", "Senior"):
-        items = [t for t in topics if t.stage == stage]
-        stages[stage] = {
+    for stage_data in sorted(curriculum.get("stages", []), key=lambda item: item.get("order", 0)):
+        stage_id = stage_data["id"]
+        items = [topic for topic in topics if topic.stage == stage_id]
+        stages[stage_id] = {
+            "title": stage_data.get("title", stage_id),
+            "order": stage_data.get("order", 0),
             "total": len(items),
-            "verified": sum(t.status == "verified" for t in items),
-            "active": sum(t.status in ("learning", "practice") for t in items),
+            "verified": sum(topic.status == "verified" for topic in items),
+            "active": sum(topic.status in ("learning", "practice") for topic in items),
         }
     return {
         "total": total,
