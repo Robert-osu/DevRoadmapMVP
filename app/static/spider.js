@@ -24,7 +24,7 @@
   const spiderSpeedMultiplier = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 5 / 3 : spiderHeat >= 25 ? 4 / 3 : 1;
   // Larger bodies need a wider planted stance so the feet do not tuck under
   // the torso as the visual scale increases.
-  const legSpreadMultiplier = () => spiderHeat >= 75 ? 1.32 : spiderHeat >= 50 ? 1.22 : spiderHeat >= 25 ? 1.12 : 1;
+  const legSpreadMultiplier = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 5 / 3 : spiderHeat >= 25 ? 4 / 3 : 1;
 
   const config = {
     bodySpeed: 82,
