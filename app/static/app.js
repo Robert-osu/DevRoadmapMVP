@@ -1482,6 +1482,11 @@ $("review-ratings").addEventListener("click",async event=>{
     }
   } catch (error) {
     ratingButtons.forEach(item => item.disabled = false);
+    if (String(error.message || "").includes("истекла")) {
+      try { await refreshFlashcards(); } catch (refreshError) {
+        console.error("Не удалось обновить истёкшую учебную сессию:", refreshError);
+      }
+    }
     console.error("Не удалось сохранить оценку карточки:", error);
   }
 });
