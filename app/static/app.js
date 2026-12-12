@@ -358,7 +358,7 @@ function openTopic(id) {
   $("github-url").value = t.github_url || "";
   $("topic-notes").value = t.notes || "";
   $("save-message").textContent = "";
-  $("topic-dialog").showModal();
+  AppModalManager.open("topic-dialog");
 }
 $("save-topic").addEventListener("click", async () => {
   if (!state.selected) return;
@@ -374,7 +374,7 @@ $("save-topic").addEventListener("click", async () => {
     });
     $("save-message").textContent = "Сохранено";
     await refresh();
-    window.setTimeout(()=>$("topic-dialog").close(),350);
+    window.setTimeout(()=>AppModalManager.close("topic-dialog"),350);
   } catch (error) {
     $("save-message").textContent = error.message;
   }
@@ -596,10 +596,10 @@ $("clear-flashcards").addEventListener("click", async () => {
 });
 
 const flashcardAddDialog = $("flashcard-add-dialog");
-$("add-flashcard").addEventListener("click", () => flashcardAddDialog.showModal());
+$("add-flashcard").addEventListener("click", () => AppModalManager.open(flashcardAddDialog));
 $("flashcard-choose-file").addEventListener("click", () => $("import-flashcards-file").click());
 $("flashcard-create-manually").addEventListener("click", () => {
-  flashcardAddDialog.close();
+  AppModalManager.close(flashcardAddDialog);
   openFlashcardEditor();
 });
 $("import-flashcards-file").addEventListener("change", async event => {
@@ -699,7 +699,7 @@ function openFlashcardEditor(card = null) {
   $("flashcard-stage").value = card?.stage || "";
   $("flashcard-topic").value = card?.topic_id ? String(card.topic_id) : "";
   $("flashcard-editor-message").textContent = "";
-  $("flashcard-editor").showModal();
+  AppModalManager.open("flashcard-editor");
 }
 
 
@@ -778,7 +778,7 @@ $("save-flashcard").addEventListener("click", async () => {
     await api(path, {method: state.editingCardId ? "PATCH" : "POST", body: JSON.stringify(payload)});
     await refreshFlashcards();
 
-    $("flashcard-editor").close();
+    AppModalManager.close("flashcard-editor");
   } catch (error) {
     $("flashcard-editor-message").textContent = error.message;
   } finally {
@@ -792,7 +792,7 @@ function openCardZoom(card) {
   $("card-zoom-title").textContent = card.category || "Карточка";
   $("card-zoom-question").innerHTML = card.question_is_html ? card.question : esc(card.question);
   $("card-zoom-answer").innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
-  dialog.showModal();
+  AppModalManager.open(dialog);
 }
 const cardZoomDialog = $("card-zoom-dialog");
 cardZoomDialog.addEventListener("close", () => {
@@ -810,7 +810,7 @@ cardZoomDialog.addEventListener("click", event => {
   }
 
   // A click on the native dialog backdrop is retargeted to the dialog itself.
-  if (event.target === cardZoomDialog && cardZoomDialog.open) cardZoomDialog.close();
+  if (event.target === cardZoomDialog && cardZoomDialog.open) AppModalManager.close(cardZoomDialog);
 });
 function openImageZoom(src, alt = "") {
   if (!src || !src.startsWith("/anki-media/")) return;
@@ -819,14 +819,14 @@ function openImageZoom(src, alt = "") {
   preview.alt = alt;
   preview.classList.remove("image-zoom-natural");
   preview.title = "Нажми, чтобы закрыть";
-  $("image-zoom-dialog").showModal();
+  AppModalManager.open("image-zoom-dialog");
 }
 $("image-zoom-src").addEventListener("click", () => {
-  $("image-zoom-dialog").close();
+  AppModalManager.close("image-zoom-dialog");
 });
 const imageZoomDialog = $("image-zoom-dialog");
 imageZoomDialog.addEventListener("click", event => {
-  if (event.target === imageZoomDialog) imageZoomDialog.close();
+  if (event.target === imageZoomDialog) AppModalManager.close(imageZoomDialog);
 });
 document.addEventListener("click", event => {
   const image = event.target.closest("#review-card img");
