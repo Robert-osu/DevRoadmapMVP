@@ -3,7 +3,7 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
 const state = {
   topics: [], subjects: [], currentSubject: null, subjectId: "english", selected: null, flashcards: [], dueCards: [], cardSummary: null,
-  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false
+  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false, sessionNextDue: null
 };
 const $ = (id) => document.getElementById(id);
 const UI_STATE_KEY = "devroadmap-ui-state";
@@ -1104,6 +1104,10 @@ async function refreshFlashcards() {
   state.flashcards = cards;
   state.dueCards = due;
   state.cardSummary = summary;
+  state.sessionNextDue = due.length ? null : state.flashcards
+    .map(card => new Date(card.next_due).getTime())
+    .filter(timestamp => Number.isFinite(timestamp) && timestamp > Date.now())
+    .sort((a, b) => a - b)[0] || null;
   state.flashcardsLoaded = true;
   $("flashcard-stats").setAttribute("aria-busy", "false");
   $("flashcard-manager-list").setAttribute("aria-busy", "false");
@@ -1121,10 +1125,7 @@ async function refreshFlashcards() {
 }
 function formatTimeUntilNextCard() {
   const now = Date.now();
-  const nextDue = state.flashcards
-    .map(card => new Date(card.next_due).getTime())
-    .filter(timestamp => Number.isFinite(timestamp) && timestamp > now)
-    .sort((a, b) => a - b)[0];
+  const nextDue = state.sessionNextDue;
 
   if (!nextDue) return "Следующая карточка появится позже";
   const seconds = Math.max(1, Math.ceil((nextDue - now) / 1000));
@@ -1432,14 +1433,17 @@ $("review-ratings").addEventListener("click",async event=>{
     const existingCard = state.flashcards.find(card => card.id === reviewedCard.id);
     if (existingCard) existingCard.next_due = reviewedCard.next_due;
 
-    // Сначала используем уже загруженную очередь: следующая карточка
-    // появляется сразу, без промежуточного пустого состояния и запроса.
-    const [due, summary] = await Promise.all([
-      api("/api/flashcards/due"),
-      api("/api/flashcards/summary")
-    ]);
-    state.dueCards = due;
+    // Текущая сессия фиксирована: не подменяем пройденную карточку
+    // следующей из общей очереди, пока пользователь не завершит эти 20.
+    state.dueCards = state.dueCards.filter(card => card.id !== reviewedCard.id);
+    const [summary] = await Promise.all([api("/api/flashcards/summary")]);
     state.cardSummary = summary;
+    const reviewedNextDue = new Date(reviewedCard.next_due).getTime();
+    if (Number.isFinite(reviewedNextDue) && reviewedNextDue > Date.now()) {
+      state.sessionNextDue = state.sessionNextDue == null
+        ? reviewedNextDue
+        : Math.min(state.sessionNextDue, reviewedNextDue);
+    }
     renderFlashcardStats(summary);
     renderFlashcardLauncherStats(summary);
     state.currentCard = due[0] || null;
@@ -1528,9 +1532,7 @@ document.addEventListener("visibilitychange", () => {
 let flashcardClockTimer = null;
 function updateFlashcardClock() {
   if (!state.flashcardsLoaded || state.currentCard || !state.flashcards.length) return;
-  const nextDue = Math.min(...state.flashcards
-    .map(card => new Date(card.next_due).getTime())
-    .filter(timestamp => Number.isFinite(timestamp)));
+  const nextDue = state.sessionNextDue;
   if (Number.isFinite(nextDue) && nextDue <= Date.now()) {
     if (!state.checkingDue) {
       state.checkingDue = true;
