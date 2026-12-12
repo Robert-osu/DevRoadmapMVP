@@ -1478,23 +1478,26 @@ body.app-modal-open{overflow:hidden}
 .flashcard-optional-input{min-height:58px;padding:9px 11px;border-color:#e7eaf0;background:rgba(255,255,255,.72);font-size:var(--font-md)}
 .flashcard-optional-input:focus{background:#fff}
 
-/* Three compact flashcard progress counters in the floating launcher. */
+/* Compact flashcard launcher; reveal labels when hovered or keyboard-focused. */
 .flashcard-launcher {
-  gap: 7px;
-  padding: 7px 10px;
-  border-radius: 15px;
+  gap: 5px;
+  padding: 5px 7px;
+  border-radius: 13px;
+  transition: gap .18s ease, padding .18s ease;
 }
 .flashcard-launcher .launcher-icon {
-  padding: 0 3px;
+  padding: 0 2px;
+  font-size: var(--font-md);
 }
 .flashcard-launcher .launcher-stat {
   display: grid;
   justify-items: center;
-  gap: 1px;
-  min-width: 48px;
-  padding: 5px 7px;
-  border-radius: 9px;
-  line-height: 1.1;
+  gap: 0;
+  min-width: 31px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  line-height: 1.05;
+  transition: min-width .18s ease, padding .18s ease;
 }
 .flashcard-launcher .launcher-stat b {
   display: block;
@@ -1502,11 +1505,12 @@ body.app-modal-open{overflow:hidden}
   height: auto;
   padding: 0;
   background: transparent;
-  font-size: var(--font-md);
+  font-size: var(--font-sm);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 .flashcard-launcher .launcher-stat small {
+  display: none;
   font-size: 10px;
   font-weight: 650;
   white-space: nowrap;
@@ -1523,9 +1527,25 @@ body.app-modal-open{overflow:hidden}
   background: #e7f6ee;
   color: #27805a;
 }
+.flashcard-launcher:hover,
+.flashcard-launcher:focus-visible {
+  gap: 7px;
+  padding: 7px 10px;
+}
+.flashcard-launcher:hover .launcher-stat,
+.flashcard-launcher:focus-visible .launcher-stat {
+  min-width: 48px;
+  padding: 5px 7px;
+  gap: 1px;
+}
+.flashcard-launcher:hover .launcher-stat small,
+.flashcard-launcher:focus-visible .launcher-stat small {
+  display: block;
+}
 @media(max-width:560px) {
-  .flashcard-launcher { gap: 4px; padding: 6px 7px; }
-  .flashcard-launcher .launcher-stat { min-width: 43px; padding: 5px 5px; }
-  .flashcard-launcher .launcher-icon { font-size: var(--font-lg); }
+  .flashcard-launcher { gap: 4px; padding: 5px 6px; }
+  .flashcard-launcher .launcher-stat { min-width: 28px; padding: 4px 5px; }
+  .flashcard-launcher:hover .launcher-stat,
+  .flashcard-launcher:focus-visible .launcher-stat { min-width: 43px; padding: 5px; }
   .flashcard-launcher .launcher-stat small { font-size: 9px; }
 }
