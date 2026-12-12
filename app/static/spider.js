@@ -728,7 +728,7 @@
       const len2 = sx * sx + sy * sy;
       const t = len2 > 0 ? clamp(((cursor.x-shot.previousX)*sx + (cursor.y-shot.previousY)*sy)/len2, 0, 1) : 0;
       const nearest = { x: shot.previousX + sx*t, y: shot.previousY + sy*t };
-      if (cursor.active && distance(nearest, cursor) < 22) {
+      if (cursor.active && distance(nearest, cursor) < 88) {
         activateWebTrap(now, { x: cursor.x, y: cursor.y });
         return;
       }
@@ -769,11 +769,11 @@
       const alpha = webShot.phase === "fade" ? 1-clamp((now-webShot.fadeStartedAt)/280,0,1) : 1;
       const angle = Math.atan2(shot.y-shot.previousY, shot.x-shot.previousX);
       ctx.globalAlpha = alpha;
+      ctx.translate(shot.x, shot.y); ctx.rotate(angle); ctx.scale(4, 4);
       ctx.strokeStyle = "rgba(205,218,255,.98)"; ctx.lineWidth = 4.2;
       ctx.beginPath();
-      ctx.moveTo(shot.x-Math.cos(angle)*27,shot.y-Math.sin(angle)*27);
-      ctx.lineTo(shot.x,shot.y); ctx.stroke();
-      ctx.translate(shot.x,shot.y); ctx.rotate(angle);
+      ctx.moveTo(-27, 0);
+      ctx.lineTo(0, 0); ctx.stroke();
       ctx.strokeStyle = "rgba(224,233,255,.98)"; ctx.lineWidth = 1.9;
       ctx.beginPath();
       ctx.moveTo(-11,-9);ctx.lineTo(11,9);ctx.moveTo(-11,9);ctx.lineTo(11,-9);
@@ -859,8 +859,10 @@
       ctx.stroke();
     }
 
-    // Draw a frozen pointer glyph at the impact point, not at the live mouse.
+    // Enlarge the caught-pointer web and its visible impact ring up to 400%.
     ctx.translate(trapPoint.x, trapPoint.y);
+    ctx.scale(4, 4);
+    // Draw a frozen pointer glyph at the impact point, not at the live mouse.
     ctx.fillStyle = "rgba(35, 45, 77, .96)";
     ctx.strokeStyle = "#f4f6ff";
     ctx.lineWidth = 1.5;
