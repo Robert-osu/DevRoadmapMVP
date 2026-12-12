@@ -1447,22 +1447,16 @@ function createForgottenCardModal() {
   clone.classList.add("forgotten-card-modal-card");
   clone.style.visibility = "visible";
 
-  // The review card is currently showing its answer when the user presses
-  // «Забыл». Preserve that side and add the front/question above it.
+  // Show only the front side (the question), not the revealed answer.
   const modalSide = clone.querySelector("#review-side-content-inner");
   if (modalSide && state.currentCard) {
-    const front = document.createElement("div");
-    front.className = "forgotten-card-front-preview";
-    const frontLabel = document.createElement("div");
-    frontLabel.className = "forgotten-card-front-label";
-    frontLabel.textContent = "Вопрос";
+    modalSide.replaceChildren();
     const frontText = document.createElement("div");
-    frontText.className = "forgotten-card-front-text";
+    frontText.id = "review-question";
     frontText.innerHTML = state.currentCard.question_is_html
       ? state.currentCard.question
       : esc(state.currentCard.question);
-    front.append(frontLabel, frontText);
-    modalSide.prepend(front);
+    modalSide.appendChild(frontText);
   }
 
   const note = document.createElement("p");
