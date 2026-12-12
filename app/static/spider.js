@@ -412,6 +412,8 @@
       }
 
       const savedBody = saved.body;
+      if (saved.spiderHeat !== undefined && !Number.isFinite(saved.spiderHeat)) return false;
+      spiderHeat = clamp(saved.spiderHeat ?? 0, 0, 100);
       if (![savedBody.x, savedBody.y, savedBody.vx, savedBody.vy, savedBody.angle].every(Number.isFinite) ||
           !isFinitePoint(savedBody.goal) ||
           !saved.legs.every(source => source && isFinitePoint(source.foot) &&
@@ -476,7 +478,8 @@
           duration: leg.duration,
           lift: leg.lift
         })),
-        nextPairIndex
+        nextPairIndex,
+        spiderHeat
       };
       localStorage.setItem(savedStateKey, JSON.stringify(saved));
     } catch {
