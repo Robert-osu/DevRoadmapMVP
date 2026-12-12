@@ -1425,34 +1425,53 @@ $("show-review-answer").addEventListener("click",()=>{
     ratingButtons.forEach(button => button.disabled = false);
   }, 700);
 });
-$("review-ratings").addEventListener("click",async event=>{
-  const button = event.target.closest("[data-rating]");
-  if (!button || button.disabled || !state.currentCard || Date.now() < state.ratingLockedUntil) return;
-
 async function animateForgottenCard() {
   const source = $("review-card");
   if (!source || !state.currentCard) return;
   const rect = source.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+
   const clone = source.cloneNode(true);
   clone.removeAttribute("id");
-  clone.style.cssText += `;position:fixed;z-index:10000;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;margin:0;pointer-events:none;transform-origin:center center;`;
+  clone.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
+  Object.assign(clone.style, {
+    position: "fixed",
+    zIndex: "2147483000",
+    left: rect.left + "px",
+    top: rect.top + "px",
+    width: rect.width + "px",
+    height: rect.height + "px",
+    margin: "0",
+    pointerEvents: "none",
+    transformOrigin: "center center",
+    visibility: "visible"
+  });
   document.body.appendChild(clone);
   source.style.visibility = "hidden";
+
   const targetX = (window.innerWidth - rect.width) / 2 - rect.left;
   const targetY = (window.innerHeight - rect.height) / 2 - rect.top;
   try {
-    await clone.animate([
-      { transform: "translate(0,0) scale(1)", opacity: 1 },
-      { transform: `translate(${targetX}px,${targetY}px) scale(1.08)`, opacity: 1, offset: 0.72 },
-      { transform: `translate(${targetX}px,${targetY}px) scale(1)`, opacity: 0.96 }
-    ], { duration: 620, easing: "cubic-bezier(.2,.75,.25,1)", fill: "forwards" }).finished;
+    if (typeof clone.animate === "function") {
+      await clone.animate([
+        { transform: "translate(0,0) scale(1)", opacity: 1 },
+        { transform: `translate(${targetX}px,${targetY}px) scale(1.08)`, opacity: 1, offset: 0.72 },
+        { transform: `translate(${targetX}px,${targetY}px) scale(1)`, opacity: 0.96 }
+      ], { duration: 700, easing: "cubic-bezier(.2,.75,.25,1)", fill: "forwards" }).finished;
+    } else {
+      clone.style.transition = "transform 700ms cubic-bezier(.2,.75,.25,1), opacity 700ms ease";
+      void clone.offsetWidth;
+      clone.style.transform = `translate(${targetX}px,${targetY}px) scale(1)`;
+      clone.style.opacity = "0.96";
+      await new Promise(resolve => window.setTimeout(resolve, 720));
+    }
   } finally {
     clone.remove();
     source.style.visibility = "";
   }
 }
 
-  const cardId = state.currentCard.id;
+$("review-ratings").addEventListener("click",async event=>{
   const rating = button.dataset.rating;
   const ratingButtons = $("review-ratings").querySelectorAll("[data-rating]");
   ratingButtons.forEach(item => item.disabled = true);
