@@ -690,7 +690,7 @@
       const len2 = sx * sx + sy * sy;
       const t = len2 > 0 ? clamp(((cursor.x-shot.previousX)*sx + (cursor.y-shot.previousY)*sy)/len2, 0, 1) : 0;
       const nearest = { x: shot.previousX + sx*t, y: shot.previousY + sy*t };
-      if (cursor.active && distance(nearest, cursor) < 13) {
+      if (cursor.active && distance(nearest, cursor) < 22) {
         activateWebTrap(now, { x: cursor.x, y: cursor.y });
         return;
       }
