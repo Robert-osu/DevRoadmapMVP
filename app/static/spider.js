@@ -80,6 +80,7 @@
   let spiderHeat = 0;
   let dragHeatElapsed = 0;
   let chaseHeatElapsed = 0;
+  let cursorWasChasing = false;
   const spiderTaunts = [
     "лох",
     "нефиг руки распускать",
@@ -1244,6 +1245,7 @@
     const beingChased = cursor.active && now - cursor.lastMoveAt < 280 &&
       distance(body, cursor) <= config.cursorFleeRadius;
     if (beingChased && !dragging) {
+      if (!cursorWasChasing) spiderHeat += 1;
       chaseHeatElapsed += dt;
       while (chaseHeatElapsed >= 10) {
         spiderHeat += 5;
@@ -1252,6 +1254,7 @@
     } else {
       chaseHeatElapsed = 0;
     }
+    cursorWasChasing = beingChased && !dragging;
 
     if (!dragging && !beingChased) spiderHeat = Math.max(0, spiderHeat - dt * 1.5);
     spiderHeat = clamp(spiderHeat, 0, 100);
