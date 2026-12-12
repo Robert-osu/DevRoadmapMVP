@@ -1615,6 +1615,7 @@ body.app-modal-open{overflow:hidden}
 }
 .forgotten-card-modal-note{
   margin:0;text-align:center;color:#fff;font-size:var(--font-md);
+  line-height:1.45;white-space:pre-line;
   text-shadow:0 1px 3px rgba(0,0,0,.45);
 }
 .forgotten-card-confirm{align-self:center;min-width:180px}
@@ -1660,7 +1661,7 @@ body.app-modal-open{overflow:hidden}
   position: absolute;
   inset: 0;
   transform-style: preserve-3d;
-  animation: forgotten-card-flip 3s ease-in-out .25s 1 both;
+  animation: none;
 }
 .forgotten-card-face {
   position: absolute;
