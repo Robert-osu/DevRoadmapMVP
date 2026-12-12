@@ -1497,6 +1497,18 @@ function createForgottenCardModal() {
         { duration: 240, easing: "ease-out", fill: "both" })
     : null;
 
+  const animationStartedAt = performance.now();
+  const flipAnimation = flipInner.animate
+    ? flipInner.animate([
+        { transform: "rotateY(0deg)", offset: 0, easing: "cubic-bezier(.2,.05,.4,.2)" },
+        { transform: "rotateY(180deg)", offset: .45, easing: "cubic-bezier(.4,.1,.8,.5)" },
+        { transform: "rotateY(540deg)", offset: .75, easing: "cubic-bezier(.5,.1,.9,.6)" },
+        { transform: "rotateY(1080deg)", offset: 1 }
+      ], { duration: 7000, fill: "forwards" })
+    : null;
+  const previousDifficulty = state.currentCard.difficulty || "very_easy";
+  const previousRarity = state.currentCard.rarity || "common";
+
   let settled = false;
   let resolveConfirmation;
   const confirmed = new Promise(resolve => { resolveConfirmation = resolve; });
@@ -1510,9 +1522,9 @@ function createForgottenCardModal() {
   };
   confirm.addEventListener("click", close);
 
+  const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
+  const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
   const update = card => {
-    const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
-    const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
     const rarity = card.rarity || "common";
     cardShell.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
     cardShell.classList.add("rarity-surface-" + rarity);
@@ -1535,9 +1547,29 @@ function createForgottenCardModal() {
   };
 
   return {
-    update,
+    async revealUpdate(card) {
+      const revealAt = 6000;
+      const remaining = Math.max(0, revealAt - (performance.now() - animationStartedAt));
+      if (remaining) await new Promise(resolve => window.setTimeout(resolve, remaining));
+      update(card);
+      const difficulty = card.difficulty || "very_easy";
+      const rarity = card.rarity || "common";
+      const difficultyText = difficultyLabels[difficulty] || difficultyLabels.very_easy;
+      const previousDifficultyText = difficultyLabels[previousDifficulty] || difficultyLabels.very_easy;
+      const rarityText = rarityLabels[rarity] || rarityLabels.common;
+      const previousRarityText = rarityLabels[previousRarity] || rarityLabels.common;
+      const difficultyLine = previousDifficulty === difficulty
+        ? "Сложность: " + difficultyText + " (без изменений)."
+        : "Сложность: " + previousDifficultyText + " → " + difficultyText + ".";
+      const rarityLine = previousRarity === rarity
+        ? "Редкость: " + rarityText + " (не снижена)."
+        : "Редкость: " + previousRarityText + " → " + rarityText + ".";
+      note.textContent = difficultyLine + "\\n" + rarityLine;
+      if (flipAnimation) await flipAnimation.finished.catch(() => {});
+    },
     async waitForConfirmation() {
       if (entrance) await entrance.finished.catch(() => {});
+      if (flipAnimation) await flipAnimation.finished.catch(() => {});
       confirm.focus();
       await confirmed;
     },
@@ -1563,7 +1595,7 @@ $("review-ratings").addEventListener("click",async event=>{
         body:JSON.stringify({rating})
       });
       if (forgottenModal) {
-        forgottenModal.update(reviewedCard);
+        await forgottenModal.revealUpdate(reviewedCard);
         await forgottenModal.waitForConfirmation();
       }
     } catch (reviewError) {
