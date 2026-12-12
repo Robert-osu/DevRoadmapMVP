@@ -77,6 +77,9 @@
   let webShotUsedForFlee = false;
   let webShot = null;
   let spiderTaunt = null;
+  let spiderHeat = 0;
+  let dragHeatElapsed = 0;
+  let chaseHeatElapsed = 0;
   const spiderTaunts = [
     "лох",
     "нефиг руки распускать",
@@ -577,7 +580,10 @@
     if (trapped) return;
     trapped = true;
     trapPoint = { ...impactPoint };
-    spiderTaunt = { text: spiderTaunts[(Math.random() * spiderTaunts.length) | 0], startedAt: now, duration: 2600 };
+    const tauntTier = Math.min(3, Math.floor(spiderHeat / 25));
+    const tierStart = Math.floor(spiderTaunts.length * tauntTier / 4);
+    const tierEnd = Math.floor(spiderTaunts.length * (tauntTier + 1) / 4);
+    spiderTaunt = { text: spiderTaunts[tierStart + ((Math.random() * (tierEnd - tierStart)) | 0)], startedAt: now, duration: 2600 };
     trapClicksRemaining = 6;
     lastWebShotAt = now;
     webShot = null;
@@ -1200,7 +1206,55 @@
     ctx.quadraticCurveTo(8, -14, 10, -13);
     ctx.stroke();
     ctx.restore();
+    drawSpiderHeat();
     drawSpiderTaunt(now);
+  }
+
+  function drawSpiderHeat() {
+    const barWidth = 54;
+    const barHeight = 5;
+    const x = clamp(body.x - barWidth / 2, 6, width - barWidth - 6);
+    const y = Math.max(10, body.y - 34);
+    const tier = Math.min(3, Math.floor(spiderHeat / 25));
+    const colors = ["#8bcf9b", "#e5cf72", "#ed985c", "#ef5d67"];
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = "rgba(20, 24, 38, .78)";
+    ctx.beginPath();
+    ctx.roundRect(x, y, barWidth, barHeight, 3);
+    ctx.fill();
+    ctx.fillStyle = colors[tier];
+    ctx.beginPath();
+    ctx.roundRect(x, y, barWidth * spiderHeat / 100, barHeight, 3);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function updateSpiderHeat(dt, now) {
+    if (dragging) {
+      dragHeatElapsed += dt;
+      while (dragHeatElapsed >= 10) {
+        spiderHeat += 5;
+        dragHeatElapsed -= 10;
+      }
+    } else {
+      dragHeatElapsed = 0;
+    }
+
+    const beingChased = cursor.active && now - cursor.lastMoveAt < 280 &&
+      distance(body, cursor) <= config.cursorFleeRadius;
+    if (beingChased && !dragging) {
+      chaseHeatElapsed += dt;
+      while (chaseHeatElapsed >= 10) {
+        spiderHeat += 5;
+        chaseHeatElapsed -= 10;
+      }
+    } else {
+      chaseHeatElapsed = 0;
+    }
+
+    if (!dragging && !beingChased) spiderHeat = Math.max(0, spiderHeat - dt * 1.5);
+    spiderHeat = clamp(spiderHeat, 0, 100);
   }
 
   function frame(now) {
@@ -1213,6 +1267,7 @@
       lastScan = now;
     }
     updateCursorBehavior(now);
+    updateSpiderHeat(dt, now);
     updateBody(dt, now);
     updateWebShot(now, dt);
     updateLegs(dt);
@@ -1259,6 +1314,8 @@
   function startDragging(event) {
     if (event.button !== 0 || dragging || distance(body, { x: event.clientX, y: event.clientY }) > 19) return;
     dragging = true;
+    spiderHeat = Math.min(100, spiderHeat + 10);
+    dragHeatElapsed = 0;
     cursor.x = event.clientX;
     cursor.y = event.clientY;
     cursor.active = true;
