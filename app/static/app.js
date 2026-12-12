@@ -681,6 +681,7 @@ $("clear-flashcards").addEventListener("click", async () => {
 
 const flashcardAddDialog = $("flashcard-add-dialog");
 $("add-flashcard").addEventListener("click", () => AppModalManager.open(flashcardAddDialog));
+$("flashcard-add-cancel").addEventListener("click", () => AppModalManager.close(flashcardAddDialog));
 $("flashcard-choose-file").addEventListener("click", () => $("import-flashcards-file").click());
 $("flashcard-create-manually").addEventListener("click", () => {
   AppModalManager.close(flashcardAddDialog);
