@@ -19,6 +19,52 @@
 .answer-divider{height:1px;background:var(--line);margin:4px 0 13px}
 .review-github{color:#5369dc;font-weight:700;text-decoration:none}
 .rating-button{border:1px solid var(--line);border-radius:9px;padding:10px 5px;background:#fff;cursor:pointer;color:#3c4655}
+
+/* Tactile feedback for the review actions below the flashcard. */
+#flashcard-panel .rating-button,
+#flashcard-panel button.rating-button,
+#flashcard-panel .primary-button,
+#flashcard-panel button.review-action,
+#flashcard-panel button[data-rating] {
+  transition: transform 140ms ease, box-shadow 140ms ease, filter 140ms ease,
+    border-color 140ms ease;
+  transform: translateY(0);
+  -webkit-tap-highlight-color: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  #flashcard-panel .rating-button:hover,
+  #flashcard-panel .primary-button:hover,
+  #flashcard-panel button.review-action:hover,
+  #flashcard-panel button[data-rating]:hover {
+    transform: translateY(-2px);
+    filter: brightness(.97);
+    box-shadow: 0 4px 11px rgba(25, 35, 55, .12);
+  }
+}
+#flashcard-panel .rating-button:active,
+#flashcard-panel .primary-button:active,
+#flashcard-panel button.review-action:active,
+#flashcard-panel button[data-rating]:active {
+  transform: translateY(1px) scale(.975);
+  filter: brightness(.93);
+  box-shadow: 0 1px 3px rgba(25, 35, 55, .12);
+}
+#flashcard-panel .rating-button:focus-visible,
+#flashcard-panel .primary-button:focus-visible,
+#flashcard-panel button.review-action:focus-visible,
+#flashcard-panel button[data-rating]:focus-visible {
+  outline: 2px solid var(--accent, #7185ed);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #flashcard-panel .rating-button,
+  #flashcard-panel .primary-button,
+  #flashcard-panel button.review-action,
+  #flashcard-panel button[data-rating] {
+    transition: none;
+  }
+}
+
 .rating-button b,.rating-button small{display:block}.rating-button b{font-size: var(--font-md)}.rating-button small{font-size: var(--font-sm);color:var(--muted);margin-top:4px}
 .rating-again{background:#fff8f4;border-color:#f2ded3}.rating-good{background:#f5f7ff;border-color:#dfe4f7}.rating-easy{background:#f0faf5;border-color:#d7eee1}
 .flashcard-hint{font-size: var(--font-sm);color:#929baa;line-height:1.5;margin:10px 3px 0}
