@@ -674,7 +674,8 @@
       const alpha = webShot.phase === "fade" ? 1-clamp((now-webShot.fadeStartedAt)/280,0,1) : 1;
       const angle = Math.atan2(shot.y-shot.previousY, shot.x-shot.previousX);
       ctx.globalAlpha = alpha;
-      ctx.translate(shot.x, shot.y); ctx.rotate(angle); ctx.scale(4 * spiderWebScale(), 4 * spiderWebScale());
+      const projectileScale = 1.5 * spiderWebScale();
+      ctx.translate(shot.x, shot.y); ctx.rotate(angle); ctx.scale(projectileScale, projectileScale);
       ctx.strokeStyle = "rgba(205,218,255,.98)"; ctx.lineWidth = 4.2;
       ctx.beginPath();
       ctx.moveTo(-27, 0);
