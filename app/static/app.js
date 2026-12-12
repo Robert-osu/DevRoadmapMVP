@@ -780,7 +780,15 @@ function openFlashcardEditor(card = null) {
   $("flashcard-category").value = card?.category || "Общее";
   $("flashcard-difficulty").value = card?.difficulty || "";
   $("flashcard-rarity").value = card?.rarity || "";
-  $("flashcard-stage").value = card?.stage || "";
+  const stageSelect = $("flashcard-stage");
+  stageSelect.replaceChildren(new Option("Не указан", ""));
+  [...(state.currentSubject?.stages || [])]
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .forEach(stage => stageSelect.add(new Option(stage.title || stage.id, stage.id)));
+  if (card?.stage && ![...stageSelect.options].some(option => option.value === card.stage)) {
+    stageSelect.add(new Option(card.stage, card.stage));
+  }
+  stageSelect.value = card?.stage || "";
   $("flashcard-topic").value = card?.topic_id ? String(card.topic_id) : "";
   $("flashcard-editor-message").textContent = "";
   AppModalManager.open("flashcard-editor");
