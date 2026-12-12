@@ -1500,9 +1500,8 @@ function createForgottenCardModal() {
   const animationStartedAt = performance.now();
   const flipAnimation = flipInner.animate
     ? flipInner.animate([
-        { transform: "rotateY(0deg)", offset: 0, easing: "cubic-bezier(.2,.05,.4,.2)" },
-        { transform: "rotateY(180deg)", offset: .20, easing: "cubic-bezier(.55,.02,.9,.35)" },
-        { transform: "rotateY(1440deg)", offset: .84, easing: "cubic-bezier(.12,.72,.2,1)" },
+        { transform: "rotateY(0deg)", offset: 0, easing: "cubic-bezier(.4,0,1,1)" },
+        { transform: "rotateY(1440deg)", offset: .86, easing: "cubic-bezier(0,0,.2,1)" },
         { transform: "rotateY(1800deg)", offset: 1 }
       ], { duration: 7000, fill: "forwards" })
     : null;
