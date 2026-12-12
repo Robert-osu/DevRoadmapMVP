@@ -524,6 +524,32 @@
       return;
     }
 
+    const beingChased = now - cursor.lastMoveAt < 280 && d <= config.cursorFleeRadius;
+    const aggressiveChase = spiderHeat >= 50 && !beingChased && !webShot;
+    if (aggressiveChase) {
+      // At high irritation the spider approaches the cursor, but keeps a safe gap.
+      const stopRadius = 78;
+      if (d > stopRadius) {
+        cursorMode = "flee";
+        const cursorMoved = !fleeCursorOrigin || distance(cursor, fleeCursorOrigin) > 24;
+        if (!fleeGoal || cursorMoved || distance(body, fleeGoal) < 18) {
+          const dx = body.x - cursor.x;
+          const dy = body.y - cursor.y;
+          const length = Math.hypot(dx, dy) || 1;
+          fleeGoal = {
+            x: clamp(cursor.x + dx / length * stopRadius, 40, Math.max(41, width - 40)),
+            y: clamp(cursor.y + dy / length * stopRadius, 48, Math.max(49, height - 48))
+          };
+          fleeCursorOrigin = { x: cursor.x, y: cursor.y };
+        }
+      } else {
+        cursorMode = "freeze";
+        fleeGoal = null;
+      }
+      followStartedAt = 0;
+      return;
+    }
+
     if (d <= config.cursorFleeRadius ||
         (cursorMode === "crouch" && d <= config.cursorReleaseRadius)) {
       cursorMode = "flee";
