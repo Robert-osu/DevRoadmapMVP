@@ -139,7 +139,11 @@ function updateStageFilterLabels() {
   const select = $("stage-filter");
   if (!select) return;
   [...select.options].forEach(option => {
-    if (stageOrder.includes(option.value)) option.textContent = stageDisplayName(option.value);
+    const stage = stageOrder.find(value => value === option.value);
+    if (stage) {
+      option.value = stage;
+      option.textContent = stageDisplayName(stage);
+    }
   });
 }
 readUiState();
