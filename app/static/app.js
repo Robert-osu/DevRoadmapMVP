@@ -3,7 +3,7 @@ if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
 const state = {
   topics: [], subjects: [], currentSubject: null, subjectId: "english", selected: null, flashcards: [], dueCards: [], cardSummary: null,
-  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false, sessionNextDue: null
+  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false, sessionNextDue: null, sessionExpiresAt: null
 };
 const $ = (id) => document.getElementById(id);
 const UI_STATE_KEY = "devroadmap-ui-state";
@@ -1096,18 +1096,16 @@ function renderFlashcardLauncherStats(summary = state.cardSummary) {
 }
 
 async function refreshFlashcards() {
-  const [cards, due, summary] = await Promise.all([
+  const [cards, session, summary] = await Promise.all([
     api("/api/flashcards"),
-    api("/api/flashcards/due"),
+    api("/api/flashcards/session"),
     api("/api/flashcards/summary")
   ]);
   state.flashcards = cards;
-  state.dueCards = due;
+  state.dueCards = session.cards || [];
   state.cardSummary = summary;
-  state.sessionNextDue = due.length ? null : state.flashcards
-    .map(card => new Date(card.next_due).getTime())
-    .filter(timestamp => Number.isFinite(timestamp) && timestamp > Date.now())
-    .sort((a, b) => a - b)[0] || null;
+  state.sessionExpiresAt = session.expires_at ? new Date(session.expires_at).getTime() : null;
+  state.sessionNextDue = session.active ? null : (session.next_session_at ? new Date(session.next_session_at).getTime() : null);
   state.flashcardsLoaded = true;
   $("flashcard-stats").setAttribute("aria-busy", "false");
   $("flashcard-manager-list").setAttribute("aria-busy", "false");
@@ -1115,11 +1113,11 @@ async function refreshFlashcards() {
   $("flashcard-manager-list").classList.remove("loading-shell");
   renderFlashcardManager();
   renderFlashcardLauncherStats(summary);
-  if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
-    state.currentCard = due[0] || null;
+  if (!state.currentCard || !state.dueCards.some(card=>card.id===state.currentCard.id)) {
+    state.currentCard = state.dueCards[0] || null;
     state.answerShown = false;
   } else {
-    state.currentCard = due.find(card=>card.id===state.currentCard.id);
+    state.currentCard = state.dueCards.find(card=>card.id===state.currentCard.id);
   }
   renderReviewCard();
 }
@@ -1444,11 +1442,25 @@ $("review-ratings").addEventListener("click",async event=>{
     }
 
     // Сначала сразу обновляем текущую сессию и показываем следующую карточку.
-    // Отдельный запрос статистики не должен задерживать уменьшение очереди.
+    // Отдельные запросы не должны задерживать уменьшение очереди.
     state.currentCard = state.dueCards[0] || null;
     state.answerShown = false;
     renderFlashcardLauncherStats();
     renderReviewCard();
+
+    // Сервер фиксирует завершение сессии и время следующей порции.
+    try {
+      const session = await api("/api/flashcards/session");
+      state.dueCards = session.cards || [];
+      state.sessionExpiresAt = session.expires_at ? new Date(session.expires_at).getTime() : null;
+      state.sessionNextDue = session.active ? null : (session.next_session_at ? new Date(session.next_session_at).getTime() : null);
+      state.currentCard = state.dueCards[0] || null;
+      state.answerShown = false;
+      renderFlashcardLauncherStats();
+      renderReviewCard();
+    } catch (sessionError) {
+      console.error("Не удалось обновить учебную сессию:", sessionError);
+    }
 
     const nextCardId = state.currentCard?.id;
     const answerButton = $("show-review-answer");
@@ -1542,15 +1554,16 @@ document.addEventListener("visibilitychange", () => {
 // Таймер расписания работает только пока вкладка видима.
 let flashcardClockTimer = null;
 function updateFlashcardClock() {
-  if (!state.flashcardsLoaded || state.currentCard || !state.flashcards.length) return;
-  const nextDue = state.sessionNextDue;
-  if (Number.isFinite(nextDue) && nextDue <= Date.now()) {
-    if (!state.checkingDue) {
-      state.checkingDue = true;
-      refreshFlashcards().finally(() => { state.checkingDue = false; });
-    }
+  if (!state.flashcardsLoaded) return;
+  const now = Date.now();
+  const sessionExpired = Number.isFinite(state.sessionExpiresAt) && state.sessionExpiresAt <= now;
+  const nextSessionReady = !state.currentCard && Number.isFinite(state.sessionNextDue) && state.sessionNextDue <= now;
+  if ((sessionExpired || nextSessionReady) && !state.checkingDue) {
+    state.checkingDue = true;
+    refreshFlashcards().finally(() => { state.checkingDue = false; });
     return;
   }
+  if (state.currentCard || !state.flashcards.length) return;
   $("review-question").textContent = formatTimeUntilNextCard();
 }
 function startFlashcardClock() {
