@@ -218,8 +218,11 @@
   </main>
 
 
-  <button class="flashcard-launcher" id="flashcard-launcher" type="button">
-    <span class="launcher-icon">▤</span><b id="flashcard-due-count">0</b>
+  <button class="flashcard-launcher" id="flashcard-launcher" type="button" aria-label="Повторение карточек: сейчас, всего к изучению и выучено">
+    <span class="launcher-icon" aria-hidden="true">▤</span>
+    <span class="launcher-stat launcher-stat-current"><b id="flashcard-due-count">0</b><small>Сейчас</small></span>
+    <span class="launcher-stat launcher-stat-total"><b id="flashcard-study-count">0</b><small>К изучению</small></span>
+    <span class="launcher-stat launcher-stat-mastered"><b id="flashcard-mastered-count">0</b><small>Выучено</small></span>
   </button>
 
   <section class="flashcard-panel hidden" id="flashcard-panel" aria-label="Повторение">
