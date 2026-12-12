@@ -1498,12 +1498,13 @@ function createForgottenCardModal() {
     : null;
 
   const animationStartedAt = performance.now();
+  cardShell.classList.add("forgotten-card-spinning");
   const flipAnimation = flipInner.animate
     ? flipInner.animate([
         { transform: "rotateY(0deg)", offset: 0, easing: "cubic-bezier(.2,.05,.4,.2)" },
-        { transform: "rotateY(180deg)", offset: .45, easing: "cubic-bezier(.4,.1,.8,.5)" },
-        { transform: "rotateY(540deg)", offset: .75, easing: "cubic-bezier(.5,.1,.9,.6)" },
-        { transform: "rotateY(1080deg)", offset: 1 }
+        { transform: "rotateY(180deg)", offset: .43, easing: "cubic-bezier(.35,.05,.8,.45)" },
+        { transform: "rotateY(1080deg)", offset: .86, easing: "cubic-bezier(.1,.7,.2,1)" },
+        { transform: "rotateY(1440deg)", offset: 1 }
       ], { duration: 7000, fill: "forwards" })
     : null;
   const previousDifficulty = state.currentCard.difficulty || "very_easy";
@@ -1566,6 +1567,7 @@ function createForgottenCardModal() {
         : "Редкость: " + previousRarityText + " → " + rarityText + ".";
       note.textContent = difficultyLine + "\n" + rarityLine;
       if (flipAnimation) await flipAnimation.finished.catch(() => {});
+      cardShell.classList.remove("forgotten-card-spinning");
     },
     async waitForConfirmation() {
       if (entrance) await entrance.finished.catch(() => {});
