@@ -1222,8 +1222,8 @@
     drawWebTrap();
     drawReturningCursor(now);
 
-    // From irritation level 2 onward, give the spider a larger, heavier silhouette.
-    const sizeScale = spiderHeat >= 25 ? 1.22 : 1;
+    // Increase the spider's silhouette progressively with each irritation tier.
+    const sizeScale = spiderHeat >= 75 ? 1.55 : spiderHeat >= 50 ? 1.38 : spiderHeat >= 25 ? 1.22 : 1;
     ctx.save();
     ctx.translate(body.x, body.y);
     ctx.scale(sizeScale, sizeScale);
