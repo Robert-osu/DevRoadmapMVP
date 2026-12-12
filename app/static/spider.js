@@ -859,9 +859,8 @@
       ctx.stroke();
     }
 
-    // Enlarge the caught-pointer web and its visible impact ring up to 400%.
+    // Keep the caught pointer at its original size.
     ctx.translate(trapPoint.x, trapPoint.y);
-    ctx.scale(4, 4);
     // Draw a frozen pointer glyph at the impact point, not at the live mouse.
     ctx.fillStyle = "rgba(35, 45, 77, .96)";
     ctx.strokeStyle = "#f4f6ff";
@@ -878,11 +877,15 @@
     ctx.fill();
     ctx.stroke();
 
+    // Only the web's impact ring is enlarged; the pointer itself stays unchanged.
+    ctx.save();
+    ctx.scale(4, 4);
     ctx.strokeStyle = `rgba(224, 232, 255, ${pulse})`;
     ctx.lineWidth = 2.8;
     ctx.beginPath();
     ctx.arc(8, 12, 34 + Math.sin(now / 150) * 3, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.restore();
 
     ctx.font = "700 16px system-ui, sans-serif";
     ctx.textAlign = "left";
