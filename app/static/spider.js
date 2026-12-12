@@ -1223,7 +1223,7 @@
     drawReturningCursor(now);
 
     // Increase the spider's silhouette progressively with each irritation tier.
-    const sizeScale = spiderHeat >= 75 ? 1.55 : spiderHeat >= 50 ? 1.38 : spiderHeat >= 25 ? 1.22 : 1;
+    const sizeScale = spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 1.7 : spiderHeat >= 25 ? 1.4 : 1;
     ctx.save();
     ctx.translate(body.x, body.y);
     ctx.scale(sizeScale, sizeScale);
