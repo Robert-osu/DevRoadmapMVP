@@ -191,7 +191,6 @@ function rebuildHeroMosaic() {
   MOSAIC_COLS = cols;
   MOSAIC_ROWS = rows;
   mosaicCellSize = cellSize;
-  heroMosaic.querySelectorAll(".mosaic-wave-layer").forEach(layer => layer.remove());
   mosaicCells.length = 0;
   heroMosaic.querySelectorAll(".mosaic-cell").forEach(cell => cell.remove());
   heroMosaic.style.setProperty("--mosaic-cols", MOSAIC_COLS);
@@ -235,37 +234,29 @@ function updateHeroMosaic(percent) {
   });
 }
 function triggerHeroMosaicWave(originCell = null) {
-  if (!mosaicCells.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!mosaicCells.length || document.hidden ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const now = performance.now();
   if (now - lastMosaicWaveAt < 300) return;
   lastMosaicWaveAt = now;
 
   const origin = originCell || mosaicCells[Math.floor(Math.random() * mosaicCells.length)];
   const ox = Number(origin.dataset.col), oy = Number(origin.dataset.row);
-  const layer = document.createElement("div");
-  layer.className = "mosaic-wave-layer";
-  layer.setAttribute("aria-hidden", "true");
-  const fragment = document.createDocumentFragment();
-  let longestDelay = 0;
 
-  mosaicCells.forEach(sourceCell => {
-    const col = Number(sourceCell.dataset.col);
-    const row = Number(sourceCell.dataset.row);
+  // Reuse the existing mosaic cells instead of creating a duplicate DOM grid.
+  mosaicCells.forEach(cell => {
+    const col = Number(cell.dataset.col);
+    const row = Number(cell.dataset.row);
     const delay = Math.hypot(col - ox, row - oy) * 34;
-    longestDelay = Math.max(longestDelay, delay);
-
-    const cell = document.createElement("span");
-    cell.className = "mosaic-wave-cell";
-    if (sourceCell.classList.contains("is-filled")) cell.classList.add("is-filled");
     cell.style.setProperty("--wave-delay", delay + "ms");
-    cell.style.gridColumn = String(col + 1);
-    cell.style.gridRow = String(row + 1);
-    fragment.appendChild(cell);
+    cell.classList.remove("is-wave");
   });
 
-  layer.appendChild(fragment);
-  heroMosaic.appendChild(layer);
-  window.setTimeout(() => layer.remove(), longestDelay + 760);
+  // A single frame boundary restarts the CSS animations without forcing layout.
+  window.requestAnimationFrame(() => {
+    if (document.hidden || !heroMosaic.isConnected) return;
+    mosaicCells.forEach(cell => cell.classList.add("is-wave"));
+  });
 }
 if (heroMosaic) {
   heroMosaic.addEventListener("click", event => {
@@ -281,7 +272,8 @@ if (heroMosaic) {
   });
   function startMosaicWaveTimer() {
     if (mosaicWaveTimer !== null || document.hidden ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        (window.AppModalManager && window.AppModalManager.isOpen())) return;
     mosaicWaveTimer = window.setInterval(() => triggerHeroMosaicWave(), 8500);
   }
   function stopMosaicWaveTimer() {
@@ -289,14 +281,22 @@ if (heroMosaic) {
     window.clearInterval(mosaicWaveTimer);
     mosaicWaveTimer = null;
   }
-  startMosaicWaveTimer();
+  heroMosaic.addEventListener("animationend", event => {
+    if (event.animationName === "mosaic-wave" && event.target.classList.contains("mosaic-cell")) {
+      event.target.classList.remove("is-wave");
+    }
+  });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopMosaicWaveTimer();
+    else startMosaicWaveTimer();
+  });
   if (window.AppModalManager) {
-    window.AppModalManager.subscribe((open) => {
+    window.AppModalManager.subscribe(open => {
       if (open) stopMosaicWaveTimer();
       else startMosaicWaveTimer();
     });
-    if (window.AppModalManager.isOpen()) stopMosaicWaveTimer();
   }
+  startMosaicWaveTimer();
 }
 function renderProgress(progress) {
   $("progress-details").setAttribute("aria-busy", "false");
