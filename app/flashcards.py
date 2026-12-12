@@ -1208,7 +1208,6 @@ def get_flashcard_session(db: Session = Depends(get_db)):
             session.completed_at = now.isoformat()
             session.next_session_at = None
             db.commit()
-            session = None
         else:
             card_ids = json.loads(session.card_ids_json or "[]")
             completed_ids = set(json.loads(session.completed_ids_json or "[]"))
