@@ -1681,6 +1681,11 @@ body.app-modal-open{overflow:hidden}
   -webkit-backface-visibility: hidden;
 }
 .forgotten-card-face-back { transform: rotateY(180deg); }
+/* Keep card surfaces visible while hiding all labels and text during the spin. */
+.forgotten-card-spinning .forgotten-card-face > * {
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
 .forgotten-card-face .review-card-top { width: 100%; flex: 0 0 auto; }
 .forgotten-card-face .review-card-symbol { flex: 0 0 auto; }
 .forgotten-card-face .review-difficulty { flex: 0 0 auto; }
