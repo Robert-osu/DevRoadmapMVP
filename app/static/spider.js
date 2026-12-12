@@ -1089,7 +1089,8 @@
       if (!document.hidden) saveTimer = window.setInterval(saveState, saveIntervalMs);
     }
     const programmerExpanded = document.fullscreenElement === document.querySelector(".programmer-workspace-shell");
-    const shouldPause = document.hidden || motionPreference.matches || editorActive || programmerExpanded;
+    const modalOpen = Boolean(document.querySelector("dialog[open]"));
+    const shouldPause = document.hidden || motionPreference.matches || editorActive || modalOpen || programmerExpanded;
     if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
 
@@ -1167,6 +1168,7 @@
     window.removeEventListener("blur", clearCursor);
     document.removeEventListener("visibilitychange", syncAnimationState);
     document.removeEventListener("focusin", handleEditorFocus);
+    modalObserver.disconnect();
     const editorDialog = document.getElementById("flashcard-editor");
     if (editorDialog) editorDialog.removeEventListener("close", handleEditorClose);
     window.removeEventListener("pagehide", saveState);
@@ -1222,6 +1224,10 @@
   document.addEventListener("visibilitychange", syncAnimationState);
   document.addEventListener("fullscreenchange", syncAnimationState);
   document.addEventListener("focusin", handleEditorFocus);
+  // Pause the spider whenever any native modal dialog is opened, not only
+  // the manual card editor. Data requests and imports can continue normally.
+  const modalObserver = new MutationObserver(syncAnimationState);
+  modalObserver.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["open"] });
   const editorDialog = document.getElementById("flashcard-editor");
   if (editorDialog) editorDialog.addEventListener("close", handleEditorClose);
   window.addEventListener("pagehide", saveState);
