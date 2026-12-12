@@ -22,6 +22,9 @@
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = t => t * t * (3 - 2 * t);
   const spiderSpeedMultiplier = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 5 / 3 : spiderHeat >= 25 ? 4 / 3 : 1;
+  const spiderSizeScale = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 1.7 : spiderHeat >= 25 ? 1.4 : 1;
+  // Web visuals follow irritation continuously, without abrupt jumps at tier boundaries.
+  const spiderWebScale = () => 0.65 + spiderHeat / 100 * 0.35;
   // Larger bodies need a wider planted stance so the feet do not tuck under
   // the torso as the visual scale increases.
   const legSpreadMultiplier = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 5 / 3 : spiderHeat >= 25 ? 4 / 3 : 1;
@@ -652,7 +655,8 @@
       const p = clamp((now-webShot.startedAt)/700, 0, 1);
       const rx = body.x - Math.cos(body.angle)*13, ry = body.y - Math.sin(body.angle)*13;
       ctx.strokeStyle = "rgba(190, 207, 255, " + (0.25+p*0.5) + ")";
-      ctx.lineWidth = 2.8; ctx.setLineDash([5,6]);
+      const webScale = spiderWebScale();
+      ctx.lineWidth = 2.8 * webScale; ctx.setLineDash([5 * webScale, 6 * webScale]);
       const aimDx = cursor.x - rx, aimDy = cursor.y - ry;
       const aimLength = Math.hypot(aimDx, aimDy) || 1;
       const aimEnd = {
@@ -662,15 +666,15 @@
       ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(aimEnd.x,aimEnd.y); ctx.stroke();
       ctx.setLineDash([]);
       ctx.strokeStyle = "rgba(190,207,255,.7)";
-      ctx.beginPath(); ctx.arc(aimEnd.x, aimEnd.y, 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(aimEnd.x, aimEnd.y, 7 * webScale, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = "rgba(190,207,255,.9)";
-      ctx.beginPath(); ctx.arc(rx,ry,5+p*3,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(rx,ry,(5+p*3)*webScale,0,Math.PI*2); ctx.fill();
     } else if (webShot.projectile) {
       const shot = webShot.projectile;
       const alpha = webShot.phase === "fade" ? 1-clamp((now-webShot.fadeStartedAt)/280,0,1) : 1;
       const angle = Math.atan2(shot.y-shot.previousY, shot.x-shot.previousX);
       ctx.globalAlpha = alpha;
-      ctx.translate(shot.x, shot.y); ctx.rotate(angle); ctx.scale(4, 4);
+      ctx.translate(shot.x, shot.y); ctx.rotate(angle); ctx.scale(4 * spiderWebScale(), 4 * spiderWebScale());
       ctx.strokeStyle = "rgba(205,218,255,.98)"; ctx.lineWidth = 4.2;
       ctx.beginPath();
       ctx.moveTo(-27, 0);
@@ -730,17 +734,18 @@
     if (!trapped || !trapPoint) return;
     const now = performance.now();
     const pulse = 0.5 + Math.sin(now / 115) * 0.12;
+    const webScale = spiderWebScale();
 
     // The web stays attached to the point where the shot landed.
     ctx.save();
     ctx.lineCap = "round";
     ctx.strokeStyle = "rgba(191, 207, 255, .82)";
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3.2 * webScale;
     ctx.beginPath();
     ctx.moveTo(body.x, body.y);
     ctx.quadraticCurveTo(
-      (body.x + trapPoint.x) * 0.5 + Math.sin(now / 180) * 9,
-      (body.y + trapPoint.y) * 0.5 + Math.cos(now / 210) * 9,
+      (body.x + trapPoint.x) * 0.5 + Math.sin(now / 180) * 9 * webScale,
+      (body.y + trapPoint.y) * 0.5 + Math.cos(now / 210) * 9 * webScale,
       trapPoint.x,
       trapPoint.y
     );
@@ -752,11 +757,11 @@
     const nx = -dy / length;
     const ny = dx / length;
     ctx.strokeStyle = "rgba(210, 220, 255, .42)";
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 1.8 * webScale;
     for (let i = -2; i <= 2; i++) {
       ctx.beginPath();
       ctx.moveTo(trapPoint.x, trapPoint.y);
-      ctx.lineTo(trapPoint.x - dx * 0.13 + nx * i * 11, trapPoint.y - dy * 0.13 + ny * i * 11);
+      ctx.lineTo(trapPoint.x - dx * 0.13 + nx * i * 11 * webScale, trapPoint.y - dy * 0.13 + ny * i * 11 * webScale);
       ctx.stroke();
     }
 
@@ -1185,7 +1190,7 @@
     drawReturningCursor(now);
 
     // Increase the spider's silhouette progressively with each irritation tier.
-    const sizeScale = spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 1.7 : spiderHeat >= 25 ? 1.4 : 1;
+    const sizeScale = spiderSizeScale();
     // Leg reach and joint lengths are already scaled in the geometry
     // calculations. Scaling the canvas here would enlarge them a second time.
     legs.forEach(drawLeg);
