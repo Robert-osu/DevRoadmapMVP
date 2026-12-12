@@ -1451,3 +1451,18 @@ body.app-modal-open{overflow:hidden}
 @media (prefers-reduced-motion: reduce) {
   .hero-mosaic .mosaic-cell.is-wave::after { animation: none; }
 }
+
+
+/* One shared canvas renders concurrent mosaic waves without cloning the tile grid. */
+.hero-mosaic .mosaic-wave-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-mosaic .mosaic-wave-canvas { display: none; }
+}
