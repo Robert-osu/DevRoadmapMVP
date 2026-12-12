@@ -1309,6 +1309,14 @@ def get_flashcard_session(
             )
             db.commit()
 
+    if session and session.completed and session.card_ids_json:
+        # Recalculate legacy and persisted session timers from the actual ratings:
+        # only Again cards gate the next session; new-card quota is applied below.
+        previous_card_ids = json.loads(session.card_ids_json or "[]")
+        if previous_card_ids:
+            session.next_session_at = _session_next_due(db, previous_card_ids, now)
+            db.commit()
+
     if session and session.completed and session.next_session_at:
         try:
             next_session_at = datetime.fromisoformat(session.next_session_at)
