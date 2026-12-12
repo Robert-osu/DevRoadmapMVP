@@ -85,10 +85,15 @@
 
   function openQuickNodeMenu(clientX, clientY) {
     closeQuickNodeMenu();
-    const area = workspace.getBoundingClientRect();
+    const viewportRect = workspaceViewport.getBoundingClientRect();
+    // Convert screen coordinates through the viewport scroll offset. Using
+    // workspace.getBoundingClientRect() here double-counts the pan offset,
+    // which sends the radial menu toward the far edge after panning.
     const point = {
-      x: Math.max(0, Math.min(workspace.offsetWidth, (clientX - area.left) / workspaceZoom)),
-      y: Math.max(0, Math.min(workspace.offsetHeight, (clientY - area.top) / workspaceZoom))
+      x: Math.max(0, Math.min(workspace.offsetWidth,
+        (workspaceViewport.scrollLeft + clientX - viewportRect.left) / workspaceZoom)),
+      y: Math.max(0, Math.min(workspace.offsetHeight,
+        (workspaceViewport.scrollTop + clientY - viewportRect.top) / workspaceZoom))
     };
     quickMenuPosition = point;
     const menu = document.createElement("div");
@@ -179,25 +184,24 @@
   }, { passive: true });
 
   document.addEventListener("keydown", event => {
-    if (event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.code !== "Space") return;
     const target = event.target;
-    const focusedFullscreenButton = target instanceof HTMLElement && target.id === "programmer-fullscreen";
     const editable = target instanceof HTMLElement &&
       (target.isContentEditable || target.matches("input, textarea, select"));
     if (editable) return;
+
+    // Always suppress the browser's Space scrolling, including repeated
+    // keydown events while the key is held after opening the radial menu.
+    event.preventDefault();
+    event.stopPropagation();
+
+    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
 
     const pointerInsideViewport = workspaceViewport && lastWorkspacePointer && (() => {
       const rect = workspaceViewport.getBoundingClientRect();
       return lastWorkspacePointer.x >= rect.left && lastWorkspacePointer.x <= rect.right &&
         lastWorkspacePointer.y >= rect.top && lastWorkspacePointer.y <= rect.bottom;
     })();
-
-    // Пока используется Space в редакторе, браузер не должен прокручивать страницу
-    // или активировать сфокусированную кнопку.
-    if (quickMenu || pointerInsideViewport || focusedFullscreenButton) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
 
     if (quickMenu || !pointerInsideViewport) return;
     openQuickNodeMenu(lastWorkspacePointer.x, lastWorkspacePointer.y);
@@ -206,9 +210,14 @@
   // Выбор фиксируется только при отпускании пробела: пока клавиша зажата,
   // курсор свободно перемещается между пунктами кругового меню.
   document.addEventListener("keyup", event => {
-    if (event.code !== "Space" || !quickMenu) return;
+    if (event.code !== "Space") return;
+    const target = event.target;
+    const editable = target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea, select"));
+    if (editable) return;
     event.preventDefault();
     event.stopPropagation();
+    if (!quickMenu) return;
     const selectedOption = quickMenuOptions[quickMenuActiveIndex];
     if (selectedOption) addQuickNode(selectedOption.kind);
     else closeQuickNodeMenu();
@@ -280,11 +289,6 @@
   }, true);
 
   const nodeClipboardKey = storageKey + ".node-clipboard";
-
-  function isEditableTarget(target) {
-    return target instanceof HTMLElement &&
-      (target.isContentEditable || target.matches("input, textarea, select"));
-  }
 
   function copySelectedNodes() {
     const copied = Array.from(selectedNodes).filter(node => node !== startNode);
@@ -407,7 +411,34 @@
     return true;
   }
 
+  // Give the actual workspace keyboard focus when the user interacts with it.
+  // This works identically in the normal and expanded editor layouts.
+  workspace.tabIndex = 0;
+  workspace.addEventListener("pointerdown", event => {
+    if (isEditableTarget(event.target)) return;
+    workspace.focus({ preventScroll: true });
+  }, true);
+
+  function isEditableTarget(target) {
+    return target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea, select, button"));
+  }
+
+  function isProgrammerWorkspaceFocused(event) {
+    const target = event.target;
+    return workspace.contains(target) || document.activeElement === workspace;
+  }
+
+  document.addEventListener("pointerdown", event => {
+    if (!workspace.contains(event.target) && document.activeElement === workspace) {
+      workspace.blur();
+    }
+  }, true);
+
   document.addEventListener("keydown", event => {
+    // Clipboard shortcuts belong only to the editor workspace, never to the
+    // surrounding programmer controls, other tabs, or the rest of the page.
+    if (!isProgrammerWorkspaceFocused(event)) return;
     if (event.isComposing || isEditableTarget(event.target)) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
 
@@ -668,20 +699,18 @@
   }
 
   function snapshot() {
-    const area = workspace.getBoundingClientRect();
     return {
-      version: 4,
-      nodes: nodes.map(node => {
-        const rect = node.getBoundingClientRect();
-        return {
+      version: 5,
+      nodes: nodes.map(node => ({
           id: node.id,
-          x: area.width ? (rect.left - area.left) / area.width : 0,
-          y: area.height ? (rect.top - area.top) / area.height : 0,
+          // offsetLeft/Top are stable workspace coordinates, even while the
+          // programmer view is hidden or the workspace is zoomed.
+          x: node.offsetLeft,
+          y: node.offsetTop,
           parameters: Object.fromEntries(Array.from(node.querySelectorAll("input, select, textarea"))
             .filter(field => field.id)
             .map(field => [field.id, field.value]))
-        };
-      }),
+        })),
       connections: edges.map(edge => ({ from: edge.from, to: edge.to }))
     };
   }
@@ -695,8 +724,22 @@
   }
 
   function applyProgram(data) {
-    if (!data || ![1, 2, 3, 4].includes(data.version) || !Array.isArray(data.nodes)) {
+    if (!data || ![1, 2, 3, 4, 5].includes(data.version) || !Array.isArray(data.nodes)) {
       throw new Error("Некорректный формат программы");
+    }
+
+    // The HTML contains starter action nodes on every page load. Once a
+    // program has been saved, its node list is authoritative: remove any
+    // starter/dynamic nodes that the user deleted before restoring positions.
+    const savedNodeIds = new Set(
+      data.nodes.filter(saved => saved && typeof saved.id === "string").map(saved => saved.id)
+    );
+    for (let index = nodes.length - 1; index >= 0; index--) {
+      const node = nodes[index];
+      if (node === startNode || savedNodeIds.has(node.id)) continue;
+      nodeById.delete(node.id);
+      node.remove();
+      nodes.splice(index, 1);
     }
 
     data.nodes.forEach(saved => {
@@ -720,17 +763,38 @@
       if (Number.isFinite(sequence)) quickNodeSequence = Math.max(quickNodeSequence, sequence);
     });
 
+    // Older snapshots could be written while the editor was display:none.
+    // In that case getBoundingClientRect() returned zero dimensions and every
+    // node was persisted at (0, 0). Detect and recover that collapsed layout.
+    const legacyLayoutCollapsed = data.version <= 4 && data.nodes.length > 1 &&
+      data.nodes.every(saved => Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
+        Math.abs(saved.x) < 0.001 && Math.abs(saved.y) < 0.001);
+
     data.nodes.forEach(saved => {
       const node = nodes.find(item => item.id === saved.id);
       if (!node) return;
 
-      if (Number.isFinite(saved.x)) {
-        const x = Math.max(0, Math.min(1, saved.x));
-        node.style.left = (x * 100) + "%";
+      if (legacyLayoutCollapsed) {
+        const dynamicIndex = nodes.indexOf(node) - 7;
+        if (dynamicIndex >= 0) {
+          node.style.left = (260 + (dynamicIndex % 5) * 240) + "px";
+          node.style.top = (210 + Math.floor(dynamicIndex / 5) * 190) + "px";
+        }
+      } else if (Number.isFinite(saved.x)) {
+        if (data.version >= 5) {
+          node.style.left = Math.max(0, saved.x) + "px";
+        } else {
+          const x = Math.max(0, Math.min(1, saved.x));
+          node.style.left = (x * 100) + "%";
+        }
       }
-      if (Number.isFinite(saved.y)) {
-        const y = Math.max(0, Math.min(1, saved.y));
-        node.style.top = (y * 100) + "%";
+      if (!legacyLayoutCollapsed && Number.isFinite(saved.y)) {
+        if (data.version >= 5) {
+          node.style.top = Math.max(0, saved.y) + "px";
+        } else {
+          const y = Math.max(0, Math.min(1, saved.y));
+          node.style.top = (y * 100) + "%";
+        }
       }
 
       if (saved.parameters && typeof saved.parameters === "object") {
@@ -745,7 +809,7 @@
 
     if (data.version === 2 && Array.isArray(data.connections)) {
       edges = data.connections.filter(edge => edge && edge.from === startNode.id && edge.to === moveNode.id).slice(0, 1);
-    } else if ([3, 4].includes(data.version) && Array.isArray(data.connections)) {
+    } else if ([3, 4, 5].includes(data.version) && Array.isArray(data.connections)) {
       const idMap = {
         "program-node-move": moveNode.id,
         "program-node-turn": turnNode.id
@@ -886,6 +950,9 @@
   workspaceViewport?.addEventListener("contextmenu", event => event.preventDefault());
   workspaceViewport?.addEventListener("pointerdown", event => {
     if (event.button !== 2 || event.target.closest("#programmer-minimap")) return;
+    // A right-drag belongs to the editor, not whichever control had focus
+    // before the user started panning.
+    workspace.focus({ preventScroll: true });
     panState = {
       pointerId: event.pointerId,
       startX: event.clientX,

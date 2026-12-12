@@ -56,3 +56,22 @@ class FlashcardReview(Base):
     rating: Mapped[str] = mapped_column(String(20))
     reviewed_at: Mapped[str] = mapped_column(String(40), index=True)
     next_due: Mapped[str] = mapped_column(String(40))
+
+
+class FlashcardSession(Base):
+    __tablename__ = "flashcard_sessions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, default=1)
+    started_at: Mapped[str] = mapped_column(String(40))
+    card_ids_json: Mapped[str] = mapped_column(Text, default="[]")
+    completed_ids_json: Mapped[str] = mapped_column(Text, default="[]")
+    completed: Mapped[bool] = mapped_column(Boolean, default=False)
+    completed_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    next_session_at: Mapped[str | None] = mapped_column(String(40), nullable=True)
+
+
+class DailyNewCardUsage(Base):
+    __tablename__ = "flashcard_daily_new_usage"
+
+    local_date: Mapped[str] = mapped_column(String(10), primary_key=True)
+    count: Mapped[int] = mapped_column(Integer, default=0)

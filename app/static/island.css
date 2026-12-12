@@ -13,7 +13,6 @@
   place-items: center;
   padding: clamp(12px, 3vw, 36px);
   background: rgba(10, 16, 35, .82);
-  backdrop-filter: blur(9px);
 }
 .island-zoom-overlay[hidden] { display: none; }
 .island-zoom-overlay canvas {

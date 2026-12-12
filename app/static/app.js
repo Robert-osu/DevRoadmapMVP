@@ -2,8 +2,8 @@
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
 const state = {
-  topics: [], subjects: [], currentSubject: null, subjectId: "backend", selected: null, flashcards: [], dueCards: [], cardSummary: null,
-  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false
+  topics: [], subjects: [], currentSubject: null, subjectId: "english", selected: null, flashcards: [], dueCards: [], cardSummary: null,
+  currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false, sessionNextDue: null, sessionExpiresAt: null
 };
 const $ = (id) => document.getElementById(id);
 const UI_STATE_KEY = "devroadmap-ui-state";
@@ -18,7 +18,7 @@ function readUiState() {
     if (stored && typeof stored === "object") {
       savedUiState = {
         view: validViews.includes(stored.view) ? stored.view : "roadmap",
-        stage: ["all", ...stageOrder].includes(stored.stage) ? stored.stage : "all",
+        stage: typeof stored.stage === "string" ? stored.stage : "all",
         scroll: stored.scroll && typeof stored.scroll === "object"
           ? Object.fromEntries(Object.entries(stored.scroll).filter(([view]) => validViews.includes(view)))
           : {}
@@ -126,7 +126,25 @@ function activateView(view, restoreScroll = true) {
   saveUiState();
   if (restoreScroll) restoreViewScroll(view);
 }
-const stageOrder = ["Junior", "Middle", "Senior"];
+function getStageOrder() {
+  return [...(state.currentSubject?.stages || [])]
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .map(stage => stage.id);
+}
+function stageDisplayName(stageId) {
+  return state.currentSubject?.stages?.find(stage => stage.id === stageId)?.title || stageId;
+}
+function updateStageFilterLabels() {
+  const select = $("stage-filter");
+  if (!select) return;
+  const previous = select.value;
+  const stages = [...(state.currentSubject?.stages || [])]
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  select.replaceChildren(new Option("Все уровни", "all"));
+  stages.forEach(stage => select.add(new Option(stage.title || stage.id, stage.id)));
+  select.value = stages.some(stage => stage.id === previous) ? previous : "all";
+  if (select.value !== previous) savedUiState.stage = "all";
+}
 readUiState();
 const statusLabels = {not_started:"Не начато", learning:"Изучаю", practice:"Практикую", verified:"Проверено"};
 
@@ -153,10 +171,10 @@ function renderTopics() {
   $("topic-list").classList.remove("loading-shell");
   const filter = $("stage-filter").value;
   const topics = state.topics.filter(t => filter === "all" || t.stage === filter);
-  $("topic-list").innerHTML = stageOrder.filter(stage => filter === "all" || stage === filter).map(stage => {
+  $("topic-list").innerHTML = getStageOrder().filter(stage => filter === "all" || stage === filter).map(stage => {
     const group = topics.filter(t => t.stage === stage);
     if (!group.length) return "";
-    return '<div class="eyebrow" style="margin:17px 2px 8px">'+stage.toUpperCase()+'</div>'+group.map((t,i)=>topicCard(t,i)).join("");
+    return '<div class="eyebrow" style="margin:17px 2px 8px">'+stageDisplayName(stage).toUpperCase()+'</div>'+group.map((t,i)=>topicCard(t,i)).join("");
   }).join("");
   if (!topics.length) {
     $("topic-list").innerHTML = '<div class="empty subject-empty"><strong>Пока здесь пусто</strong><span>В этом предмете ещё нет учебных тем.</span></div>';
@@ -173,6 +191,12 @@ const mosaicCells = [];
 let mosaicWaveTimer = null;
 let lastMosaicWaveAt = 0;
 let currentMosaicProgress = 0;
+let mosaicWaveCanvas = null;
+let mosaicWaveContext = null;
+let mosaicWaveFrame = 0;
+let activeMosaicWaves = [];
+let mosaicCellRects = [];
+
 
 function rebuildHeroMosaic() {
   if (!heroMosaic) return;
@@ -191,7 +215,6 @@ function rebuildHeroMosaic() {
   MOSAIC_COLS = cols;
   MOSAIC_ROWS = rows;
   mosaicCellSize = cellSize;
-  heroMosaic.querySelectorAll(".mosaic-wave-layer").forEach(layer => layer.remove());
   mosaicCells.length = 0;
   heroMosaic.querySelectorAll(".mosaic-cell").forEach(cell => cell.remove());
   heroMosaic.style.setProperty("--mosaic-cols", MOSAIC_COLS);
@@ -211,6 +234,7 @@ function rebuildHeroMosaic() {
   }
   heroMosaic.appendChild(fragment);
   updateHeroMosaic(currentMosaicProgress);
+  ensureMosaicWaveCanvas();
 }
 
 if (heroMosaic) {
@@ -234,38 +258,84 @@ function updateHeroMosaic(percent) {
     cell.style.setProperty("--fill-opacity", amount > 0 ? String(.35 + amount * .47) : ".45");
   });
 }
+function ensureMosaicWaveCanvas() {
+  if (!heroMosaic) return;
+  if (!mosaicWaveCanvas) {
+    mosaicWaveCanvas = document.createElement("canvas");
+    mosaicWaveCanvas.className = "mosaic-wave-canvas";
+    mosaicWaveCanvas.setAttribute("aria-hidden", "true");
+    mosaicWaveContext = mosaicWaveCanvas.getContext("2d", { alpha: true });
+  }
+  if (mosaicWaveCanvas.parentElement !== heroMosaic) heroMosaic.appendChild(mosaicWaveCanvas);
+  const width = heroMosaic.clientWidth;
+  const height = heroMosaic.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(width * dpr);
+  const pixelHeight = Math.round(height * dpr);
+  if (mosaicWaveCanvas.width !== pixelWidth || mosaicWaveCanvas.height !== pixelHeight) {
+    mosaicWaveCanvas.width = pixelWidth;
+    mosaicWaveCanvas.height = pixelHeight;
+    mosaicWaveCanvas.style.width = width + "px";
+    mosaicWaveCanvas.style.height = height + "px";
+  }
+  mosaicWaveContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mosaicCellRects = mosaicCells.map(cell => ({
+    x: cell.offsetLeft, y: cell.offsetTop,
+    width: cell.offsetWidth, height: cell.offsetHeight,
+    col: Number(cell.dataset.col), row: Number(cell.dataset.row),
+    filled: cell.classList.contains("is-filled")
+  }));
+}
+
+function mosaicWaveOpacity(progress) {
+  const stops = [[0,0],[.18,.92],[.38,.78],[.60,.62],[.78,.30],[1,0]];
+  for (let i = 1; i < stops.length; i++) {
+    if (progress <= stops[i][0]) {
+      const [p0,v0] = stops[i-1], [p1,v1] = stops[i];
+      return v0 + (v1-v0) * ((progress-p0)/(p1-p0));
+    }
+  }
+  return 0;
+}
+
+function drawMosaicWaves(now) {
+  mosaicWaveFrame = 0;
+  if (!mosaicWaveContext || !heroMosaic?.isConnected) {
+    activeMosaicWaves = [];
+    return;
+  }
+  const ctx = mosaicWaveContext;
+  ctx.clearRect(0, 0, heroMosaic.clientWidth, heroMosaic.clientHeight);
+  activeMosaicWaves = activeMosaicWaves.filter(wave => now - wave.startedAt < wave.totalDuration);
+
+  for (const wave of activeMosaicWaves) {
+    for (const cell of mosaicCellRects) {
+      const delay = Math.hypot(cell.col - wave.col, cell.row - wave.row) * 50;
+      const elapsed = now - wave.startedAt - delay;
+      if (elapsed < 0 || elapsed >= 720) continue;
+      const opacity = mosaicWaveOpacity(elapsed / 720) * (cell.filled ? 1 : .42);
+      if (opacity <= .005) continue;
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = cell.filled ? "#a5b4fc" : "#65718f";
+      ctx.fillRect(cell.x, cell.y, cell.width, cell.height);
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (activeMosaicWaves.length) mosaicWaveFrame = window.requestAnimationFrame(drawMosaicWaves);
+}
+
 function triggerHeroMosaicWave(originCell = null) {
-  if (!mosaicCells.length || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!mosaicCells.length || document.hidden ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
   const now = performance.now();
   if (now - lastMosaicWaveAt < 300) return;
   lastMosaicWaveAt = now;
 
   const origin = originCell || mosaicCells[Math.floor(Math.random() * mosaicCells.length)];
-  const ox = Number(origin.dataset.col), oy = Number(origin.dataset.row);
-  const layer = document.createElement("div");
-  layer.className = "mosaic-wave-layer";
-  layer.setAttribute("aria-hidden", "true");
-  const fragment = document.createDocumentFragment();
-  let longestDelay = 0;
-
-  mosaicCells.forEach(sourceCell => {
-    const col = Number(sourceCell.dataset.col);
-    const row = Number(sourceCell.dataset.row);
-    const delay = Math.hypot(col - ox, row - oy) * 34;
-    longestDelay = Math.max(longestDelay, delay);
-
-    const cell = document.createElement("span");
-    cell.className = "mosaic-wave-cell";
-    if (sourceCell.classList.contains("is-filled")) cell.classList.add("is-filled");
-    cell.style.setProperty("--wave-delay", delay + "ms");
-    cell.style.gridColumn = String(col + 1);
-    cell.style.gridRow = String(row + 1);
-    fragment.appendChild(cell);
-  });
-
-  layer.appendChild(fragment);
-  heroMosaic.appendChild(layer);
-  window.setTimeout(() => layer.remove(), longestDelay + 760);
+  const col = Number(origin.dataset.col), row = Number(origin.dataset.row);
+  const maxDelay = Math.max(...mosaicCellRects.map(cell => Math.hypot(cell.col-col, cell.row-row) * 50), 0);
+  activeMosaicWaves.push({ col, row, startedAt: now, totalDuration: maxDelay + 720 });
+  if (!mosaicWaveFrame) mosaicWaveFrame = window.requestAnimationFrame(drawMosaicWaves);
 }
 if (heroMosaic) {
   heroMosaic.addEventListener("click", event => {
@@ -281,7 +351,8 @@ if (heroMosaic) {
   });
   function startMosaicWaveTimer() {
     if (mosaicWaveTimer !== null || document.hidden ||
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+        (window.AppModalManager && window.AppModalManager.isOpen())) return;
     mosaicWaveTimer = window.setInterval(() => triggerHeroMosaicWave(), 8500);
   }
   function stopMosaicWaveTimer() {
@@ -289,16 +360,27 @@ if (heroMosaic) {
     window.clearInterval(mosaicWaveTimer);
     mosaicWaveTimer = null;
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopMosaicWaveTimer();
+    else startMosaicWaveTimer();
+  });
+  if (window.AppModalManager) {
+    window.AppModalManager.subscribe(open => {
+      if (open) stopMosaicWaveTimer();
+      else startMosaicWaveTimer();
+    });
+  }
   startMosaicWaveTimer();
 }
 function renderProgress(progress) {
   $("progress-details").setAttribute("aria-busy", "false");
   $("progress-details").classList.remove("loading-shell");
+  const stageOrder = getStageOrder();
   const visibleStages = stageOrder.filter(stage => (progress.stages[stage]?.total || 0) > 0);
   $("progress-details").innerHTML = visibleStages.length
     ? visibleStages.map(stage => {
         const p = progress.stages[stage], percent = Math.round(p.verified/p.total*100);
-        return '<div class="progress-row"><div class="progress-row-head"><span>'+stage+'</span><span>'+p.verified+' из '+p.total+' <small>· '+percent+'%</small></span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div></div>';
+        return '<div class="progress-row"><div class="progress-row-head"><span>'+esc(stageDisplayName(stage))+'</span><span>'+p.verified+' из '+p.total+' <small>· '+percent+'%</small></span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div></div>';
       }).join("")
     : '<div class="empty subject-empty"><strong>Пока нет этапов</strong><span>Этапы прогресса появятся вместе с первыми темами.</span></div>';
   const currentStage = stageOrder.find(stage => {
@@ -307,7 +389,7 @@ function renderProgress(progress) {
   }) || [...stageOrder].reverse().find(stage => (progress.stages[stage]?.total || 0) > 0);
   const current = currentStage ? progress.stages[currentStage] : null;
   const hasTopics = progress.total > 0;
-  $("current-stage").textContent = hasTopics ? currentStage : "Пока пусто";
+  $("current-stage").textContent = hasTopics ? stageDisplayName(currentStage) : "Пока пусто";
   $("current-stage-count").textContent = hasTopics ? current.verified+" из "+current.total+" проверено" : "Темы ещё не добавлены";
   const subjectTitle = state.currentSubject?.title || "Обучение";
   document.querySelector(".hero-topline .eyebrow").textContent = subjectTitle.toUpperCase();
@@ -358,7 +440,7 @@ function openTopic(id) {
   $("github-url").value = t.github_url || "";
   $("topic-notes").value = t.notes || "";
   $("save-message").textContent = "";
-  $("topic-dialog").showModal();
+  AppModalManager.open("topic-dialog");
 }
 $("save-topic").addEventListener("click", async () => {
   if (!state.selected) return;
@@ -374,7 +456,7 @@ $("save-topic").addEventListener("click", async () => {
     });
     $("save-message").textContent = "Сохранено";
     await refresh();
-    window.setTimeout(()=>$("topic-dialog").close(),350);
+    window.setTimeout(()=>AppModalManager.close("topic-dialog"),350);
   } catch (error) {
     $("save-message").textContent = error.message;
   }
@@ -387,6 +469,7 @@ $("stage-filter").addEventListener("change", () => {
 $("subject-select").addEventListener("change", async event => {
   state.subjectId = event.target.value;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
+  updateStageFilterLabels();
   try { localStorage.setItem("devroadmap-subject", state.subjectId); } catch (_) {}
   $("stage-filter").value = "all";
   savedUiState.stage = "all";
@@ -406,10 +489,11 @@ async function loadSubjects() {
   if (state.subjects.some(subject => subject.id === savedSubjectId)) {
     state.subjectId = savedSubjectId;
   } else if (!state.subjects.some(subject => subject.id === state.subjectId)) {
-    state.subjectId = state.subjects.find(subject => subject.id === "backend")?.id || state.subjects[0]?.id || "blank";
+    state.subjectId = state.subjects.find(subject => subject.id === "english")?.id || state.subjects[0]?.id || "blank";
   }
   select.value = state.subjectId;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
+  updateStageFilterLabels();
 }
 const FONT_SETTINGS_KEY = "devroadmap-font-settings";
 const FONT_STACKS = {
@@ -595,15 +679,74 @@ $("clear-flashcards").addEventListener("click", async () => {
   }
 });
 
-$("import-flashcards").addEventListener("click", () => {
-  $("import-flashcards-file").click();
+const flashcardAddDialog = $("flashcard-add-dialog");
+const flashcardInsertionHistory = [];
+const flashcardInsertionCounter = $("flashcard-insert-counter");
+const flashcardUndoButton = $("flashcard-undo-insert");
+
+function updateFlashcardInsertionControls() {
+  const count = flashcardInsertionHistory.length;
+  const form = count % 10 === 1 && count % 100 !== 11 ? "раз" : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? "раза" : "раз";
+  flashcardInsertionCounter.textContent = `Добавлено ${count} ${form} · можно отменять по одной`;
+  flashcardUndoButton.disabled = flashcardInsertionHistory.length === 0 || flashcardUndoButton.dataset.busy === "true";
+}
+
+function recordFlashcardInsertion(ids) {
+  const uniqueIds = [...new Set(ids.map(Number).filter(Number.isFinite))];
+  if (!uniqueIds.length) return;
+  flashcardInsertionHistory.push(uniqueIds);
+  updateFlashcardInsertionControls();
+}
+
+function getNewFlashcardIds(previousIds) {
+  return (state.flashcards || []).filter(card => !previousIds.has(Number(card.id))).map(card => Number(card.id));
+}
+
+flashcardUndoButton.addEventListener("click", async () => {
+  const latestInsertion = flashcardInsertionHistory[flashcardInsertionHistory.length - 1];
+  if (!latestInsertion?.length || flashcardUndoButton.dataset.busy === "true") return;
+  flashcardUndoButton.dataset.busy = "true";
+  updateFlashcardInsertionControls();
+  const status = $("flashcard-transfer-status");
+  const remainingIds = [];
+  let removed = 0;
+  try {
+    for (const id of latestInsertion) {
+      try {
+        await api("/api/flashcards/" + id, {method:"DELETE"});
+        removed++;
+      } catch (error) {
+        if (!String(error.message).includes("не найдена")) remainingIds.push(id);
+      }
+    }
+    if (remainingIds.length) {
+      flashcardInsertionHistory[flashcardInsertionHistory.length - 1] = remainingIds;
+      status.textContent = "Удалено " + removed + ". Не удалось отменить " + remainingIds.length + " карточек.";
+    } else {
+      flashcardInsertionHistory.pop();
+      status.textContent = "Последняя вставка отменена. Удалено карточек: " + removed + ".";
+    }
+    await refreshFlashcards();
+  } catch (error) {
+    status.textContent = "Ошибка отмены: " + error.message;
+  } finally {
+    flashcardUndoButton.dataset.busy = "false";
+    updateFlashcardInsertionControls();
+  }
+});
+
+$("add-flashcard").addEventListener("click", () => AppModalManager.open(flashcardAddDialog));
+$("flashcard-choose-file").addEventListener("click", () => $("import-flashcards-file").click());
+$("flashcard-create-manually").addEventListener("click", () => {
+  AppModalManager.close(flashcardAddDialog);
+  openFlashcardEditor();
 });
 $("import-flashcards-file").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   if (!file) return;
   const extension = file.name.split(".").pop().toLowerCase();
   const isApkg = extension === "apkg";
-  const button = $("import-flashcards");
+  const button = $("add-flashcard");
   const status = $("flashcard-transfer-status");
   const progress = $("flashcard-upload-progress");
   if (!isApkg && !["txt", "tsv"].includes(extension)) {
@@ -611,6 +754,7 @@ $("import-flashcards-file").addEventListener("change", async event => {
     event.target.value = "";
     return;
   }
+  const previousCardIds = new Set((state.flashcards || []).map(card => Number(card.id)));
   button.disabled = true;
   progress.hidden = !isApkg;
   progress.value = 0;
@@ -668,6 +812,7 @@ $("import-flashcards-file").addEventListener("change", async event => {
       if (!response.ok) throw new Error(result.detail || "Не удалось импортировать файл");
     }
     await refreshFlashcards();
+    recordFlashcardInsertion(getNewFlashcardIds(previousCardIds));
 
     status.textContent = "Импорт завершён: добавлено " + result.created +
       ", обновлено " + result.updated + ", пропущено " + result.skipped + ".";
@@ -692,12 +837,100 @@ function openFlashcardEditor(card = null) {
   $("flashcard-category").value = card?.category || "Общее";
   $("flashcard-difficulty").value = card?.difficulty || "";
   $("flashcard-rarity").value = card?.rarity || "";
-  $("flashcard-stage").value = card?.stage || "";
+  $("flashcard-rarity-field").hidden = !card;
+  const stageSelect = $("flashcard-stage");
+  stageSelect.replaceChildren(new Option("Не указан", ""));
+  [...(state.currentSubject?.stages || [])]
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .forEach(stage => stageSelect.add(new Option(stage.title || stage.id, stage.id)));
+  if (card?.stage && ![...stageSelect.options].some(option => option.value === card.stage)) {
+    stageSelect.add(new Option(card.stage, card.stage));
+  }
+  stageSelect.value = card?.stage || "";
   $("flashcard-topic").value = card?.topic_id ? String(card.topic_id) : "";
   $("flashcard-editor-message").textContent = "";
-  $("flashcard-editor").showModal();
+  AppModalManager.open("flashcard-editor");
 }
-$("add-flashcard").addEventListener("click", () => openFlashcardEditor());
+
+
+function parseQuickPastedFlashcards(text) {
+  return String(text || "").split(/\r?\n/).map(line => {
+    const value = line.trim().replace(/^[-*•]\s+/, "").replace(/^\x60{3}.*$/g, "").trim();
+    if (!value || /^\x60{3}/.test(value)) return null;
+    const separator = value.indexOf(":");
+    if (separator <= 0) return null;
+    const question = value.slice(0, separator).trim().replace(/^\x60+|\x60+$/g, "");
+    const answer = value.slice(separator + 1).trim().replace(/^\x60+|\x60+$/g, "");
+    return question && answer ? { question, answer } : null;
+  }).filter(Boolean);
+}
+
+const flashcardDropzone = $("flashcard-dropzone");
+flashcardDropzone.addEventListener("pointerenter", () => flashcardDropzone.classList.add("is-paste-ready"));
+flashcardDropzone.addEventListener("pointerleave", () => flashcardDropzone.classList.remove("is-paste-ready"));
+flashcardDropzone.addEventListener("dragover", event => { event.preventDefault(); flashcardDropzone.classList.add("is-dragover"); });
+flashcardDropzone.addEventListener("dragleave", event => { if (!flashcardDropzone.contains(event.relatedTarget)) flashcardDropzone.classList.remove("is-dragover"); });
+flashcardDropzone.addEventListener("drop", event => {
+  event.preventDefault(); flashcardDropzone.classList.remove("is-dragover");
+  const file = event.dataTransfer?.files?.[0]; if (!file) return;
+  const transfer = new DataTransfer(); transfer.items.add(file);
+  $("import-flashcards-file").files = transfer.files;
+  $("import-flashcards-file").dispatchEvent(new Event("change", { bubbles: true }));
+});
+// Detect the shortcut independently from the paste event so the UI can show where it stops.
+window.addEventListener("keydown", event => {
+  if (!(event.ctrlKey || event.metaKey) || event.code !== "KeyV") return;
+  const dialog = $("flashcard-add-dialog");
+  if (!dialog?.open || !flashcardDropzone?.classList.contains("is-paste-ready")) return;
+  $("flashcard-transfer-status").textContent = "Сочетание Ctrl+V получено. Читаю буфер…";
+}, true);
+
+// Capture paste before other page handlers; the dropzone itself remains hover-only and non-clickable.
+window.addEventListener("paste", async event => {
+  const dialog = $("flashcard-add-dialog");
+  const dropzone = flashcardDropzone;
+  const pasteTargetActive = dropzone?.classList.contains("is-paste-ready");
+  if (!dialog?.open || !pasteTargetActive) return;
+  const status = $("flashcard-transfer-status");
+  status.textContent = "Событие вставки получено. Проверяю содержимое буфера…";
+  const files = event.clipboardData?.files;
+  if (files?.length) {
+    status.textContent = "Файл из буфера получен. Начинаю импорт…";
+    const transfer = new DataTransfer(); transfer.items.add(files[0]);
+    $("import-flashcards-file").files = transfer.files;
+    $("import-flashcards-file").dispatchEvent(new Event("change", { bubbles: true }));
+    event.preventDefault(); return;
+  }
+  const pastedText = event.clipboardData?.getData("text/plain") || "";
+  const cards = parseQuickPastedFlashcards(pastedText);
+  if (!pastedText.trim()) {
+    status.textContent = "Событие вставки сработало, но буфер пуст или браузер не передал его содержимое.";
+    return;
+  }
+  if (!cards.length) {
+    status.textContent = "Текст получен, но карточки не распознаны. Используй формат «вопрос: ответ», по одной карточке на строку.";
+    return;
+  }
+  event.preventDefault();
+  const button = $("add-flashcard");
+  button.disabled = true; status.textContent = "Текст распознан: " + cards.length + " карточек. Добавляю…";
+  let added = 0;
+  const insertedIds = [];
+  try {
+    for (const card of cards) {
+      const createdCard = await api("/api/flashcards", { method: "POST", body: JSON.stringify({ question: card.question, answer: card.answer, example: "", category: "Общее", difficulty: null, rarity: null, stage: null, topic_id: null }) });
+      if (createdCard?.id != null) insertedIds.push(Number(createdCard.id));
+      added++;
+    }
+    await refreshFlashcards();
+    recordFlashcardInsertion(insertedIds);
+    status.textContent = "Готово! Добавлено карточек: " + added + ".";
+  } catch (error) {
+    recordFlashcardInsertion(insertedIds);
+    status.textContent = "Добавлено " + added + " из " + cards.length + ". Ошибка: " + error.message;
+  }
+  finally { button.disabled = false; }
+});
 document.querySelectorAll("[data-card-view]").forEach(button => button.addEventListener("click", () => {
   const nextView = button.dataset.cardView;
   if (nextView === state.cardView) return;
@@ -729,7 +962,7 @@ $("save-flashcard").addEventListener("click", async () => {
     await api(path, {method: state.editingCardId ? "PATCH" : "POST", body: JSON.stringify(payload)});
     await refreshFlashcards();
 
-    $("flashcard-editor").close();
+    AppModalManager.close("flashcard-editor");
   } catch (error) {
     $("flashcard-editor-message").textContent = error.message;
   } finally {
@@ -743,7 +976,7 @@ function openCardZoom(card) {
   $("card-zoom-title").textContent = card.category || "Карточка";
   $("card-zoom-question").innerHTML = card.question_is_html ? card.question : esc(card.question);
   $("card-zoom-answer").innerHTML = card.answer_is_html ? card.answer : esc(card.answer);
-  dialog.showModal();
+  AppModalManager.open(dialog);
 }
 const cardZoomDialog = $("card-zoom-dialog");
 cardZoomDialog.addEventListener("close", () => {
@@ -761,7 +994,7 @@ cardZoomDialog.addEventListener("click", event => {
   }
 
   // A click on the native dialog backdrop is retargeted to the dialog itself.
-  if (event.target === cardZoomDialog && cardZoomDialog.open) cardZoomDialog.close();
+  if (event.target === cardZoomDialog && cardZoomDialog.open) AppModalManager.close(cardZoomDialog);
 });
 function openImageZoom(src, alt = "") {
   if (!src || !src.startsWith("/anki-media/")) return;
@@ -770,14 +1003,14 @@ function openImageZoom(src, alt = "") {
   preview.alt = alt;
   preview.classList.remove("image-zoom-natural");
   preview.title = "Нажми, чтобы закрыть";
-  $("image-zoom-dialog").showModal();
+  AppModalManager.open("image-zoom-dialog");
 }
 $("image-zoom-src").addEventListener("click", () => {
-  $("image-zoom-dialog").close();
+  AppModalManager.close("image-zoom-dialog");
 });
 const imageZoomDialog = $("image-zoom-dialog");
 imageZoomDialog.addEventListener("click", event => {
-  if (event.target === imageZoomDialog) imageZoomDialog.close();
+  if (event.target === imageZoomDialog) AppModalManager.close(imageZoomDialog);
 });
 document.addEventListener("click", event => {
   const image = event.target.closest("#review-card img");
@@ -855,36 +1088,53 @@ function closeFlashcardPanel() {
   $("flashcard-panel").classList.add("hidden");
 }
 
+function renderFlashcardLauncherStats(summary = state.cardSummary) {
+  if (!summary) return;
+  $("flashcard-due-count").textContent = state.dueCards.length;
+  $("flashcard-study-count").textContent = Math.max(0, (summary.total ?? 0) - (summary.mastered ?? 0));
+  $("flashcard-mastered-count").textContent = summary.mastered ?? 0;
+}
+
+function flashcardSessionUrl() {
+  const now = new Date();
+  const localDate = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")
+  ].join("-");
+  return "/api/flashcards/session?local_date=" + localDate
+    + "&utc_offset_minutes=" + (-now.getTimezoneOffset());
+}
+
 async function refreshFlashcards() {
-  const [cards, due, summary] = await Promise.all([
+  const [cards, session, summary] = await Promise.all([
     api("/api/flashcards"),
-    api("/api/flashcards/due"),
+    api(flashcardSessionUrl()),
     api("/api/flashcards/summary")
   ]);
   state.flashcards = cards;
-  state.dueCards = due;
+  state.dueCards = session.cards || [];
   state.cardSummary = summary;
+  state.sessionExpiresAt = session.expires_at ? new Date(session.expires_at).getTime() : null;
+  state.sessionNextDue = session.active ? null : (session.next_session_at ? new Date(session.next_session_at).getTime() : null);
   state.flashcardsLoaded = true;
   $("flashcard-stats").setAttribute("aria-busy", "false");
   $("flashcard-manager-list").setAttribute("aria-busy", "false");
   $("flashcard-stats").classList.remove("loading-shell");
   $("flashcard-manager-list").classList.remove("loading-shell");
   renderFlashcardManager();
-  $("flashcard-due-count").textContent = summary.due;
-  if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
-    state.currentCard = due[0] || null;
+  renderFlashcardLauncherStats(summary);
+  if (!state.currentCard || !state.dueCards.some(card=>card.id===state.currentCard.id)) {
+    state.currentCard = state.dueCards[0] || null;
     state.answerShown = false;
   } else {
-    state.currentCard = due.find(card=>card.id===state.currentCard.id);
+    state.currentCard = state.dueCards.find(card=>card.id===state.currentCard.id);
   }
   renderReviewCard();
 }
 function formatTimeUntilNextCard() {
   const now = Date.now();
-  const nextDue = state.flashcards
-    .map(card => new Date(card.next_due).getTime())
-    .filter(timestamp => Number.isFinite(timestamp) && timestamp > now)
-    .sort((a, b) => a - b)[0];
+  const nextDue = state.sessionNextDue;
 
   if (!nextDue) return "Следующая карточка появится позже";
   const seconds = Math.max(1, Math.ceil((nextDue - now) / 1000));
@@ -1175,6 +1425,173 @@ $("show-review-answer").addEventListener("click",()=>{
     ratingButtons.forEach(button => button.disabled = false);
   }, 700);
 });
+function createForgottenCardModal() {
+  const source = $("review-card");
+  if (!source || !state.currentCard) return null;
+
+  const previousOverflow = document.body.style.overflow;
+  const previousScrollY = window.scrollY;
+  const modal = document.createElement("div");
+  modal.className = "forgotten-card-modal";
+  modal.id = "flashcard-panel";
+  modal.setAttribute("role", "dialog");
+  modal.setAttribute("aria-modal", "true");
+  modal.setAttribute("aria-label", "Карточка после ответа «Забыл»");
+
+  // One shared card shell: border, background, shadow and dimensions never split.
+  const cardShell = document.createElement("div");
+  cardShell.className = "review-card forgotten-card-modal-card";
+  const flip = document.createElement("div");
+  flip.className = "forgotten-card-flip";
+  const flipInner = document.createElement("div");
+  flipInner.className = "forgotten-card-flip-inner";
+
+  const makeFace = (value, isHtml, textId, scaleType, isBack = false) => {
+    const face = document.createElement("div");
+    face.className = "forgotten-card-face" + (isBack ? " forgotten-card-face-back" : "");
+    const header = source.querySelector(".review-card-top")?.cloneNode(true);
+    const symbol = source.querySelector(".review-card-symbol")?.cloneNode(true);
+    const difficulty = source.querySelector(".review-difficulty")?.cloneNode(true);
+    if (header) face.appendChild(header);
+    if (symbol) face.appendChild(symbol);
+    if (difficulty) face.appendChild(difficulty);
+    const body = document.createElement("div");
+    body.className = "review-side-content";
+    const inner = document.createElement("div");
+    inner.className = "review-side-content-inner";
+    const text = document.createElement("div");
+    text.id = textId;
+    text.innerHTML = isHtml ? value : esc(value || "");
+    applyReviewTextScale(text, scaleType);
+    inner.appendChild(text);
+    body.appendChild(inner);
+    face.appendChild(body);
+    return face;
+  };
+
+  const front = makeFace(state.currentCard.question, state.currentCard.question_is_html, "review-question", "question");
+  const back = makeFace(state.currentCard.answer, state.currentCard.answer_is_html, "review-answer-text", "answer", true);
+  flipInner.append(front, back);
+  flip.appendChild(flipInner);
+  cardShell.appendChild(flip);
+
+  const content = document.createElement("div");
+  content.className = "forgotten-card-modal-content";
+  const note = document.createElement("p");
+  note.className = "forgotten-card-modal-note";
+  note.textContent = "Сложность и редкость карточки обновлены.";
+  const confirm = document.createElement("button");
+  confirm.type = "button";
+  confirm.className = "primary-button forgotten-card-confirm";
+  confirm.textContent = "Подтвердить";
+  content.append(cardShell, note, confirm);
+  modal.appendChild(content);
+
+  const explosion = document.createElement("div");
+  explosion.className = "forgotten-card-explosion";
+  explosion.setAttribute("aria-hidden", "true");
+  explosion.innerHTML = '<span class="forgotten-card-explosion-rays"></span><span class="forgotten-card-explosion-core"></span><span class="forgotten-card-explosion-flash"></span>';
+  modal.appendChild(explosion);
+  document.body.appendChild(modal);
+
+  source.style.visibility = "hidden";
+  document.body.style.overflow = "hidden";
+  window.scrollTo(0, previousScrollY);
+
+  const entrance = content.animate
+    ? content.animate([{ transform: "scale(.96)", opacity: .8 }, { transform: "scale(1)", opacity: 1 }],
+        { duration: 240, easing: "ease-out", fill: "both" })
+    : null;
+
+  const animationStartedAt = performance.now();
+  const flipAnimation = flipInner.animate
+    ? flipInner.animate([
+        { transform: "rotateY(0deg)", offset: 0, easing: "cubic-bezier(.33,0,.67,.4)" },
+        { transform: "rotateY(1542.857deg)", offset: 6/7, easing: "cubic-bezier(.33,.6,.67,1)" },
+        { transform: "rotateY(1800deg)", offset: 1 }
+      ], { duration: 7000, fill: "forwards" })
+    : null;
+  const previousDifficulty = state.currentCard.difficulty || "very_easy";
+  const previousRarity = state.currentCard.rarity || "common";
+
+  let settled = false;
+  let resolveConfirmation;
+  const confirmed = new Promise(resolve => { resolveConfirmation = resolve; });
+  const close = () => {
+    if (settled) return;
+    settled = true;
+    modal.remove();
+    source.style.visibility = "";
+    document.body.style.overflow = previousOverflow;
+    resolveConfirmation();
+  };
+  confirm.addEventListener("click", close);
+
+  const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
+  const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
+  const update = card => {
+    const rarity = card.rarity || "common";
+    cardShell.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+    cardShell.classList.add("rarity-surface-" + rarity);
+    [front, back].forEach(face => {
+      const badge = face.querySelector(".rarity-badge");
+      if (badge) {
+        badge.className = "rarity-badge rarity-" + rarity;
+        badge.textContent = rarityLabels[rarity] || rarityLabels.common;
+      }
+      const difficultyBadge = face.querySelector(".review-difficulty");
+      if (difficultyBadge) {
+        const difficulty = card.difficulty || "very_easy";
+        difficultyBadge.className = "review-difficulty difficulty-" + difficulty;
+        difficultyBadge.textContent = difficultyLabels[difficulty] || difficultyLabels.very_easy;
+        difficultyBadge.classList.remove("hidden");
+      }
+      const symbol = face.querySelector(".review-card-symbol");
+      if (symbol) symbol.textContent = ({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"})[rarity] || "◇";
+    });
+  };
+
+  return {
+    async revealUpdate(card) {
+      const revealAt = 5000;
+      const remaining = Math.max(0, revealAt - (performance.now() - animationStartedAt));
+      if (remaining) await new Promise(resolve => window.setTimeout(resolve, remaining));
+      update(card);
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const cardRect = cardShell.getBoundingClientRect();
+        explosion.style.setProperty("--explosion-x", (cardRect.left + cardRect.width / 2) + "px");
+        explosion.style.setProperty("--explosion-y", (cardRect.top + cardRect.height / 2) + "px");
+        const cornerRadius = Math.ceil(Math.hypot(cardRect.width / 2, cardRect.height / 2) + 24);
+        explosion.style.setProperty("--explosion-radius", cornerRadius + "px");
+        explosion.classList.remove("is-active");
+        void explosion.offsetWidth;
+        explosion.classList.add("is-active");
+      }
+      const difficulty = card.difficulty || "very_easy";
+      const rarity = card.rarity || "common";
+      const difficultyText = difficultyLabels[difficulty] || difficultyLabels.very_easy;
+      const previousDifficultyText = difficultyLabels[previousDifficulty] || difficultyLabels.very_easy;
+      const rarityText = rarityLabels[rarity] || rarityLabels.common;
+      const previousRarityText = rarityLabels[previousRarity] || rarityLabels.common;
+      const difficultyLine = previousDifficulty === difficulty
+        ? "Сложность: " + difficultyText + " (без изменений)."
+        : "Сложность: " + previousDifficultyText + " → " + difficultyText + ".";
+      const rarityLine = previousRarity === rarity
+        ? "Редкость: " + rarityText + " (не снижена)."
+        : "Редкость: " + previousRarityText + " → " + rarityText + ".";
+      note.textContent = difficultyLine + "\n" + rarityLine;
+      if (flipAnimation) await flipAnimation.finished.catch(() => {});
+    },
+    async waitForConfirmation() {
+      if (entrance) await entrance.finished.catch(() => {});
+      if (flipAnimation) await flipAnimation.finished.catch(() => {});
+      confirm.focus();
+      await confirmed;
+    },
+    close
+  };
+}
+
 $("review-ratings").addEventListener("click",async event=>{
   const button = event.target.closest("[data-rating]");
   if (!button || button.disabled || !state.currentCard || Date.now() < state.ratingLockedUntil) return;
@@ -1185,40 +1602,88 @@ $("review-ratings").addEventListener("click",async event=>{
   ratingButtons.forEach(item => item.disabled = true);
 
   try {
-    const reviewedCard = await api("/api/flashcards/"+cardId+"/review", {
-      method:"POST",
-      body:JSON.stringify({rating})
-    });
-    const existingCard = state.flashcards.find(card => card.id === reviewedCard.id);
-    if (existingCard) existingCard.next_due = reviewedCard.next_due;
-
-    // Сначала используем уже загруженную очередь: следующая карточка
-    // появляется сразу, без промежуточного пустого состояния и запроса.
-    let due = state.dueCards.filter(card => card.id !== cardId);
-    if (!due.length) {
-      due = await api("/api/flashcards/due");
+    const forgottenModal = rating === "again" ? createForgottenCardModal() : null;
+    let reviewedCard;
+    try {
+      reviewedCard = await api("/api/flashcards/"+cardId+"/review", {
+        method:"POST",
+        body:JSON.stringify({rating})
+      });
+      if (forgottenModal) {
+        await forgottenModal.revealUpdate(reviewedCard);
+        await forgottenModal.waitForConfirmation();
+      }
+    } catch (reviewError) {
+      forgottenModal?.close();
+      throw reviewError;
     }
-    state.dueCards = due;
-    $("flashcard-due-count").textContent = due.length;
-    state.currentCard = due[0] || null;
+    const existingCard = state.flashcards.find(card => card.id === reviewedCard.id);
+    if (existingCard) Object.assign(existingCard, reviewedCard);
+    if (state.currentCard?.id === reviewedCard.id) Object.assign(state.currentCard, reviewedCard);
+
+    // Текущая сессия фиксирована: не подменяем пройденную карточку
+    // следующей из общей очереди, пока пользователь не завершит эти 20.
+    state.dueCards = state.dueCards.filter(card => card.id !== reviewedCard.id);
+    const reviewedNextDue = new Date(reviewedCard.next_due).getTime();
+    if (Number.isFinite(reviewedNextDue) && reviewedNextDue > Date.now()) {
+      state.sessionNextDue = state.sessionNextDue == null
+        ? reviewedNextDue
+        : Math.min(state.sessionNextDue, reviewedNextDue);
+    }
+
+    // Сначала сразу обновляем текущую сессию и показываем следующую карточку.
+    // Отдельные запросы не должны задерживать уменьшение очереди.
+    state.currentCard = state.dueCards[0] || null;
     state.answerShown = false;
+    renderFlashcardLauncherStats();
+    renderReviewCard();
+
+    // Сервер фиксирует завершение сессии и время следующей порции.
+    try {
+      const session = await api(flashcardSessionUrl());
+      state.dueCards = session.cards || [];
+      state.sessionExpiresAt = session.expires_at ? new Date(session.expires_at).getTime() : null;
+      state.sessionNextDue = session.active ? null : (session.next_session_at ? new Date(session.next_session_at).getTime() : null);
+      state.currentCard = state.dueCards[0] || null;
+      state.answerShown = false;
+      renderFlashcardLauncherStats();
+      renderReviewCard();
+    } catch (sessionError) {
+      console.error("Не удалось обновить учебную сессию:", sessionError);
+    }
+
     const nextCardId = state.currentCard?.id;
     const answerButton = $("show-review-answer");
     answerButton.disabled = true;
-    renderReviewCard();
     window.setTimeout(() => {
       if (!state.answerShown && state.currentCard?.id === nextCardId) {
         answerButton.disabled = false;
       }
     }, 700);
+
+    // Обновляем общую статистику независимо от уже обновлённой очереди.
+    try {
+      const summary = await api("/api/flashcards/summary");
+      state.cardSummary = summary;
+      renderFlashcardStats(summary);
+      renderFlashcardLauncherStats(summary);
+    } catch (summaryError) {
+      console.error("Не удалось обновить статистику карточек:", summaryError);
+    }
   } catch (error) {
     ratingButtons.forEach(item => item.disabled = false);
+    if (String(error.message || "").includes("истекла")) {
+      try { await refreshFlashcards(); } catch (refreshError) {
+        console.error("Не удалось обновить истёкшую учебную сессию:", refreshError);
+      }
+    }
     console.error("Не удалось сохранить оценку карточки:", error);
   }
 });
 
 loadSubjects().then(async () => {
-  $("stage-filter").value = savedUiState.stage;
+  $("stage-filter").value = getStageOrder().includes(savedUiState.stage) ? savedUiState.stage : "all";
+  savedUiState.stage = $("stage-filter").value;
   activateView(savedUiState.view, false);
   await refresh();
   // The cards view has its own lazy request. Wait for its real content before
@@ -1284,17 +1749,16 @@ document.addEventListener("visibilitychange", () => {
 // Таймер расписания работает только пока вкладка видима.
 let flashcardClockTimer = null;
 function updateFlashcardClock() {
-  if (!state.flashcardsLoaded || state.currentCard || !state.flashcards.length) return;
-  const nextDue = Math.min(...state.flashcards
-    .map(card => new Date(card.next_due).getTime())
-    .filter(timestamp => Number.isFinite(timestamp)));
-  if (Number.isFinite(nextDue) && nextDue <= Date.now()) {
-    if (!state.checkingDue) {
-      state.checkingDue = true;
-      refreshFlashcards().finally(() => { state.checkingDue = false; });
-    }
+  if (!state.flashcardsLoaded) return;
+  const now = Date.now();
+  const sessionExpired = Number.isFinite(state.sessionExpiresAt) && state.sessionExpiresAt <= now;
+  const nextSessionReady = !state.currentCard && Number.isFinite(state.sessionNextDue) && state.sessionNextDue <= now;
+  if ((sessionExpired || nextSessionReady) && !state.checkingDue) {
+    state.checkingDue = true;
+    refreshFlashcards().finally(() => { state.checkingDue = false; });
     return;
   }
+  if (state.currentCard || !state.flashcards.length) return;
   $("review-question").textContent = formatTimeUntilNextCard();
 }
 function startFlashcardClock() {
