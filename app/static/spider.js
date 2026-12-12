@@ -757,7 +757,7 @@
         };
         webShot.phase = "flight";
         const flightDistance = length + config.webOvershootDistance;
-        const projectileSpeed = 280 * spiderSpeedMultiplier();
+        const projectileSpeed = 420 * spiderSpeedMultiplier();
         webShot.projectile = {
           x: origin.x, y: origin.y, previousX: origin.x, previousY: origin.y,
           vx: dx / length * projectileSpeed, vy: dy / length * projectileSpeed, target,
