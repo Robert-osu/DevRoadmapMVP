@@ -1498,11 +1498,6 @@ function createForgottenCardModal() {
     : null;
 
   const animationStartedAt = performance.now();
-  // Keep the question readable during the slow opening turn, then hide the
-  // face contents while the card accelerates through its fast rotations.
-  const hideCardContentsTimer = window.setTimeout(() => {
-    if (modal.isConnected) cardShell.classList.add("forgotten-card-spinning");
-  }, 1400);
   const flipAnimation = flipInner.animate
     ? flipInner.animate([
         { transform: "rotateY(0deg)", offset: 0, easing: "cubic-bezier(.2,.05,.4,.2)" },
@@ -1520,7 +1515,6 @@ function createForgottenCardModal() {
   const close = () => {
     if (settled) return;
     settled = true;
-    window.clearTimeout(hideCardContentsTimer);
     modal.remove();
     source.style.visibility = "";
     document.body.style.overflow = previousOverflow;
@@ -1572,7 +1566,6 @@ function createForgottenCardModal() {
         : "Редкость: " + previousRarityText + " → " + rarityText + ".";
       note.textContent = difficultyLine + "\n" + rarityLine;
       if (flipAnimation) await flipAnimation.finished.catch(() => {});
-      cardShell.classList.remove("forgotten-card-spinning");
     },
     async waitForConfirmation() {
       if (entrance) await entrance.finished.catch(() => {});
