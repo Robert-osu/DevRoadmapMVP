@@ -1589,6 +1589,30 @@ body.app-modal-open{overflow:hidden}
   width:100%;max-height:calc(100vh - 150px);overflow:auto;
   margin:0;box-shadow:0 24px 80px rgba(0,0,0,.3);
 }
+.forgotten-card-front-preview{
+  flex:0 0 auto;
+  width:100%;
+  padding:0 0 10px;
+  margin:0 0 10px;
+  border-bottom:1px solid var(--rarity-border,#e7d58a);
+  text-align:center;
+}
+.forgotten-card-front-label{
+  margin:0 0 6px;
+  color:var(--text-muted,#7b8492);
+  font-size:12px;
+  font-weight:600;
+}
+.forgotten-card-front-text{
+  width:100%;
+  overflow-wrap:anywhere;
+}
+.forgotten-card-front-text img,
+.forgotten-card-front-text video,
+.forgotten-card-front-text iframe{
+  max-width:100%;
+  height:auto;
+}
 .forgotten-card-modal-note{
   margin:0;text-align:center;color:#fff;font-size:var(--font-md);
   text-shadow:0 1px 3px rgba(0,0,0,.45);
