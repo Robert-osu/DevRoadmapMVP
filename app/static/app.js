@@ -1436,27 +1436,38 @@ $("review-ratings").addEventListener("click",async event=>{
     // Текущая сессия фиксирована: не подменяем пройденную карточку
     // следующей из общей очереди, пока пользователь не завершит эти 20.
     state.dueCards = state.dueCards.filter(card => card.id !== reviewedCard.id);
-    const [summary] = await Promise.all([api("/api/flashcards/summary")]);
-    state.cardSummary = summary;
     const reviewedNextDue = new Date(reviewedCard.next_due).getTime();
     if (Number.isFinite(reviewedNextDue) && reviewedNextDue > Date.now()) {
       state.sessionNextDue = state.sessionNextDue == null
         ? reviewedNextDue
         : Math.min(state.sessionNextDue, reviewedNextDue);
     }
-    renderFlashcardStats(summary);
-    renderFlashcardLauncherStats(summary);
+
+    // Сначала сразу обновляем текущую сессию и показываем следующую карточку.
+    // Отдельный запрос статистики не должен задерживать уменьшение очереди.
     state.currentCard = state.dueCards[0] || null;
     state.answerShown = false;
+    renderFlashcardLauncherStats();
+    renderReviewCard();
+
     const nextCardId = state.currentCard?.id;
     const answerButton = $("show-review-answer");
     answerButton.disabled = true;
-    renderReviewCard();
     window.setTimeout(() => {
       if (!state.answerShown && state.currentCard?.id === nextCardId) {
         answerButton.disabled = false;
       }
     }, 700);
+
+    // Обновляем общую статистику независимо от уже обновлённой очереди.
+    try {
+      const summary = await api("/api/flashcards/summary");
+      state.cardSummary = summary;
+      renderFlashcardStats(summary);
+      renderFlashcardLauncherStats(summary);
+    } catch (summaryError) {
+      console.error("Не удалось обновить статистику карточек:", summaryError);
+    }
   } catch (error) {
     ratingButtons.forEach(item => item.disabled = false);
     console.error("Не удалось сохранить оценку карточки:", error);
