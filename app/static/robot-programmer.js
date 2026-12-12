@@ -85,10 +85,15 @@
 
   function openQuickNodeMenu(clientX, clientY) {
     closeQuickNodeMenu();
-    const area = workspace.getBoundingClientRect();
+    const viewportRect = workspaceViewport.getBoundingClientRect();
+    // Convert screen coordinates through the viewport scroll offset. Using
+    // workspace.getBoundingClientRect() here double-counts the pan offset,
+    // which sends the radial menu toward the far edge after panning.
     const point = {
-      x: Math.max(0, Math.min(workspace.offsetWidth, (clientX - area.left) / workspaceZoom)),
-      y: Math.max(0, Math.min(workspace.offsetHeight, (clientY - area.top) / workspaceZoom))
+      x: Math.max(0, Math.min(workspace.offsetWidth,
+        (workspaceViewport.scrollLeft + clientX - viewportRect.left) / workspaceZoom)),
+      y: Math.max(0, Math.min(workspace.offsetHeight,
+        (workspaceViewport.scrollTop + clientY - viewportRect.top) / workspaceZoom))
     };
     quickMenuPosition = point;
     const menu = document.createElement("div");
