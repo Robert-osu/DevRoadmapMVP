@@ -649,6 +649,7 @@
       }
       if (now >= shot.expiresAt || distance(shot, shot.target) < 12 ||
           shot.x < -30 || shot.x > width+30 || shot.y < -30 || shot.y > height+30) {
+        spiderHeat = Math.min(100, spiderHeat + 5);
         webShot.phase = "fade";
         webShot.fadeStartedAt = now;
       }
