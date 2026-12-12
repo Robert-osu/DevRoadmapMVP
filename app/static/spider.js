@@ -586,8 +586,17 @@
     trapCursorStyle = document.createElement("style");
     trapCursorStyle.dataset.spiderTrapCursor = "true";
     document.body.classList.add("spider-trap-active");
+    // Freeze page interaction while the pointer is trapped. The trap's
+    // pointerdown handler still counts the user's release clicks.
+    window.getSelection?.()?.removeAllRanges();
     trapCursorStyle.textContent = `
-      *, *::before, *::after { cursor: none !important; }
+      *, *::before, *::after {
+        cursor: none !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        -webkit-user-drag: none !important;
+      }
+      html, body { overscroll-behavior: none !important; }
     `;
     document.head.appendChild(trapCursorStyle);
   }
@@ -1391,6 +1400,7 @@
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
     window.removeEventListener("pointermove", trackCursor);
+    window.removeEventListener("pointermove", blockTrapInteraction, true);
     window.removeEventListener("pointerdown", startDragging);
     window.removeEventListener("pointerdown", handleTrapClick, true);
     window.removeEventListener("pointerdown", blockTrapInteraction, true);
@@ -1400,6 +1410,16 @@
     window.removeEventListener("mouseup", blockTrapInteraction, true);
     window.removeEventListener("auxclick", blockTrapInteraction, true);
     window.removeEventListener("contextmenu", blockTrapInteraction, true);
+    window.removeEventListener("dblclick", blockTrapInteraction, true);
+    window.removeEventListener("selectstart", blockTrapInteraction, true);
+    window.removeEventListener("dragstart", blockTrapInteraction, true);
+    window.removeEventListener("keydown", blockTrapInteraction, true);
+    window.removeEventListener("keyup", blockTrapInteraction, true);
+    window.removeEventListener("keypress", blockTrapInteraction, true);
+    window.removeEventListener("wheel", blockTrapInteraction, true);
+    window.removeEventListener("touchstart", blockTrapInteraction, true);
+    window.removeEventListener("touchmove", blockTrapInteraction, true);
+    window.removeEventListener("touchend", blockTrapInteraction, true);
     if (trapCursorStyle) trapCursorStyle.remove();
     returningCursor = null;
     document.body.classList.remove("spider-trap-active");
@@ -1448,6 +1468,7 @@
   drawSpider();
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("pointermove", trackCursor, { passive: true });
+  window.addEventListener("pointermove", blockTrapInteraction, true);
   window.addEventListener("pointerdown", handleTrapClick, true);
   window.addEventListener("pointerdown", blockTrapInteraction, true);
   window.addEventListener("pointerup", blockTrapInteraction, true);
@@ -1456,6 +1477,16 @@
   window.addEventListener("mouseup", blockTrapInteraction, true);
   window.addEventListener("auxclick", blockTrapInteraction, true);
   window.addEventListener("contextmenu", blockTrapInteraction, true);
+  window.addEventListener("dblclick", blockTrapInteraction, true);
+  window.addEventListener("selectstart", blockTrapInteraction, true);
+  window.addEventListener("dragstart", blockTrapInteraction, true);
+  window.addEventListener("keydown", blockTrapInteraction, true);
+  window.addEventListener("keyup", blockTrapInteraction, true);
+  window.addEventListener("keypress", blockTrapInteraction, true);
+  window.addEventListener("wheel", blockTrapInteraction, { capture: true, passive: false });
+  window.addEventListener("touchstart", blockTrapInteraction, { capture: true, passive: false });
+  window.addEventListener("touchmove", blockTrapInteraction, { capture: true, passive: false });
+  window.addEventListener("touchend", blockTrapInteraction, true);
   window.addEventListener("pointerdown", startDragging);
   window.addEventListener("pointerup", stopDragging);
   window.addEventListener("pointercancel", stopDragging);
