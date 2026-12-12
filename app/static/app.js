@@ -1486,6 +1486,12 @@ function createForgottenCardModal() {
   confirm.textContent = "Подтвердить";
   content.append(cardShell, note, confirm);
   modal.appendChild(content);
+
+  const explosion = document.createElement("div");
+  explosion.className = "forgotten-card-explosion";
+  explosion.setAttribute("aria-hidden", "true");
+  explosion.innerHTML = '<span class="forgotten-card-explosion-rays"></span><span class="forgotten-card-explosion-core"></span><span class="forgotten-card-explosion-flash"></span>';
+  modal.appendChild(explosion);
   document.body.appendChild(modal);
 
   source.style.visibility = "hidden";
@@ -1551,6 +1557,14 @@ function createForgottenCardModal() {
       const remaining = Math.max(0, revealAt - (performance.now() - animationStartedAt));
       if (remaining) await new Promise(resolve => window.setTimeout(resolve, remaining));
       update(card);
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const cardRect = cardShell.getBoundingClientRect();
+        explosion.style.setProperty("--explosion-x", (cardRect.left + cardRect.width / 2) + "px");
+        explosion.style.setProperty("--explosion-y", (cardRect.top + cardRect.height / 2) + "px");
+        explosion.classList.remove("is-active");
+        void explosion.offsetWidth;
+        explosion.classList.add("is-active");
+      }
       const difficulty = card.difficulty || "very_easy";
       const rarity = card.rarity || "common";
       const difficultyText = difficultyLabels[difficulty] || difficultyLabels.very_easy;
