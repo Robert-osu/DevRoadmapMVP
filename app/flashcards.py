@@ -1409,6 +1409,21 @@ def review_flashcard(
         raise HTTPException(status_code=404, detail="Карточка не найдена")
 
     now = utc_now()
+    session = db.get(FlashcardSession, 1)
+    if session and not session.completed:
+        try:
+            started_at = datetime.fromisoformat(session.started_at)
+            if started_at.tzinfo is None:
+                started_at = started_at.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            started_at = now - SESSION_TTL
+        if now >= started_at + SESSION_TTL:
+            session.completed = True
+            session.completed_at = now.isoformat()
+            session.next_session_at = None
+            db.commit()
+            raise HTTPException(status_code=409, detail="Учебная сессия истекла. Загружаем новую порцию карточек.")
+
     fsrs_card = Card.from_json(card.fsrs_data)
     updated_card, review_log = scheduler.review_card(
         fsrs_card,
@@ -1426,21 +1441,8 @@ def review_flashcard(
         )
     )
 
-    session = db.get(FlashcardSession, 1)
     if session and not session.completed:
-        try:
-            started_at = datetime.fromisoformat(session.started_at)
-            if started_at.tzinfo is None:
-                started_at = started_at.replace(tzinfo=timezone.utc)
-        except (TypeError, ValueError):
-            started_at = now - SESSION_TTL
         session_card_ids = json.loads(session.card_ids_json or "[]")
-        if now >= started_at + SESSION_TTL:
-            session.completed = True
-            session.completed_at = now.isoformat()
-            session.next_session_at = None
-            db.commit()
-            raise HTTPException(status_code=409, detail="Учебная сессия истекла. Загружаем новую порцию карточек.")
         if card.id in session_card_ids:
             completed_ids = set(json.loads(session.completed_ids_json or "[]"))
             completed_ids.add(card.id)
