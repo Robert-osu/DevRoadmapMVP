@@ -719,6 +719,20 @@
       throw new Error("Некорректный формат программы");
     }
 
+    // The HTML contains starter action nodes on every page load. Once a
+    // program has been saved, its node list is authoritative: remove any
+    // starter/dynamic nodes that the user deleted before restoring positions.
+    const savedNodeIds = new Set(
+      data.nodes.filter(saved => saved && typeof saved.id === "string").map(saved => saved.id)
+    );
+    for (let index = nodes.length - 1; index >= 0; index--) {
+      const node = nodes[index];
+      if (node === startNode || savedNodeIds.has(node.id)) continue;
+      nodeById.delete(node.id);
+      node.remove();
+      nodes.splice(index, 1);
+    }
+
     data.nodes.forEach(saved => {
       if (!saved || typeof saved.id !== "string" || nodeById.has(saved.id)) return;
       const testMatch = saved.id.match(/^program-node-test-([1-5])-quick-(\d+)$/);
