@@ -595,15 +595,19 @@ $("clear-flashcards").addEventListener("click", async () => {
   }
 });
 
-$("import-flashcards").addEventListener("click", () => {
-  $("import-flashcards-file").click();
+const flashcardAddDialog = $("flashcard-add-dialog");
+$("add-flashcard").addEventListener("click", () => flashcardAddDialog.showModal());
+$("flashcard-choose-file").addEventListener("click", () => $("import-flashcards-file").click());
+$("flashcard-create-manually").addEventListener("click", () => {
+  flashcardAddDialog.close();
+  openFlashcardEditor();
 });
 $("import-flashcards-file").addEventListener("change", async event => {
   const file = event.target.files?.[0];
   if (!file) return;
   const extension = file.name.split(".").pop().toLowerCase();
   const isApkg = extension === "apkg";
-  const button = $("import-flashcards");
+  const button = $("add-flashcard");
   const status = $("flashcard-transfer-status");
   const progress = $("flashcard-upload-progress");
   if (!isApkg && !["txt", "tsv"].includes(extension)) {
@@ -699,52 +703,49 @@ function openFlashcardEditor(card = null) {
 }
 $("add-flashcard").addEventListener("click", () => openFlashcardEditor());
 
-function parseQuickPastedFlashcard(text) {
-  const line = String(text || "").split(/\\r?\\n/).map(value => value.trim()).find(Boolean);
-  if (!line) return null;
-  const separator = line.indexOf(":");
-  if (separator <= 0) return null;
-  const question = line.slice(0, separator).trim().replace(/^\\x60+|\\x60+$/g, "");
-  const answer = line.slice(separator + 1).trim().replace(/^\\x60+|\\x60+$/g, "");
-  if (!question || !answer) return null;
-  return { question, answer };
+function parseQuickPastedFlashcards(text) {
+  return String(text || "").split(/\r?\n/).map(line => {
+    const value = line.trim();
+    const separator = value.indexOf(":");
+    if (separator <= 0) return null;
+    const question = value.slice(0, separator).trim().replace(/^\x60+|\x60+$/g, "");
+    const answer = value.slice(separator + 1).trim().replace(/^\x60+|\x60+$/g, "");
+    return question && answer ? { question, answer } : null;
+  }).filter(Boolean);
 }
 
+const flashcardDropzone = $("flashcard-dropzone");
+flashcardDropzone.addEventListener("click", event => {
+  if (!event.target.closest("button")) $("import-flashcards-file").click();
+});
+flashcardDropzone.addEventListener("dragover", event => { event.preventDefault(); flashcardDropzone.classList.add("is-dragover"); });
+flashcardDropzone.addEventListener("dragleave", event => { if (!flashcardDropzone.contains(event.relatedTarget)) flashcardDropzone.classList.remove("is-dragover"); });
+flashcardDropzone.addEventListener("drop", event => {
+  event.preventDefault(); flashcardDropzone.classList.remove("is-dragover");
+  const file = event.dataTransfer?.files?.[0]; if (!file) return;
+  const transfer = new DataTransfer(); transfer.items.add(file);
+  $("import-flashcards-file").files = transfer.files;
+  $("import-flashcards-file").dispatchEvent(new Event("change", { bubbles: true }));
+});
 document.addEventListener("paste", async event => {
-  const button = $("add-flashcard");
-  const active = document.activeElement;
-  const editingText = active && (active.matches("input, textarea, [contenteditable='true']") || active.isContentEditable);
-  if (!button || !button.matches(":hover") || editingText) return;
-
-  const pasted = event.clipboardData?.getData("text/plain") || "";
-  const card = parseQuickPastedFlashcard(pasted);
-  if (!card) return;
-
-  event.preventDefault();
-  const status = $("flashcard-transfer-status");
-  button.disabled = true;
-  status.textContent = "Добавляем карточку из буфера…";
-  try {
-    await api("/api/flashcards", {
-      method: "POST",
-      body: JSON.stringify({
-        question: card.question,
-        answer: card.answer,
-        example: "",
-        category: "Общее",
-        difficulty: null,
-        rarity: null,
-        stage: null,
-        topic_id: null
-      })
-    });
-    await refreshFlashcards();
-    status.textContent = "Карточка «" + card.question + "» добавлена из буфера обмена.";
-  } catch (error) {
-    status.textContent = "Не удалось добавить карточку: " + error.message;
-  } finally {
-    button.disabled = false;
+  if (!$("flashcard-add-dialog").open) return;
+  const files = event.clipboardData?.files;
+  if (files?.length) {
+    const transfer = new DataTransfer(); transfer.items.add(files[0]);
+    $("import-flashcards-file").files = transfer.files;
+    $("import-flashcards-file").dispatchEvent(new Event("change", { bubbles: true }));
+    event.preventDefault(); return;
   }
+  const cards = parseQuickPastedFlashcards(event.clipboardData?.getData("text/plain") || "");
+  if (!cards.length) return;
+  event.preventDefault();
+  const button = $("add-flashcard"), status = $("flashcard-transfer-status");
+  button.disabled = true; status.textContent = "Добавляем карточки из буфера…";
+  try {
+    for (const card of cards) await api("/api/flashcards", { method: "POST", body: JSON.stringify({ question: card.question, answer: card.answer, example: "", category: "Общее", difficulty: null, rarity: null, stage: null, topic_id: null }) });
+    await refreshFlashcards(); status.textContent = "Добавлено карточек из буфера: " + cards.length + ".";
+  } catch (error) { status.textContent = "Не удалось добавить карточки: " + error.message; }
+  finally { button.disabled = false; }
 });
 document.querySelectorAll("[data-card-view]").forEach(button => button.addEventListener("click", () => {
   const nextView = button.dataset.cardView;
