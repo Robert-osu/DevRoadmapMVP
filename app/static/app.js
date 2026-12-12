@@ -1434,6 +1434,8 @@ function createForgottenCardModal() {
   const previousOverflow = document.body.style.overflow;
   const modal = document.createElement("div");
   modal.className = "forgotten-card-modal";
+  // Reuse the study panel's CSS scope so the cloned card keeps its full layout.
+  modal.id = "flashcard-panel";
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
   modal.setAttribute("aria-label", "Карточка после ответа «Забыл»");
@@ -1441,8 +1443,7 @@ function createForgottenCardModal() {
   const content = document.createElement("div");
   content.className = "forgotten-card-modal-content";
   const clone = source.cloneNode(true);
-  clone.removeAttribute("id");
-  clone.querySelectorAll("[id]").forEach(element => element.removeAttribute("id"));
+  // Keep descendant IDs: several card-content styles are scoped to #flashcard-panel.
   clone.classList.add("forgotten-card-modal-card");
   clone.style.visibility = "visible";
 
