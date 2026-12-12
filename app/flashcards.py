@@ -1220,8 +1220,6 @@ def _session_next_due(
     db: Session,
     card_ids: list[int],
     now: datetime,
-    local_date: str,
-    utc_offset_minutes: int,
 ) -> str:
     db.flush()
     ratings: dict[int, str] = {}
@@ -1593,16 +1591,10 @@ def review_flashcard(
                 session.completed = True
                 session.completed_at = now.isoformat()
                 session_cards = db.query(Flashcard).filter(Flashcard.id.in_(session_card_ids)).all()
-                future_due = [
-                    value for value in (item.next_due for item in session_cards)
-                    if value and value > now.isoformat()
-                ]
                 session.next_session_at = _session_next_due(
                     db,
                     session_card_ids,
                     now,
-                    now.date().isoformat(),
-                    0,
                 )
 
     db.commit()
