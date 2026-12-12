@@ -1089,7 +1089,7 @@
       if (!document.hidden) saveTimer = window.setInterval(saveState, saveIntervalMs);
     }
     const programmerExpanded = document.fullscreenElement === document.querySelector(".programmer-workspace-shell");
-    const modalOpen = Boolean(document.querySelector("dialog[open]"));
+    const modalOpen = window.AppModalManager ? window.AppModalManager.isOpen() : Boolean(document.querySelector("dialog[open]"));
     const shouldPause = document.hidden || motionPreference.matches || editorActive || modalOpen || programmerExpanded;
     if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
@@ -1168,7 +1168,7 @@
     window.removeEventListener("blur", clearCursor);
     document.removeEventListener("visibilitychange", syncAnimationState);
     document.removeEventListener("focusin", handleEditorFocus);
-    modalObserver.disconnect();
+    unsubscribeModalState();
     const editorDialog = document.getElementById("flashcard-editor");
     if (editorDialog) editorDialog.removeEventListener("close", handleEditorClose);
     window.removeEventListener("pagehide", saveState);
@@ -1224,10 +1224,10 @@
   document.addEventListener("visibilitychange", syncAnimationState);
   document.addEventListener("fullscreenchange", syncAnimationState);
   document.addEventListener("focusin", handleEditorFocus);
-  // Pause the spider whenever any native modal dialog is opened, not only
-  // the manual card editor. Data requests and imports can continue normally.
-  const modalObserver = new MutationObserver(syncAnimationState);
-  modalObserver.observe(document.documentElement, { subtree: true, attributes: true, attributeFilter: ["open"] });
+  // Subscribe to the shared modal lifecycle; all modal windows use one policy.
+  const unsubscribeModalState = window.AppModalManager
+    ? window.AppModalManager.subscribe(syncAnimationState)
+    : () => {};
   const editorDialog = document.getElementById("flashcard-editor");
   if (editorDialog) editorDialog.addEventListener("close", handleEditorClose);
   window.addEventListener("pagehide", saveState);
