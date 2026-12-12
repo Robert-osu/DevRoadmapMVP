@@ -1719,3 +1719,89 @@ body.app-modal-open{overflow:hidden}
 @media (prefers-reduced-motion: reduce) {
   .forgotten-card-flip-inner { animation: none; }
 }
+
+
+/* White Avengers-style burst when a forgotten card receives its new stats. */
+.forgotten-card-explosion {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483001;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  isolation: isolate;
+}
+.forgotten-card-explosion.is-active {
+  visibility: visible;
+  animation: forgotten-explosion-lifetime 950ms ease-out both;
+}
+.forgotten-card-explosion-rays,
+.forgotten-card-explosion-core,
+.forgotten-card-explosion-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.forgotten-card-explosion-rays {
+  opacity: 0;
+  background:
+    repeating-conic-gradient(
+      from -7deg at var(--explosion-x, 50%) var(--explosion-y, 50%),
+      rgba(255,255,255,0) 0deg 5deg,
+      rgba(255,255,255,.96) 5.4deg 6.5deg,
+      rgba(255,255,255,0) 7deg 13deg
+    );
+  -webkit-mask-image: radial-gradient(circle at var(--explosion-x, 50%) var(--explosion-y, 50%), #000 0 8%, rgba(0,0,0,.9) 22%, transparent 76%);
+  mask-image: radial-gradient(circle at var(--explosion-x, 50%) var(--explosion-y, 50%), #000 0 8%, rgba(0,0,0,.9) 22%, transparent 76%);
+}
+.forgotten-card-explosion-core {
+  opacity: 0;
+  background: radial-gradient(
+    circle at var(--explosion-x, 50%) var(--explosion-y, 50%),
+    rgba(255,255,255,1) 0,
+    rgba(255,255,255,.98) 7%,
+    rgba(255,255,255,.78) 17%,
+    rgba(255,255,255,.18) 39%,
+    transparent 64%
+  );
+  transform: scale(.12);
+}
+.forgotten-card-explosion-flash {
+  background: #fff;
+  opacity: 0;
+}
+.forgotten-card-explosion.is-active .forgotten-card-explosion-rays {
+  animation: forgotten-explosion-rays 900ms cubic-bezier(.12,.72,.18,1) both;
+}
+.forgotten-card-explosion.is-active .forgotten-card-explosion-core {
+  animation: forgotten-explosion-core 760ms cubic-bezier(.12,.72,.18,1) both;
+}
+.forgotten-card-explosion.is-active .forgotten-card-explosion-flash {
+  animation: forgotten-explosion-flash 520ms ease-out both;
+}
+@keyframes forgotten-explosion-lifetime {
+  0%, 99% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+@keyframes forgotten-explosion-rays {
+  0% { opacity: 0; transform: scale(.18) rotate(-9deg); }
+  12% { opacity: 1; }
+  48% { opacity: .88; transform: scale(1.08) rotate(3deg); }
+  100% { opacity: 0; transform: scale(1.28) rotate(8deg); }
+}
+@keyframes forgotten-explosion-core {
+  0% { opacity: 0; transform: scale(.12); }
+  16% { opacity: 1; transform: scale(.72); }
+  38% { opacity: .96; transform: scale(1.35); }
+  100% { opacity: 0; transform: scale(2.1); }
+}
+@keyframes forgotten-explosion-flash {
+  0%, 100% { opacity: 0; }
+  13% { opacity: .98; }
+  29% { opacity: .88; }
+  58% { opacity: .18; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .forgotten-card-explosion { display: none; }
+}
