@@ -713,7 +713,7 @@
       const p = clamp((now-webShot.startedAt)/700, 0, 1);
       const rx = body.x - Math.cos(body.angle)*13, ry = body.y - Math.sin(body.angle)*13;
       ctx.strokeStyle = "rgba(190, 207, 255, " + (0.25+p*0.5) + ")";
-      ctx.lineWidth = 1.5; ctx.setLineDash([3,5]);
+      ctx.lineWidth = 2.8; ctx.setLineDash([5,6]);
       const aimDx = cursor.x - rx, aimDy = cursor.y - ry;
       const aimLength = Math.hypot(aimDx, aimDy) || 1;
       const aimEnd = {
@@ -723,24 +723,24 @@
       ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(aimEnd.x,aimEnd.y); ctx.stroke();
       ctx.setLineDash([]);
       ctx.strokeStyle = "rgba(190,207,255,.7)";
-      ctx.beginPath(); ctx.arc(aimEnd.x, aimEnd.y, 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(aimEnd.x, aimEnd.y, 7, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = "rgba(190,207,255,.9)";
-      ctx.beginPath(); ctx.arc(rx,ry,3+p*2,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(rx,ry,5+p*3,0,Math.PI*2); ctx.fill();
     } else if (webShot.projectile) {
       const shot = webShot.projectile;
       const alpha = webShot.phase === "fade" ? 1-clamp((now-webShot.fadeStartedAt)/280,0,1) : 1;
       const angle = Math.atan2(shot.y-shot.previousY, shot.x-shot.previousX);
       ctx.globalAlpha = alpha;
-      ctx.strokeStyle = "rgba(205,218,255,.95)"; ctx.lineWidth = 2.2;
+      ctx.strokeStyle = "rgba(205,218,255,.98)"; ctx.lineWidth = 4.2;
       ctx.beginPath();
-      ctx.moveTo(shot.x-Math.cos(angle)*18,shot.y-Math.sin(angle)*18);
+      ctx.moveTo(shot.x-Math.cos(angle)*27,shot.y-Math.sin(angle)*27);
       ctx.lineTo(shot.x,shot.y); ctx.stroke();
       ctx.translate(shot.x,shot.y); ctx.rotate(angle);
-      ctx.strokeStyle = "rgba(224,233,255,.9)"; ctx.lineWidth = 1.15;
+      ctx.strokeStyle = "rgba(224,233,255,.98)"; ctx.lineWidth = 1.9;
       ctx.beginPath();
-      ctx.moveTo(-8,-7);ctx.lineTo(8,7);ctx.moveTo(-8,7);ctx.lineTo(8,-7);
-      ctx.moveTo(-10,0);ctx.lineTo(10,0);ctx.moveTo(0,-9);ctx.lineTo(0,9);
-      ctx.stroke();ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.stroke();
+      ctx.moveTo(-11,-9);ctx.lineTo(11,9);ctx.moveTo(-11,9);ctx.lineTo(11,-9);
+      ctx.moveTo(-14,0);ctx.lineTo(14,0);ctx.moveTo(0,-13);ctx.lineTo(0,13);
+      ctx.stroke();ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.stroke();
     }
     ctx.restore();
   }
@@ -787,7 +787,7 @@
     ctx.save();
     ctx.lineCap = "round";
     ctx.strokeStyle = "rgba(191, 207, 255, .82)";
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 3.2;
     ctx.beginPath();
     ctx.moveTo(body.x, body.y);
     ctx.quadraticCurveTo(
@@ -804,11 +804,11 @@
     const nx = -dy / length;
     const ny = dx / length;
     ctx.strokeStyle = "rgba(210, 220, 255, .42)";
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 1.8;
     for (let i = -2; i <= 2; i++) {
       ctx.beginPath();
       ctx.moveTo(trapPoint.x, trapPoint.y);
-      ctx.lineTo(trapPoint.x - dx * 0.13 + nx * i * 7, trapPoint.y - dy * 0.13 + ny * i * 7);
+      ctx.lineTo(trapPoint.x - dx * 0.13 + nx * i * 11, trapPoint.y - dy * 0.13 + ny * i * 11);
       ctx.stroke();
     }
 
@@ -830,9 +830,9 @@
     ctx.stroke();
 
     ctx.strokeStyle = `rgba(224, 232, 255, ${pulse})`;
-    ctx.lineWidth = 1.8;
+    ctx.lineWidth = 2.8;
     ctx.beginPath();
-    ctx.arc(8, 12, 25 + Math.sin(now / 150) * 2, 0, Math.PI * 2);
+    ctx.arc(8, 12, 34 + Math.sin(now / 150) * 3, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.font = "700 16px system-ui, sans-serif";
