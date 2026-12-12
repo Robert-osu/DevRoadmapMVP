@@ -837,6 +837,7 @@ function openFlashcardEditor(card = null) {
   $("flashcard-category").value = card?.category || "Общее";
   $("flashcard-difficulty").value = card?.difficulty || "";
   $("flashcard-rarity").value = card?.rarity || "";
+  $("flashcard-rarity-field").hidden = !card;
   const stageSelect = $("flashcard-stage");
   stageSelect.replaceChildren(new Option("Не указан", ""));
   [...(state.currentSubject?.stages || [])]
