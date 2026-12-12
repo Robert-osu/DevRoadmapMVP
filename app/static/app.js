@@ -705,7 +705,8 @@ function openFlashcardEditor(card = null) {
 
 function parseQuickPastedFlashcards(text) {
   return String(text || "").split(/\r?\n/).map(line => {
-    const value = line.trim();
+    const value = line.trim().replace(/^[-*•]\s+/, "").replace(/^\x60{3}.*$/g, "").trim();
+    if (!value || /^\x60{3}/.test(value)) return null;
     const separator = value.indexOf(":");
     if (separator <= 0) return null;
     const question = value.slice(0, separator).trim().replace(/^\x60+|\x60+$/g, "");
@@ -728,23 +729,38 @@ flashcardDropzone.addEventListener("drop", event => {
   $("import-flashcards-file").dispatchEvent(new Event("change", { bubbles: true }));
 });
 document.addEventListener("paste", async event => {
-  if (!$("flashcard-add-dialog").open) return;
+  const dialog = $("flashcard-add-dialog");
+  if (!dialog?.open) return;
+  const status = $("flashcard-transfer-status");
   const files = event.clipboardData?.files;
   if (files?.length) {
+    status.textContent = "Файл из буфера получен. Начинаю импорт…";
     const transfer = new DataTransfer(); transfer.items.add(files[0]);
     $("import-flashcards-file").files = transfer.files;
     $("import-flashcards-file").dispatchEvent(new Event("change", { bubbles: true }));
     event.preventDefault(); return;
   }
-  const cards = parseQuickPastedFlashcards(event.clipboardData?.getData("text/plain") || "");
-  if (!cards.length) return;
+  const pastedText = event.clipboardData?.getData("text/plain") || "";
+  const cards = parseQuickPastedFlashcards(pastedText);
+  if (!pastedText.trim()) {
+    status.textContent = "Событие вставки сработало, но буфер пуст или браузер не передал его содержимое.";
+    return;
+  }
+  if (!cards.length) {
+    status.textContent = "Текст получен, но карточки не распознаны. Используй формат «вопрос: ответ», по одной карточке на строку.";
+    return;
+  }
   event.preventDefault();
-  const button = $("add-flashcard"), status = $("flashcard-transfer-status");
-  button.disabled = true; status.textContent = "Добавляем карточки из буфера…";
+  const button = $("add-flashcard");
+  button.disabled = true; status.textContent = "Текст распознан: " + cards.length + " карточек. Добавляю…";
+  let added = 0;
   try {
-    for (const card of cards) await api("/api/flashcards", { method: "POST", body: JSON.stringify({ question: card.question, answer: card.answer, example: "", category: "Общее", difficulty: null, rarity: null, stage: null, topic_id: null }) });
-    await refreshFlashcards(); status.textContent = "Добавлено карточек из буфера: " + cards.length + ".";
-  } catch (error) { status.textContent = "Не удалось добавить карточки: " + error.message; }
+    for (const card of cards) {
+      await api("/api/flashcards", { method: "POST", body: JSON.stringify({ question: card.question, answer: card.answer, example: "", category: "Общее", difficulty: null, rarity: null, stage: null, topic_id: null }) });
+      added++;
+    }
+    await refreshFlashcards(); status.textContent = "Готово! Добавлено карточек: " + added + ".";
+  } catch (error) { status.textContent = "Добавлено " + added + " из " + cards.length + ". Ошибка: " + error.message; }
   finally { button.disabled = false; }
 });
 document.querySelectorAll("[data-card-view]").forEach(button => button.addEventListener("click", () => {
