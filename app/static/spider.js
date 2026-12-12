@@ -830,7 +830,8 @@
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.globalAlpha = 1 - progress * 0.12;
+    // Fade the fake cursor out continuously as it travels toward the real pointer.
+    ctx.globalAlpha = 1 - smooth(progress);
     ctx.fillStyle = "rgba(35, 45, 77, .96)";
     ctx.strokeStyle = "#f4f6ff";
     ctx.lineWidth = 1.5;
