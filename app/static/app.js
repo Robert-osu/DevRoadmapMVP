@@ -1447,6 +1447,24 @@ function createForgottenCardModal() {
   clone.classList.add("forgotten-card-modal-card");
   clone.style.visibility = "visible";
 
+  // The review card is currently showing its answer when the user presses
+  // «Забыл». Preserve that side and add the front/question above it.
+  const modalSide = clone.querySelector("#review-side-content-inner");
+  if (modalSide && state.currentCard) {
+    const front = document.createElement("div");
+    front.className = "forgotten-card-front-preview";
+    const frontLabel = document.createElement("div");
+    frontLabel.className = "forgotten-card-front-label";
+    frontLabel.textContent = "Вопрос";
+    const frontText = document.createElement("div");
+    frontText.className = "forgotten-card-front-text";
+    frontText.innerHTML = state.currentCard.question_is_html
+      ? state.currentCard.question
+      : esc(state.currentCard.question);
+    front.append(frontLabel, frontText);
+    modalSide.prepend(front);
+  }
+
   const note = document.createElement("p");
   note.className = "forgotten-card-modal-note";
   note.textContent = "Сложность и редкость карточки обновлены.";
