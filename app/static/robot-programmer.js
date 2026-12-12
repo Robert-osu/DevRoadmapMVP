@@ -186,20 +186,17 @@
       (target.isContentEditable || target.matches("input, textarea, select"));
     if (editable) return;
 
+    // This script is loaded only on the programmer page. Space is reserved
+    // for the radial editor menu, so never let the browser scroll the page or
+    // activate a focused button while the key is pressed.
+    event.preventDefault();
+    event.stopPropagation();
+
     const pointerInsideViewport = workspaceViewport && lastWorkspacePointer && (() => {
       const rect = workspaceViewport.getBoundingClientRect();
       return lastWorkspacePointer.x >= rect.left && lastWorkspacePointer.x <= rect.right &&
         lastWorkspacePointer.y >= rect.top && lastWorkspacePointer.y <= rect.bottom;
     })();
-    const programmerShell = document.querySelector(".programmer-workspace-shell");
-    const focusInsideProgrammer = Boolean(programmerShell?.contains(target));
-
-    // Space is an editor shortcut. Suppress the browser's page-scroll default
-    // whenever the pointer or keyboard focus is inside the programmer.
-    if (quickMenu || pointerInsideViewport || focusInsideProgrammer || focusedFullscreenButton) {
-      event.preventDefault();
-      event.stopPropagation();
-    }
 
     if (quickMenu || !pointerInsideViewport) return;
     openQuickNodeMenu(lastWorkspacePointer.x, lastWorkspacePointer.y);
