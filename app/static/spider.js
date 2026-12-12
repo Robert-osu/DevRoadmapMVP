@@ -1353,6 +1353,9 @@
 
   function startDragging(event) {
     if (event.button !== 0 || dragging || distance(body, { x: event.clientX, y: event.clientY }) > 19) return;
+    // If the player manages to grab the spider while caught, let the spider
+    // break its own web trap before the drag interaction begins.
+    if (trapped) releaseWebTrap(performance.now());
     dragging = true;
     spiderHeat = Math.min(100, spiderHeat + 10);
     dragHeatElapsed = 0;
