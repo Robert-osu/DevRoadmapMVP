@@ -184,18 +184,18 @@
   }, { passive: true });
 
   document.addEventListener("keydown", event => {
-    if (event.code !== "Space" || event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.code !== "Space") return;
     const target = event.target;
-    const focusedFullscreenButton = target instanceof HTMLElement && target.id === "programmer-fullscreen";
     const editable = target instanceof HTMLElement &&
       (target.isContentEditable || target.matches("input, textarea, select"));
     if (editable) return;
 
-    // This script is loaded only on the programmer page. Space is reserved
-    // for the radial editor menu, so never let the browser scroll the page or
-    // activate a focused button while the key is pressed.
+    // Always suppress the browser's Space scrolling, including repeated
+    // keydown events while the key is held after opening the radial menu.
     event.preventDefault();
     event.stopPropagation();
+
+    if (event.repeat || event.altKey || event.ctrlKey || event.metaKey) return;
 
     const pointerInsideViewport = workspaceViewport && lastWorkspacePointer && (() => {
       const rect = workspaceViewport.getBoundingClientRect();
@@ -210,9 +210,14 @@
   // Выбор фиксируется только при отпускании пробела: пока клавиша зажата,
   // курсор свободно перемещается между пунктами кругового меню.
   document.addEventListener("keyup", event => {
-    if (event.code !== "Space" || !quickMenu) return;
+    if (event.code !== "Space") return;
+    const target = event.target;
+    const editable = target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea, select"));
+    if (editable) return;
     event.preventDefault();
     event.stopPropagation();
+    if (!quickMenu) return;
     const selectedOption = quickMenuOptions[quickMenuActiveIndex];
     if (selectedOption) addQuickNode(selectedOption.kind);
     else closeQuickNodeMenu();
@@ -945,6 +950,9 @@
   workspaceViewport?.addEventListener("contextmenu", event => event.preventDefault());
   workspaceViewport?.addEventListener("pointerdown", event => {
     if (event.button !== 2 || event.target.closest("#programmer-minimap")) return;
+    // A right-drag belongs to the editor, not whichever control had focus
+    // before the user started panning.
+    workspace.focus({ preventScroll: true });
     panState = {
       pointerId: event.pointerId,
       startX: event.clientX,
