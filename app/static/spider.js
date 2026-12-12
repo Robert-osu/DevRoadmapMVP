@@ -91,7 +91,7 @@
   let crouchHeatElapsed = 0;
   let cursorWasChasing = false;
   // Dialogue content and selection are isolated from spider behaviour.
-  const { taunt: spiderTauntsByTier, miss: spiderMissTauntsByTier, chooseTaunt } = window.SpiderTaunts;
+  const { taunt: spiderTauntsByTier, miss: spiderMissTauntsByTier } = window.SpiderTaunts;
 
 
   const body = {
@@ -630,9 +630,8 @@
       if (now >= shot.expiresAt || distance(shot, shot.target) < 12 ||
           shot.x < -30 || shot.x > width+30 || shot.y < -30 || shot.y > height+30) {
         const missTier = Math.min(3, Math.floor(spiderHeat / 25));
-        const missTaunts = spiderMissTauntsByTier[missTier];
         spiderTaunt = {
-          text: chooseTaunt(missTaunts),
+          text: window.SpiderTaunts.choose("miss", missTier),
           startedAt: now,
           duration: 2400
         };
