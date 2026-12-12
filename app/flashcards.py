@@ -23,7 +23,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal, get_db
-from .models import Flashcard, FlashcardReview, FlashcardSession, Topic
+from .models import DailyNewCardUsage, Flashcard, FlashcardReview, FlashcardSession, Topic
 from .schemas import (
     FlashcardCreate,
     FlashcardOut,
@@ -1176,6 +1176,7 @@ def flashcard_summary(db: Session = Depends(get_db)):
 
 SESSION_SIZE = 20
 SESSION_TTL = timedelta(hours=1)
+DAILY_NEW_CARD_LIMIT = 20
 
 
 def _next_flashcard_due(db: Session, now: datetime) -> str | None:
@@ -1188,10 +1189,86 @@ def _next_flashcard_due(db: Session, now: datetime) -> str | None:
     return card.next_due if card else None
 
 
+def _local_date_value(local_date: str | None, now: datetime) -> str:
+    if not local_date:
+        return now.date().isoformat()
+    try:
+        return datetime.strptime(local_date, "%Y-%m-%d").date().isoformat()
+    except ValueError:
+        raise HTTPException(status_code=422, detail="Некорректная локальная дата")
+
+
+def _next_local_midnight(local_date: str, utc_offset_minutes: int) -> str:
+    day = datetime.strptime(local_date, "%Y-%m-%d").date()
+    next_midnight_utc = datetime.combine(day + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
+    return (next_midnight_utc - timedelta(minutes=utc_offset_minutes)).isoformat()
+
+
+def _latest_review_ratings(db: Session) -> dict[int, str]:
+    rows = (
+        db.query(FlashcardReview.flashcard_id, FlashcardReview.rating, FlashcardReview.id)
+        .order_by(FlashcardReview.id.desc())
+        .all()
+    )
+    latest: dict[int, str] = {}
+    for card_id, rating, _review_id in rows:
+        latest.setdefault(card_id, rating)
+    return latest
+
+
+def _session_next_due(
+    db: Session,
+    card_ids: list[int],
+    now: datetime,
+    local_date: str,
+    utc_offset_minutes: int,
+) -> str:
+    db.flush()
+    ratings: dict[int, str] = {}
+    for card_id, rating in db.query(
+        FlashcardReview.flashcard_id, FlashcardReview.rating
+    ).filter(FlashcardReview.flashcard_id.in_(card_ids))\
+     .order_by(FlashcardReview.id.desc()).all():
+        ratings.setdefault(card_id, rating)
+    cards = db.query(Flashcard).filter(Flashcard.id.in_(card_ids)).all()
+    due_by_id = {card.id: card.next_due for card in cards if card.next_due}
+    again_due = [
+        due_by_id[card_id] for card_id in card_ids
+        if ratings.get(card_id) == "again" and card_id in due_by_id
+    ]
+    if again_due:
+        # Забытые карточки определяют ожидание: ждём самую позднюю из них.
+        return max(again_due)
+
+    new_count_row = db.get(DailyNewCardUsage, local_date)
+    used_new_today = new_count_row.count if new_count_row else 0
+    has_new_cards = db.query(Flashcard.id).filter(
+        ~Flashcard.id.in_(db.query(FlashcardReview.flashcard_id).distinct())
+    ).first() is not None
+    if has_new_cards and used_new_today < DAILY_NEW_CARD_LIMIT:
+        return now.isoformat()
+
+    successful_due = [
+        due_by_id[card_id] for card_id in card_ids
+        if ratings.get(card_id) in {"good", "easy"} and card_id in due_by_id
+    ]
+    if successful_due:
+        return min(successful_due)
+
+    if has_new_cards:
+        return _next_local_midnight(local_date, utc_offset_minutes)
+    return _next_flashcard_due(db, now) or now.isoformat()
+
+
 @router.get("/session")
-def get_flashcard_session(db: Session = Depends(get_db)):
-    """Return the persisted 20-card session, or create the next one when available."""
+def get_flashcard_session(
+    local_date: str | None = Query(default=None),
+    utc_offset_minutes: int = Query(default=0, ge=-840, le=840),
+    db: Session = Depends(get_db),
+):
+    """Return the persisted session, prioritizing forgotten, new, then successful cards."""
     now = utc_now()
+    local_day = _local_date_value(local_date, now)
     session = db.get(FlashcardSession, 1)
 
     if session and not session.completed:
@@ -1203,7 +1280,6 @@ def get_flashcard_session(db: Session = Depends(get_db)):
             started_at = now - SESSION_TTL
 
         if now >= started_at + SESSION_TTL:
-            # An unfinished session expires one hour after the last reviewed card.
             session.completed = True
             session.completed_at = now.isoformat()
             session.next_session_at = None
@@ -1224,11 +1300,18 @@ def get_flashcard_session(db: Session = Depends(get_db)):
                     "expires_at": (started_at + SESSION_TTL).isoformat(),
                     "next_session_at": None,
                     "remaining": len(cards),
+                    "new_cards_today": (
+                        db.get(DailyNewCardUsage, local_day).count
+                        if db.get(DailyNewCardUsage, local_day) else 0
+                    ),
+                    "daily_new_limit": DAILY_NEW_CARD_LIMIT,
                     "cards": to_output_many(cards, db),
                 }
             session.completed = True
             session.completed_at = now.isoformat()
-            session.next_session_at = _next_flashcard_due(db, now)
+            session.next_session_at = _session_next_due(
+                db, card_ids, now, local_day, utc_offset_minutes
+            )
             db.commit()
 
     if session and session.completed and session.next_session_at:
@@ -1239,24 +1322,61 @@ def get_flashcard_session(db: Session = Depends(get_db)):
         except (TypeError, ValueError):
             next_session_at = now
         if now < next_session_at:
+            usage = db.get(DailyNewCardUsage, local_day)
             return {
                 "active": False,
                 "started_at": session.started_at,
                 "expires_at": None,
                 "next_session_at": session.next_session_at,
                 "remaining": 0,
+                "new_cards_today": usage.count if usage else 0,
+                "daily_new_limit": DAILY_NEW_CARD_LIMIT,
                 "cards": [],
             }
+
+    usage = db.get(DailyNewCardUsage, local_day)
+    used_new_today = usage.count if usage else 0
+    new_slots_today = max(0, DAILY_NEW_CARD_LIMIT - used_new_today)
 
     due_cards = (
         db.query(Flashcard)
         .filter(Flashcard.next_due <= now.isoformat())
         .order_by(Flashcard.next_due.asc(), Flashcard.id.asc())
-        .limit(SESSION_SIZE)
         .all()
     )
-    if not due_cards:
-        next_due = _next_flashcard_due(db, now)
+    latest_ratings = _latest_review_ratings(db)
+    forgotten = [card for card in due_cards if latest_ratings.get(card.id) == "again"]
+    new_cards = [
+        card for card in due_cards
+        if card.id not in latest_ratings
+    ][:new_slots_today]
+    successful_good = [
+        card for card in due_cards if latest_ratings.get(card.id) == "good"
+    ]
+    successful_easy = [
+        card for card in due_cards if latest_ratings.get(card.id) == "easy"
+    ]
+
+    selected: list[Flashcard] = []
+    selected_ids: set[int] = set()
+    for group in (forgotten, new_cards, successful_good, successful_easy):
+        for card in group:
+            if len(selected) >= SESSION_SIZE:
+                break
+            if card.id not in selected_ids:
+                selected.append(card)
+                selected_ids.add(card.id)
+        if len(selected) >= SESSION_SIZE:
+            break
+
+    if not selected:
+        has_new_cards = db.query(Flashcard.id).filter(
+            ~Flashcard.id.in_(db.query(FlashcardReview.flashcard_id).distinct())
+        ).first() is not None
+        if has_new_cards and used_new_today >= DAILY_NEW_CARD_LIMIT:
+            next_due = _next_local_midnight(local_day, utc_offset_minutes)
+        else:
+            next_due = _next_flashcard_due(db, now)
         if session:
             session.next_session_at = next_due
             db.commit()
@@ -1266,14 +1386,23 @@ def get_flashcard_session(db: Session = Depends(get_db)):
             "expires_at": None,
             "next_session_at": next_due,
             "remaining": 0,
+            "new_cards_today": used_new_today,
+            "daily_new_limit": DAILY_NEW_CARD_LIMIT,
             "cards": [],
         }
+
+    selected_new_count = sum(card.id not in latest_ratings for card in selected)
+    if selected_new_count:
+        if usage is None:
+            usage = DailyNewCardUsage(local_date=local_day, count=0)
+            db.add(usage)
+        usage.count += selected_new_count
 
     if session is None:
         session = FlashcardSession(
             id=1,
             started_at=now.isoformat(),
-            card_ids_json=json.dumps([card.id for card in due_cards]),
+            card_ids_json=json.dumps([card.id for card in selected]),
             completed_ids_json="[]",
             completed=False,
             completed_at=None,
@@ -1282,7 +1411,7 @@ def get_flashcard_session(db: Session = Depends(get_db)):
         db.add(session)
     else:
         session.started_at = now.isoformat()
-        session.card_ids_json = json.dumps([card.id for card in due_cards])
+        session.card_ids_json = json.dumps([card.id for card in selected])
         session.completed_ids_json = "[]"
         session.completed = False
         session.completed_at = None
@@ -1293,8 +1422,10 @@ def get_flashcard_session(db: Session = Depends(get_db)):
         "started_at": session.started_at,
         "expires_at": (now + SESSION_TTL).isoformat(),
         "next_session_at": None,
-        "remaining": len(due_cards),
-        "cards": to_output_many(due_cards, db),
+        "remaining": len(selected),
+        "new_cards_today": used_new_today + selected_new_count,
+        "daily_new_limit": DAILY_NEW_CARD_LIMIT,
+        "cards": to_output_many(selected, db),
     }
 
 @router.get("/due", response_model=list[FlashcardOut])
@@ -1456,7 +1587,13 @@ def review_flashcard(
                     value for value in (item.next_due for item in session_cards)
                     if value and value > now.isoformat()
                 ]
-                session.next_session_at = min(future_due) if future_due else _next_flashcard_due(db, now)
+                session.next_session_at = _session_next_due(
+                    db,
+                    session_card_ids,
+                    now,
+                    now.astimezone().date().isoformat(),
+                    int(now.astimezone().utcoffset().total_seconds() // 60),
+                )
 
     db.commit()
     db.refresh(card)
