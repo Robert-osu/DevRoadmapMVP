@@ -525,6 +525,16 @@
       return;
     }
 
+    // If the pointer stays still for more than three seconds, the spider
+    // stops pursuing or fleeing and waits until the next pointer movement.
+    if (now - cursor.lastMoveAt >= 3000) {
+      cursorMode = "freeze";
+      fleeGoal = null;
+      followStartedAt = 0;
+      if (webShot && webShot.phase === "turn") webShot = null;
+      return;
+    }
+
     const beingChased = now - cursor.lastMoveAt < 280 && d <= config.cursorFleeRadius;
     const aggressiveChase = spiderHeat >= 50 && !beingChased && !webShot;
     if (aggressiveChase) {
