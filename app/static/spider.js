@@ -710,6 +710,13 @@
     event.stopImmediatePropagation();
   }
 
+  function blockTrapPointerMove(event) {
+    if (!trapped && performance.now() >= trapInteractionUntil) return;
+    // Keep pointermove flowing to trackCursor: the return animation needs the
+    // real pointer position as its destination before normal interaction resumes.
+    event.preventDefault();
+  }
+
   function releaseWebTrap(releasedAt = performance.now()) {
     if (!trapped) return;
     trapped = false;
@@ -1400,7 +1407,7 @@
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
     window.removeEventListener("pointermove", trackCursor);
-    window.removeEventListener("pointermove", blockTrapInteraction, true);
+    window.removeEventListener("pointermove", blockTrapPointerMove, true);
     window.removeEventListener("pointerdown", startDragging);
     window.removeEventListener("pointerdown", handleTrapClick, true);
     window.removeEventListener("pointerdown", blockTrapInteraction, true);
@@ -1468,7 +1475,7 @@
   drawSpider();
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("pointermove", trackCursor, { passive: true });
-  window.addEventListener("pointermove", blockTrapInteraction, true);
+  window.addEventListener("pointermove", blockTrapPointerMove, true);
   window.addEventListener("pointerdown", handleTrapClick, true);
   window.addEventListener("pointerdown", blockTrapInteraction, true);
   window.addEventListener("pointerup", blockTrapInteraction, true);
