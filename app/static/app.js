@@ -1447,19 +1447,28 @@ function createForgottenCardModal() {
   clone.classList.add("forgotten-card-modal-card");
   clone.style.visibility = "visible";
 
-  // Show only the front side (the question), not the revealed answer.
-  const modalSide = clone.querySelector("#review-side-content-inner");
-  if (modalSide && state.currentCard) {
-    modalSide.replaceChildren();
-    const frontText = document.createElement("div");
-    frontText.id = "review-question";
-    frontText.innerHTML = state.currentCard.question_is_html
-      ? state.currentCard.question
-      : esc(state.currentCard.question);
-    // Match the regular card's automatic question-size class.
-    applyReviewTextScale(frontText, "question");
-    modalSide.appendChild(frontText);
+  const backClone = clone.cloneNode(true);
+  backClone.classList.add("forgotten-card-modal-back");
+  const setModalFace = (face, value, isHtml, id, scaleType) => {
+    const side = face.querySelector("#review-side-content-inner");
+    if (!side) return;
+    side.replaceChildren();
+    const text = document.createElement("div");
+    text.id = id;
+    text.innerHTML = isHtml ? value : esc(value || "");
+    applyReviewTextScale(text, scaleType);
+    side.appendChild(text);
+  };
+  if (state.currentCard) {
+    setModalFace(clone, state.currentCard.question, state.currentCard.question_is_html, "review-question", "question");
+    setModalFace(backClone, state.currentCard.answer, state.currentCard.answer_is_html, "review-answer", "answer");
   }
+  const flip = document.createElement("div");
+  flip.className = "forgotten-card-flip";
+  const flipInner = document.createElement("div");
+  flipInner.className = "forgotten-card-flip-inner";
+  flipInner.append(clone, backClone);
+  flip.appendChild(flipInner);
 
   const note = document.createElement("p");
   note.className = "forgotten-card-modal-note";
@@ -1470,7 +1479,7 @@ function createForgottenCardModal() {
   confirm.className = "primary-button forgotten-card-confirm";
   confirm.textContent = "Подтвердить";
 
-  content.append(clone, note, confirm);
+  content.append(flip, note, confirm);
   modal.appendChild(content);
   document.body.appendChild(modal);
   source.style.visibility = "hidden";
