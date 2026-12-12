@@ -1572,6 +1572,12 @@ body.app-modal-open{overflow:hidden}
   padding:20px;background:rgba(13,18,30,.66);
   /* No backdrop filter: keep the overlay inexpensive to render. */
 }
+/* The modal reuses #flashcard-panel for card typography, but must not
+   inherit the compact launcher width from that selector. */
+.forgotten-card-modal#flashcard-panel{
+  width:auto;
+  min-width:0;
+}
 .forgotten-card-modal-content{
   width:min(520px,calc(100vw - 32px));
   max-height:calc(100vh - 40px);
