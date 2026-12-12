@@ -1365,7 +1365,7 @@ def get_flashcard_session(
 
     selected: list[Flashcard] = []
     selected_ids: set[int] = set()
-    for group in (forgotten, new_cards, successful_good, successful_easy):
+    for group in (forgotten, successful_good, new_cards, successful_easy):
         for card in group:
             if len(selected) >= SESSION_SIZE:
                 break
