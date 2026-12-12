@@ -809,18 +809,7 @@ function parseQuickPastedFlashcards(text) {
 
 const flashcardDropzone = $("flashcard-dropzone");
 flashcardDropzone.addEventListener("pointerenter", () => flashcardDropzone.classList.add("is-paste-ready"));
-flashcardDropzone.addEventListener("pointerleave", () => {
-  if (!flashcardDropzone.contains(document.activeElement)) flashcardDropzone.classList.remove("is-paste-ready");
-});
-flashcardDropzone.addEventListener("focusin", () => flashcardDropzone.classList.add("is-paste-ready"));
-flashcardDropzone.addEventListener("focusout", event => {
-  if (!flashcardDropzone.contains(event.relatedTarget) && !flashcardDropzone.matches(":hover")) {
-    flashcardDropzone.classList.remove("is-paste-ready");
-  }
-});
-flashcardDropzone.addEventListener("click", event => {
-  if (!event.target.closest("button")) flashcardDropzone.focus();
-});
+flashcardDropzone.addEventListener("pointerleave", () => flashcardDropzone.classList.remove("is-paste-ready"));
 flashcardDropzone.addEventListener("dragover", event => { event.preventDefault(); flashcardDropzone.classList.add("is-dragover"); });
 flashcardDropzone.addEventListener("dragleave", event => { if (!flashcardDropzone.contains(event.relatedTarget)) flashcardDropzone.classList.remove("is-dragover"); });
 flashcardDropzone.addEventListener("drop", event => {
@@ -833,7 +822,7 @@ flashcardDropzone.addEventListener("drop", event => {
 document.addEventListener("paste", async event => {
   const dialog = $("flashcard-add-dialog");
   const dropzone = $("flashcard-dropzone");
-  const pasteTargetActive = dropzone && (dropzone.matches(":hover") || dropzone.contains(document.activeElement));
+  const pasteTargetActive = dropzone?.matches(":hover");
   if (!dialog?.open || !pasteTargetActive) return;
   const status = $("flashcard-transfer-status");
   const files = event.clipboardData?.files;
