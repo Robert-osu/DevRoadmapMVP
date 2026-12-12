@@ -1395,9 +1395,9 @@ html { overflow-anchor: none; }
 .flashcard-add-dialog .dialog-head{display:flex;align-items:center;justify-content:space-between;padding:20px 24px;border-bottom:1px solid var(--line)}
 .flashcard-add-dialog .dialog-head h2{margin:5px 0 0;font-size:var(--font-2xl)}
 .flashcard-add-content{padding:22px 24px 24px}
-.flashcard-dropzone{min-height:260px;padding:30px 20px;border:2px dashed #d8deeb;border-radius:16px;background:linear-gradient(145deg,#fafbff,#f5f7fc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;text-align:center;cursor:pointer;transition:border-color .18s,background .18s,transform .18s}
+.flashcard-dropzone{min-height:260px;padding:30px 20px;border:2px dashed #d8deeb;border-radius:16px;background:linear-gradient(145deg,#fafbff,#f5f7fc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;text-align:center;cursor:default;transition:border-color .18s,background .18s,transform .18s}
 .flashcard-dropzone.is-dragover{border-color:var(--accent);background:#eef1ff;transform:scale(1.01)}
-.flashcard-dropzone.is-paste-ready,.flashcard-dropzone:focus-visible{border-color:var(--accent);background:linear-gradient(145deg,#eef1ff,#f4f6ff);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent);outline:none}
+.flashcard-dropzone.is-paste-ready{border-color:var(--accent);background:linear-gradient(145deg,#eef1ff,#f4f6ff);box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 16%,transparent);outline:none}
 .flashcard-dropzone.is-paste-ready .flashcard-drop-icon{transform:translateY(-2px);box-shadow:0 5px 16px color-mix(in srgb,var(--accent) 20%,transparent)}
 .flashcard-dropzone .flashcard-drop-icon{transition:transform .18s,box-shadow .18s}
 .flashcard-drop-icon{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;background:#e9edff;color:var(--accent);font-size:30px}
