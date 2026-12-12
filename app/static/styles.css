@@ -1388,12 +1388,6 @@ html { overflow-anchor: none; }
 }
 
 
-/* Quick paste hint for the add-card button. */
-#add-flashcard{font-size:0;white-space:nowrap;transition:background .18s ease,border-color .18s ease,transform .18s ease}
-#add-flashcard::before{content:"＋ Добавить карточку";font-size:var(--font-md)}
-#add-flashcard:hover::before,#add-flashcard:focus-visible::before{content:"Вставить из буфера · Ctrl+V"}
-#add-flashcard:hover,#add-flashcard:focus-visible{background:#4056c8;border-color:#4056c8;transform:translateY(-1px)}
-#add-flashcard:disabled{opacity:.65;cursor:wait;transform:none}
 
 /* Flashcard add/import dialog */
 .flashcard-add-dialog{width:min(680px,calc(100vw - 28px));padding:0;border:1px solid var(--line);border-radius:20px;background:var(--panel);color:var(--ink);box-shadow:0 24px 80px rgba(22,30,48,.22)}
