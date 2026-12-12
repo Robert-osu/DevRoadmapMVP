@@ -407,7 +407,18 @@
     return true;
   }
 
+  const programmerView = document.getElementById("programmer-view");
+
+  function isProgrammerViewActive() {
+    return Boolean(programmerView &&
+      !programmerView.classList.contains("hidden") &&
+      programmerView.getClientRects().length);
+  }
+
   document.addEventListener("keydown", event => {
+    // The editor owns shortcuts only while its own view is actually visible.
+    // Outside the programmer, let the browser and other features handle them.
+    if (!isProgrammerViewActive()) return;
     if (event.isComposing || isEditableTarget(event.target)) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
 
