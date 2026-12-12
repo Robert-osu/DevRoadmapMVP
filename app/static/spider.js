@@ -25,6 +25,8 @@
   // Larger bodies need a wider planted stance so the feet do not tuck under
   // the torso as the visual scale increases.
   const legSpreadMultiplier = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 5 / 3 : spiderHeat >= 25 ? 4 / 3 : 1;
+  // Keep cursor interaction distances proportional to the spider's enlarged stance.
+  const cursorDistanceMultiplier = () => legSpreadMultiplier();
 
   const config = {
     bodySpeed: 82,
@@ -523,7 +525,7 @@
     }
 
     const d = distance(body, cursor);
-    if (d <= config.cursorCrouchRadius) {
+    if (d <= config.cursorCrouchRadius * cursorDistanceMultiplier()) {
       cursorMode = "crouch";
       fleeGoal = null;
       return;
@@ -539,11 +541,11 @@
       return;
     }
 
-    const beingChased = now - cursor.lastMoveAt < 280 && d <= config.cursorFleeRadius;
+    const beingChased = now - cursor.lastMoveAt < 280 && d <= config.cursorFleeRadius * cursorDistanceMultiplier();
     const aggressiveChase = spiderHeat >= 50 && !beingChased && !webShot;
     if (aggressiveChase) {
       // At high irritation the spider approaches the cursor, but keeps a safe gap.
-      const stopRadius = 78;
+      const stopRadius = 78 * cursorDistanceMultiplier();
       if (d > stopRadius) {
         cursorMode = "flee";
         const cursorMoved = !fleeCursorOrigin || distance(cursor, fleeCursorOrigin) > 24;
@@ -577,9 +579,9 @@
     }
 
     if (d <= config.cursorFleeRadius ||
-        (cursorMode === "crouch" && d <= config.cursorReleaseRadius)) {
+        (cursorMode === "crouch" && d <= config.cursorReleaseRadius * cursorDistanceMultiplier())) {
       cursorMode = "flee";
-    } else if (d > config.cursorReleaseRadius && !webShot) {
+    } else if (d > config.cursorReleaseRadius * cursorDistanceMultiplier() && !webShot) {
       // Once the spider has committed to aiming/firing, don't cancel the shot
       // just because the cursor is outside the ordinary flee radius.
       cursorMode = "wander";
@@ -1324,7 +1326,7 @@
     }
 
     const cursorOverCrouchedSpider = cursor.active && !dragging &&
-      cursorMode === "crouch" && distance(body, cursor) <= config.cursorCrouchRadius;
+      cursorMode === "crouch" && distance(body, cursor) <= config.cursorCrouchRadius * cursorDistanceMultiplier();
     if (cursorOverCrouchedSpider) {
       // Hovering directly over the curled-up spider irritates it gradually,
       // without the immediate +1 used for an active chase.
@@ -1339,7 +1341,7 @@
 
     const beingChased = !cursorOverCrouchedSpider && cursor.active &&
       now - cursor.lastMoveAt < 280 &&
-      distance(body, cursor) <= config.cursorFleeRadius;
+      distance(body, cursor) <= config.cursorFleeRadius * cursorDistanceMultiplier();
     if (beingChased && !dragging) {
       if (!cursorWasChasing) spiderHeat += 1;
       chaseHeatElapsed += dt;
