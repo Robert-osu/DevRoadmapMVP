@@ -819,10 +819,11 @@ flashcardDropzone.addEventListener("drop", event => {
   $("import-flashcards-file").files = transfer.files;
   $("import-flashcards-file").dispatchEvent(new Event("change", { bubbles: true }));
 });
-document.addEventListener("paste", async event => {
+// Capture paste before other page handlers; the dropzone itself remains hover-only and non-clickable.
+window.addEventListener("paste", async event => {
   const dialog = $("flashcard-add-dialog");
-  const dropzone = $("flashcard-dropzone");
-  const pasteTargetActive = dropzone?.matches(":hover");
+  const dropzone = flashcardDropzone;
+  const pasteTargetActive = dropzone?.classList.contains("is-paste-ready");
   if (!dialog?.open || !pasteTargetActive) return;
   const status = $("flashcard-transfer-status");
   const files = event.clipboardData?.files;
