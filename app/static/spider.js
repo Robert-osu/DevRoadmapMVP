@@ -405,8 +405,8 @@
 
   function startStep(leg, target, urgent = false, sharedDuration = null) {
     leg.from = { ...leg.foot };
-    if (leg.anchor) leg.lastAnchor = leg.anchor;
-    leg.anchor = target && target.range ? target : null;
+    leg.anchor = null;
+    leg.lastAnchor = null;
     leg.to = target ? { x: target.x, y: target.y } : { ...idealFoot(leg) };
     leg.duration = sharedDuration ?? (urgent ? random(0.07, 0.11) : random(0.1, 0.17));
     leg.step = 0;
@@ -1005,16 +1005,7 @@
         continue;
       }
 
-      if (leg.anchor) {
-        const updated = refreshAnchor(leg.anchor);
-        if (updated && distance(updated, leg.foot) < 42) {
-          leg.anchor = updated;
-          leg.foot.x = updated.x;
-          leg.foot.y = updated.y;
-        } else {
-          leg.anchor = null;
-        }
-      }
+
     }
 
     // Never start another pair while the current pair is in flight.
@@ -1081,10 +1072,10 @@
     for (const leg of pair) {
       const hip = hipFor(leg);
       const desired = stepTarget(leg);
-      const exclude = leg.anchor || leg.lastAnchor;
-      const candidate = (fleeing || trapped) ? null : nearestWord(desired, leg.length * 0.55, exclude);
-      const candidateReachable = candidate && distance(candidate, hip) <= maxReach;
-      targets.push(candidateReachable && distance(candidate, leg.foot) > 14 ? candidate : desired);
+      // Feet are planted in the spider's own moving coordinate space.
+      // Do not attach them to DOM text ranges: scrolling/reflow would make
+      // individual legs appear glued to words while the body keeps walking.
+      targets.push(desired);
     }
 
     pair.forEach((leg, index) => startStep(leg, targets[index], urgent, duration));
