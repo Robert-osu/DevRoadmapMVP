@@ -701,7 +701,7 @@ function openFlashcardEditor(card = null) {
   $("flashcard-editor-message").textContent = "";
   $("flashcard-editor").showModal();
 }
-$("add-flashcard").addEventListener("click", () => openFlashcardEditor());
+
 
 function parseQuickPastedFlashcards(text) {
   return String(text || "").split(/\r?\n/).map(line => {
