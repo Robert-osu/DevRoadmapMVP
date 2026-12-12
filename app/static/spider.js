@@ -78,6 +78,7 @@
   let returningCursor = null;
   let trapClicksRemaining = 0;
   let trapInteractionUntil = 0;
+  let trapExpiresAt = 0;
   let trapCursorStyle = null;
   let followStartedAt = 0;
   let lastWebShotAt = -Infinity;
@@ -650,6 +651,7 @@
     spiderTaunt = { text: tierTaunts[(Math.random() * tierTaunts.length) | 0], startedAt: now, duration: 2600 };
     spiderHeat = Math.max(0, spiderHeat - 10);
     trapClicksRemaining = 6;
+    trapExpiresAt = now + 10000;
     lastWebShotAt = now;
     webShot = null;
 
@@ -768,30 +770,39 @@
     event.stopImmediatePropagation();
   }
 
+  function releaseWebTrap(releasedAt = performance.now()) {
+    if (!trapped) return;
+    trapped = false;
+    trapExpiresAt = 0;
+    trapInteractionUntil = releasedAt + 1000;
+    returningCursor = {
+      from: { ...(trapPoint || cursor) },
+      to: { x: cursor.x, y: cursor.y },
+      startedAt: releasedAt,
+      duration: 560
+    };
+    trapPoint = null;
+    cursor.active = false;
+    cursorMode = "wander";
+    fleeGoal = null;
+    fleeCursorOrigin = null;
+    chooseGoal(releasedAt);
+    body.vx *= 0.35;
+    body.vy *= 0.35;
+    if (trapCursorStyle) {
+      trapCursorStyle.remove();
+      trapCursorStyle = null;
+    }
+    document.body.classList.remove("spider-trap-active");
+  }
+
   function handleTrapClick(event) {
     if (!trapped) return;
     blockTrapInteraction(event);
     if (event.button !== 0) return;
 
     trapClicksRemaining = Math.max(0, trapClicksRemaining - 1);
-    if (trapClicksRemaining === 0) {      trapped = false;
-      const releasedAt = performance.now();
-      trapInteractionUntil = releasedAt + 1000;
-      returningCursor = {
-        from: { ...trapPoint },
-        to: { x: cursor.x, y: cursor.y },
-        startedAt: releasedAt,
-        duration: 560
-      };
-      trapPoint = null;
-      cursor.active = false;
-      cursorMode = "wander";
-      fleeGoal = null;
-      fleeCursorOrigin = null;
-      chooseGoal(performance.now());
-      body.vx *= 0.35;
-      body.vy *= 0.35;
-    }
+    if (trapClicksRemaining === 0) releaseWebTrap();
   }
 
   function drawWebTrap() {
@@ -1373,6 +1384,7 @@
       scanWords();
       lastScan = now;
     }
+    if (trapped && now >= trapExpiresAt) releaseWebTrap(now);
     updateCursorBehavior(now);
     updateSpiderHeat(dt, now);
     updateBody(dt, now);
