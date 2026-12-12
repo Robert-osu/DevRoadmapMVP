@@ -526,7 +526,9 @@
     }
 
     const d = distance(body, cursor);
-    if (d <= config.cursorCrouchRadius * cursorDistanceMultiplier()) {
+    // At tiers 3 and 4, do not curl up or stop when the cursor enters
+    // the close-range interaction area; keep the aggressive behavior active.
+    if (spiderHeat < 50 && d <= config.cursorCrouchRadius * cursorDistanceMultiplier()) {
       cursorMode = "crouch";
       fleeGoal = null;
       return;
