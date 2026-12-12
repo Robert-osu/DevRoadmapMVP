@@ -80,11 +80,28 @@
       </div>
       <div class="cards-heading-actions">
         <div class="view-switch" role="group" aria-label="Вид карточек"><button type="button" class="view-switch-button active" data-card-view="collection" aria-pressed="true">▦ Коллекция</button><button type="button" class="view-switch-button" data-card-view="list" aria-pressed="false">☷ Список</button></div>
-        <div class="card-transfer-actions"><button class="secondary-button" id="export-flashcards" type="button">↓ Экспорт Anki (.apkg)</button><button class="secondary-button" id="import-flashcards" type="button">↑ Импорт карточек</button><input id="import-flashcards-file" type="file" accept=".apkg,.txt,.tsv,application/zip,text/plain,text/tab-separated-values" hidden><button class="secondary-button danger-button" id="clear-flashcards" type="button">Очистить всё</button></div>
+        <div class="card-transfer-actions"><button class="secondary-button" id="export-flashcards" type="button">↓ Экспорт Anki (.apkg)</button><input id="import-flashcards-file" type="file" accept=".apkg,.txt,.tsv,application/zip,text/plain,text/tab-separated-values" hidden><button class="secondary-button danger-button" id="clear-flashcards" type="button">Очистить всё</button></div>
         <button class="primary-button" id="add-flashcard" type="button">＋ Добавить карточку</button>
       </div>
-      <p id="flashcard-transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
-      <progress id="flashcard-upload-progress" class="transfer-progress" max="100" value="0" hidden></progress>
+      <dialog id="flashcard-add-dialog" class="flashcard-add-dialog">
+        <form method="dialog" class="dialog-head">
+          <div><div class="eyebrow">НОВАЯ КОЛЛЕКЦИЯ</div><h2>Добавить карточки</h2></div>
+          <button class="icon-button" aria-label="Закрыть">×</button>
+        </form>
+        <div class="flashcard-add-content">
+          <div id="flashcard-dropzone" class="flashcard-dropzone" tabindex="0">
+            <div class="flashcard-drop-icon">＋</div>
+            <strong>Перетащите файл сюда</strong>
+            <span>или вставьте карточки из буфера с помощью <kbd>Ctrl</kbd> + <kbd>V</kbd></span>
+            <button class="primary-button" id="flashcard-choose-file" type="button">Выбрать файл</button>
+            <small>Поддерживаются Anki (.apkg), .txt и .tsv</small>
+          </div>
+          <div class="flashcard-add-divider"><span>или</span></div>
+          <button class="secondary-button flashcard-manual-create" id="flashcard-create-manually" type="button">Создать одну карточку вручную</button>
+          <p id="flashcard-transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
+          <progress id="flashcard-upload-progress" class="transfer-progress" max="100" value="0" hidden></progress>
+        </div>
+      </dialog>
       <div id="flashcard-manager-list" class="flashcard-manager-list loading-shell" aria-busy="true">
         <div class="skeleton-card" aria-hidden="true"><i class="skeleton-block skeleton-card-label"></i><i class="skeleton-block skeleton-card-symbol"></i><i class="skeleton-block skeleton-card-question"></i><i class="skeleton-block skeleton-card-footer"></i></div>
         <div class="skeleton-card" aria-hidden="true"><i class="skeleton-block skeleton-card-label"></i><i class="skeleton-block skeleton-card-symbol"></i><i class="skeleton-block skeleton-card-question"></i><i class="skeleton-block skeleton-card-footer"></i></div>
