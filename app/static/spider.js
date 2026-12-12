@@ -587,6 +587,7 @@
     const tierStart = Math.floor(spiderTaunts.length * tauntTier / 4);
     const tierEnd = Math.floor(spiderTaunts.length * (tauntTier + 1) / 4);
     spiderTaunt = { text: spiderTaunts[tierStart + ((Math.random() * (tierEnd - tierStart)) | 0)], startedAt: now, duration: 2600 };
+    spiderHeat = Math.max(0, spiderHeat - 10);
     trapClicksRemaining = 6;
     lastWebShotAt = now;
     webShot = null;
