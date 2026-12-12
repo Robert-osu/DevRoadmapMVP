@@ -22,6 +22,9 @@
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = t => t * t * (3 - 2 * t);
   const spiderSpeedMultiplier = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 5 / 3 : spiderHeat >= 25 ? 4 / 3 : 1;
+  // Larger bodies need a wider planted stance so the feet do not tuck under
+  // the torso as the visual scale increases.
+  const legSpreadMultiplier = () => spiderHeat >= 75 ? 1.32 : spiderHeat >= 50 ? 1.22 : spiderHeat >= 25 ? 1.12 : 1;
 
   const config = {
     bodySpeed: 82,
@@ -361,9 +364,10 @@
 
   function idealFoot(leg) {
     const angle = body.angle + leg.rest;
+    const reach = leg.length * legSpreadMultiplier();
     return {
-      x: body.x + Math.cos(angle) * leg.length,
-      y: body.y + Math.sin(angle) * leg.length
+      x: body.x + Math.cos(angle) * reach,
+      y: body.y + Math.sin(angle) * reach
     };
   }
 
@@ -377,7 +381,7 @@
       y: body.vy * leadSeconds
     };
     const leadLength = Math.hypot(lead.x, lead.y);
-    const maxLead = leg.length * leadFraction;
+    const maxLead = leg.length * legSpreadMultiplier() * leadFraction;
     if (leadLength > maxLead && leadLength > 0) {
       const scale = maxLead / leadLength;
       lead.x *= scale;
@@ -388,7 +392,7 @@
     const dx = target.x - hip.x;
     const dy = target.y - hip.y;
     const reach = Math.hypot(dx, dy);
-    const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
+    const maxReach = (config.upperLeg + config.lowerLeg) * legSpreadMultiplier() * config.stepPlacementFraction;
     if (reach > maxReach && reach > 0) {
       const scale = maxReach / reach;
       target.x = hip.x + dx * scale;
@@ -1054,14 +1058,16 @@
     if (diagonalPairs.some(pair => pair.some(leg => leg.step < 1))) return;
     if (cursorMode === "freeze") return;
 
-    const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
+    const segmentScale = legSpreadMultiplier();
+    const segmentLength = (config.upperLeg + config.lowerLeg) * segmentScale;
+    const maxReach = segmentLength * config.stepPlacementFraction;
     const metrics = diagonalPairs.map(pair => pair.map(leg => {
       const drift = distance(leg.foot, idealFoot(leg));
       const stretch = distance(leg.foot, hipFor(leg));
       return {
         leg,
         drift,
-        overextended: stretch > (config.upperLeg + config.lowerLeg) * 0.92,
+        overextended: stretch > segmentLength * 0.92,
         urgent: drift > leg.length * 0.5
       };
     }));
@@ -1073,7 +1079,7 @@
       let worstStretch = 0;
       metrics.forEach((pair, index) => {
         const stretchRatio = Math.max(...pair.map(item =>
-          distance(item.leg.foot, hipFor(item.leg)) / (config.upperLeg + config.lowerLeg)
+          distance(item.leg.foot, hipFor(item.leg)) / segmentLength
         ));
         if (stretchRatio > worstStretch) {
           worstStretch = stretchRatio;
@@ -1123,19 +1129,22 @@
     const dx = foot.x - hip.x;
     const dy = foot.y - hip.y;
     const d = Math.max(1, Math.hypot(dx, dy));
-    const maxReach = config.upperLeg + config.lowerLeg - 1;
+    const spread = legSpreadMultiplier();
+    const upperLeg = config.upperLeg * spread;
+    const lowerLeg = config.lowerLeg * spread;
+    const maxReach = upperLeg + lowerLeg - 1;
     const reach = Math.min(d, maxReach);
     const base = Math.atan2(dy, dx);
     const cosine = clamp(
-      (config.upperLeg ** 2 + reach ** 2 - config.lowerLeg ** 2) / (2 * config.upperLeg * reach),
+      (upperLeg ** 2 + reach ** 2 - lowerLeg ** 2) / (2 * upperLeg * reach),
       -1, 1
     );
     const bend = Math.acos(cosine);
     const lateralX = -Math.sin(body.angle) * side;
     const lateralY = Math.cos(body.angle) * side;
     const candidates = [base + bend, base - bend].map(angle => ({
-      x: hip.x + Math.cos(angle) * config.upperLeg,
-      y: hip.y + Math.sin(angle) * config.upperLeg
+      x: hip.x + Math.cos(angle) * upperLeg,
+      y: hip.y + Math.sin(angle) * upperLeg
     }));
     const midpoint = { x: (hip.x + foot.x) * 0.5, y: (hip.y + foot.y) * 0.5 };
     // Choose the knee on this leg's outer side, independent of whether
