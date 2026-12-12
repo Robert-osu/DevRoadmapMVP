@@ -698,6 +698,54 @@ function openFlashcardEditor(card = null) {
   $("flashcard-editor").showModal();
 }
 $("add-flashcard").addEventListener("click", () => openFlashcardEditor());
+
+function parseQuickPastedFlashcard(text) {
+  const line = String(text || "").split(/\\r?\\n/).map(value => value.trim()).find(Boolean);
+  if (!line) return null;
+  const separator = line.indexOf(":");
+  if (separator <= 0) return null;
+  const question = line.slice(0, separator).trim().replace(/^\\x60+|\\x60+$/g, "");
+  const answer = line.slice(separator + 1).trim().replace(/^\\x60+|\\x60+$/g, "");
+  if (!question || !answer) return null;
+  return { question, answer };
+}
+
+document.addEventListener("paste", async event => {
+  const button = $("add-flashcard");
+  const active = document.activeElement;
+  const editingText = active && (active.matches("input, textarea, [contenteditable='true']") || active.isContentEditable);
+  if (!button || !button.matches(":hover") || editingText) return;
+
+  const pasted = event.clipboardData?.getData("text/plain") || "";
+  const card = parseQuickPastedFlashcard(pasted);
+  if (!card) return;
+
+  event.preventDefault();
+  const status = $("flashcard-transfer-status");
+  button.disabled = true;
+  status.textContent = "Добавляем карточку из буфера…";
+  try {
+    await api("/api/flashcards", {
+      method: "POST",
+      body: JSON.stringify({
+        question: card.question,
+        answer: card.answer,
+        example: "",
+        category: "Общее",
+        difficulty: null,
+        rarity: null,
+        stage: null,
+        topic_id: null
+      })
+    });
+    await refreshFlashcards();
+    status.textContent = "Карточка «" + card.question + "» добавлена из буфера обмена.";
+  } catch (error) {
+    status.textContent = "Не удалось добавить карточку: " + error.message;
+  } finally {
+    button.disabled = false;
+  }
+});
 document.querySelectorAll("[data-card-view]").forEach(button => button.addEventListener("click", () => {
   const nextView = button.dataset.cardView;
   if (nextView === state.cardView) return;
