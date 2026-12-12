@@ -43,7 +43,7 @@
     maxTextNodes: 1200,
     maxWords: 450,
     webOvershootDistance: 150,
-    webShotCooldown: 10000
+    webShotCooldowns: [10000, 5000, 3000, 1000]
   };
 
   let width = 0;
@@ -559,7 +559,9 @@
       // After being followed, turn the abdomen toward the cursor before firing.
       if (d < 420) {
         if (!followStartedAt) followStartedAt = now;
-        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= config.webShotCooldown) beginWebShot(now);
+        const heatTier = Math.min(3, Math.floor(spiderHeat / 25));
+        const webShotCooldown = config.webShotCooldowns[heatTier];
+        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= webShotCooldown) beginWebShot(now);
       } else if (!webShot) {
         followStartedAt = 0;
       }
