@@ -1438,29 +1438,34 @@ function createForgottenCardModal() {
   modal.setAttribute("aria-modal", "true");
   modal.setAttribute("aria-label", "Карточка после ответа «Забыл»");
 
-  const content = document.createElement("div");
-  content.className = "forgotten-card-modal-content";
+  // One shared card shell: border, background, shadow and dimensions never split.
+  const cardShell = document.createElement("div");
+  cardShell.className = "review-card forgotten-card-modal-card";
   const flip = document.createElement("div");
   flip.className = "forgotten-card-flip";
   const flipInner = document.createElement("div");
   flipInner.className = "forgotten-card-flip-inner";
 
-  const makeFace = (value, isHtml, textId, scaleType, back = false) => {
-    const face = source.cloneNode(true);
-    face.classList.add("forgotten-card-modal-card");
-    if (back) face.classList.add("forgotten-card-modal-back");
-    face.style.visibility = "visible";
-    const side = face.querySelector("#review-side-content-inner");
-    if (side) {
-      side.replaceChildren();
-      const text = document.createElement("div");
-      text.id = textId;
-      text.innerHTML = isHtml ? value : esc(value || "");
-      applyReviewTextScale(text, scaleType);
-      side.appendChild(text);
-    }
-    // The modal is a preview, not a second interactive review panel.
-    face.querySelectorAll(".review-ratings, .review-show, .review-actions").forEach(node => node.remove());
+  const makeFace = (value, isHtml, textId, scaleType, isBack = false) => {
+    const face = document.createElement("div");
+    face.className = "forgotten-card-face" + (isBack ? " forgotten-card-face-back" : "");
+    const header = source.querySelector(".review-card-top")?.cloneNode(true);
+    const symbol = source.querySelector(".review-card-symbol")?.cloneNode(true);
+    const difficulty = source.querySelector(".review-difficulty")?.cloneNode(true);
+    if (header) face.appendChild(header);
+    if (symbol) face.appendChild(symbol);
+    if (difficulty) face.appendChild(difficulty);
+    const body = document.createElement("div");
+    body.className = "review-side-content";
+    const inner = document.createElement("div");
+    inner.className = "review-side-content-inner";
+    const text = document.createElement("div");
+    text.id = textId;
+    text.innerHTML = isHtml ? value : esc(value || "");
+    applyReviewTextScale(text, scaleType);
+    inner.appendChild(text);
+    body.appendChild(inner);
+    face.appendChild(body);
     return face;
   };
 
@@ -1468,28 +1473,28 @@ function createForgottenCardModal() {
   const back = makeFace(state.currentCard.answer, state.currentCard.answer_is_html, "review-answer-text", "answer", true);
   flipInner.append(front, back);
   flip.appendChild(flipInner);
+  cardShell.appendChild(flip);
 
+  const content = document.createElement("div");
+  content.className = "forgotten-card-modal-content";
   const note = document.createElement("p");
   note.className = "forgotten-card-modal-note";
   note.textContent = "Сложность и редкость карточки обновлены.";
-
   const confirm = document.createElement("button");
   confirm.type = "button";
   confirm.className = "primary-button forgotten-card-confirm";
   confirm.textContent = "Подтвердить";
-
-  content.append(flip, note, confirm);
+  content.append(cardShell, note, confirm);
   modal.appendChild(content);
   document.body.appendChild(modal);
+
   source.style.visibility = "hidden";
   document.body.style.overflow = "hidden";
   window.scrollTo(0, previousScrollY);
 
-  const animation = content.animate
-    ? content.animate([
-        { transform: "scale(.94)", opacity: .75 },
-        { transform: "scale(1)", opacity: 1 }
-      ], { duration: 260, easing: "cubic-bezier(.2,.75,.25,1)", fill: "both" })
+  const entrance = content.animate
+    ? content.animate([{ transform: "scale(.96)", opacity: .8 }, { transform: "scale(1)", opacity: 1 }],
+        { duration: 240, easing: "ease-out", fill: "both" })
     : null;
 
   let settled = false;
@@ -1509,9 +1514,9 @@ function createForgottenCardModal() {
     const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
     const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
     const rarity = card.rarity || "common";
+    cardShell.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+    cardShell.classList.add("rarity-surface-" + rarity);
     [front, back].forEach(face => {
-      face.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
-      face.classList.add("rarity-surface-" + rarity);
       const badge = face.querySelector(".rarity-badge");
       if (badge) {
         badge.className = "rarity-badge rarity-" + rarity;
@@ -1532,7 +1537,7 @@ function createForgottenCardModal() {
   return {
     update,
     async waitForConfirmation() {
-      if (animation) await animation.finished.catch(() => {});
+      if (entrance) await entrance.finished.catch(() => {});
       confirm.focus();
       await confirmed;
     },
