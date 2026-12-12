@@ -1240,12 +1240,12 @@ def _session_next_due(
         # Забытые карточки определяют ожидание: ждём самую позднюю из них.
         return max(again_due)
 
-    new_count_row = db.get(DailyNewCardUsage, local_date)
-    used_new_today = new_count_row.count if new_count_row else 0
     has_new_cards = db.query(Flashcard.id).filter(
         ~Flashcard.id.in_(db.query(FlashcardReview.flashcard_id).distinct())
     ).first() is not None
-    if has_new_cards and used_new_today < DAILY_NEW_CARD_LIMIT:
+    # If new cards remain, let the session endpoint apply the user's local-day
+    # quota before deciding whether to start now or wait for local midnight.
+    if has_new_cards:
         return now.isoformat()
 
     successful_due = [
@@ -1254,9 +1254,6 @@ def _session_next_due(
     ]
     if successful_due:
         return min(successful_due)
-
-    if has_new_cards:
-        return _next_local_midnight(local_date, utc_offset_minutes)
     return _next_flashcard_due(db, now) or now.isoformat()
 
 
@@ -1375,6 +1372,19 @@ def get_flashcard_session(
         ).first() is not None
         if has_new_cards and used_new_today >= DAILY_NEW_CARD_LIMIT:
             next_due = _next_local_midnight(local_day, utc_offset_minutes)
+            future_success = (
+                db.query(Flashcard)
+                .filter(Flashcard.next_due > now.isoformat())
+                .order_by(Flashcard.next_due.asc(), Flashcard.id.asc())
+                .all()
+            )
+            latest = _latest_review_ratings(db)
+            success_due = [
+                card.next_due for card in future_success
+                if latest.get(card.id) in {"good", "easy"}
+            ]
+            if success_due:
+                next_due = min(next_due, min(success_due))
         else:
             next_due = _next_flashcard_due(db, now)
         if session:
@@ -1591,8 +1601,8 @@ def review_flashcard(
                     db,
                     session_card_ids,
                     now,
-                    now.astimezone().date().isoformat(),
-                    int(now.astimezone().utcoffset().total_seconds() // 60),
+                    now.date().isoformat(),
+                    0,
                 )
 
     db.commit()
