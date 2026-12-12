@@ -2,7 +2,7 @@
 if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 
 const state = {
-  topics: [], subjects: [], currentSubject: null, subjectId: "backend", selected: null, flashcards: [], dueCards: [], cardSummary: null,
+  topics: [], subjects: [], currentSubject: null, subjectId: "english", selected: null, flashcards: [], dueCards: [], cardSummary: null,
   currentCard: null, answerShown: false, ratingLockedUntil: 0, editingCardId: null, cardView: "collection", flashcardsLoaded: false
 };
 const $ = (id) => document.getElementById(id);
@@ -489,7 +489,7 @@ async function loadSubjects() {
   if (state.subjects.some(subject => subject.id === savedSubjectId)) {
     state.subjectId = savedSubjectId;
   } else if (!state.subjects.some(subject => subject.id === state.subjectId)) {
-    state.subjectId = state.subjects.find(subject => subject.id === "backend")?.id || state.subjects[0]?.id || "blank";
+    state.subjectId = state.subjects.find(subject => subject.id === "english")?.id || state.subjects[0]?.id || "blank";
   }
   select.value = state.subjectId;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
