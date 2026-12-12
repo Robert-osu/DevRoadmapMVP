@@ -1213,6 +1213,7 @@
   function createZoomOverlay() {
     zoomOverlay = document.createElement("div");
     zoomOverlay.className = "island-zoom-overlay";
+    zoomOverlay.setAttribute("data-app-modal", "");
     zoomOverlay.hidden = true;
     zoomOverlay.setAttribute("role", "dialog");
     zoomOverlay.setAttribute("aria-modal", "true");
@@ -1247,7 +1248,8 @@
       if (!zoomOverlay) createZoomOverlay();
       zoomed = true;
       decorationAccumulator = 0;
-      zoomOverlay.hidden = false;
+      if (window.AppModalManager) window.AppModalManager.open(zoomOverlay);
+      else zoomOverlay.hidden = false;
       document.body.classList.add("island-zoom-open");
       activeViewport = zoomOverlay;
       updatePixelRatio(true);
@@ -1262,7 +1264,8 @@
     zoomed = false;
     decorationAccumulator = 0;
     holder.insertBefore(canvas, originalNextSibling);
-    zoomOverlay.hidden = true;
+    if (window.AppModalManager) window.AppModalManager.close(zoomOverlay);
+    else zoomOverlay.hidden = true;
     document.body.classList.remove("island-zoom-open");
     activeViewport = holder;
     updatePixelRatio(false);
