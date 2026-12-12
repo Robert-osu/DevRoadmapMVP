@@ -534,9 +534,9 @@
       return;
     }
 
-    // If the pointer stays still for more than three seconds, the spider
-    // stops pursuing or fleeing and waits until the next pointer movement.
-    if (now - cursor.lastMoveAt >= 10000) {
+    // Only the calmer tiers may freeze when the pointer is idle.
+    // At tiers 3 and 4, keep hunting even if the cursor stops moving.
+    if (spiderHeat < 50 && now - cursor.lastMoveAt >= 10000) {
       cursorMode = "freeze";
       fleeGoal = null;
       followStartedAt = 0;
