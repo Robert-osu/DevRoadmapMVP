@@ -247,7 +247,7 @@ function triggerHeroMosaicWave(originCell = null) {
   mosaicCells.forEach(cell => {
     const col = Number(cell.dataset.col);
     const row = Number(cell.dataset.row);
-    const delay = Math.hypot(col - ox, row - oy) * 34;
+    const delay = Math.hypot(col - ox, row - oy) * 50;
     cell.style.setProperty("--wave-delay", delay + "ms");
     cell.classList.remove("is-wave");
   });
