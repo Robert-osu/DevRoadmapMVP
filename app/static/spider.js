@@ -1221,11 +1221,20 @@
     drawWebShot(now);
     drawWebTrap();
     drawReturningCursor(now);
+
+    // From irritation level 2 onward, give the spider a larger, heavier silhouette.
+    const sizeScale = spiderHeat >= 25 ? 1.22 : 1;
+    ctx.save();
+    ctx.translate(body.x, body.y);
+    ctx.scale(sizeScale, sizeScale);
+    ctx.translate(-body.x, -body.y);
     legs.forEach(drawLeg);
+    ctx.restore();
 
     ctx.save();
     ctx.translate(body.x, body.y + crouchBlend * 3 - (dragging ? 7 : 0));
     ctx.rotate(body.angle + Math.PI / 2);
+    ctx.scale(sizeScale, sizeScale);
     ctx.scale(1 - crouchBlend * 0.08, 1 - crouchBlend * 0.2);
 
     ctx.fillStyle = "rgba(35, 45, 77, .96)";
