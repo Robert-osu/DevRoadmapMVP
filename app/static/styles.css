@@ -1483,7 +1483,7 @@ body.app-modal-open{overflow:hidden}
   gap: 5px;
   padding: 5px 7px;
   border-radius: 13px;
-  transition: gap .35s ease, padding .35s ease;
+  transition: gap .35s ease, padding .35s ease, transform .12s ease;
 }
 .flashcard-launcher .launcher-icon {
   padding: 0 2px;
@@ -1548,4 +1548,10 @@ body.app-modal-open{overflow:hidden}
   .flashcard-launcher:hover .launcher-stat,
   .flashcard-launcher:focus-visible .launcher-stat { min-width: 43px; padding: 5px; }
   .flashcard-launcher .launcher-stat small { font-size: 9px; }
+}
+
+
+/* Subtle press feedback for the floating flashcard launcher. */
+.flashcard-launcher:active {
+  transform: translateY(0) scale(.97);
 }
