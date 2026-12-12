@@ -1470,3 +1470,10 @@ body.app-modal-open{overflow:hidden}
 .flashcard-insert-counter{margin-right:auto;color:var(--muted);font-size:var(--font-sm);font-weight:700;font-variant-numeric:tabular-nums}
 .flashcard-add-actions button:disabled{opacity:.48;cursor:not-allowed}
 @media(max-width:560px){.flashcard-add-actions{gap:7px}.flashcard-insert-counter{flex-basis:100%;margin-bottom:3px}}
+
+
+/* Optional flashcard example is visually secondary to question and answer. */
+.flashcard-optional-field{margin-top:14px;padding:12px 14px;border:1px solid #edf0f5;border-radius:10px;background:#f8f9fc}
+.flashcard-optional-label{display:block;margin:0 0 7px;color:#8993a4;font-size:var(--font-sm);font-weight:500}
+.flashcard-optional-input{min-height:58px;padding:9px 11px;border-color:#e7eaf0;background:rgba(255,255,255,.72);font-size:var(--font-md)}
+.flashcard-optional-input:focus{background:#fff}
