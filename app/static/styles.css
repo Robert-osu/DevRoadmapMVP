@@ -1563,3 +1563,27 @@ body.app-modal-open{overflow:hidden}
   -webkit-user-select: none;
   user-select: none;
 }
+
+
+/* Forgotten card: persistent confirmation modal */
+.forgotten-card-modal{
+  position:fixed;inset:0;z-index:2147483000;
+  display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(13,18,30,.66);
+  backdrop-filter:blur(3px);
+}
+.forgotten-card-modal-content{
+  width:min(520px,calc(100vw - 32px));
+  max-height:calc(100vh - 40px);
+  display:flex;flex-direction:column;align-items:stretch;gap:12px;
+  transform-origin:center center;
+}
+.forgotten-card-modal-card{
+  width:100%;max-height:calc(100vh - 150px);overflow:auto;
+  margin:0;box-shadow:0 24px 80px rgba(0,0,0,.3);
+}
+.forgotten-card-modal-note{
+  margin:0;text-align:center;color:#fff;font-size:var(--font-md);
+  text-shadow:0 1px 3px rgba(0,0,0,.45);
+}
+.forgotten-card-confirm{align-self:center;min-width:180px}
