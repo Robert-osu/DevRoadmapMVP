@@ -1498,13 +1498,17 @@ function createForgottenCardModal() {
     : null;
 
   const animationStartedAt = performance.now();
-  cardShell.classList.add("forgotten-card-spinning");
+  // Keep the question readable during the slow opening turn, then hide the
+  // face contents while the card accelerates through its fast rotations.
+  const hideCardContentsTimer = window.setTimeout(() => {
+    if (modal.isConnected) cardShell.classList.add("forgotten-card-spinning");
+  }, 1400);
   const flipAnimation = flipInner.animate
     ? flipInner.animate([
         { transform: "rotateY(0deg)", offset: 0, easing: "cubic-bezier(.2,.05,.4,.2)" },
-        { transform: "rotateY(180deg)", offset: .43, easing: "cubic-bezier(.35,.05,.8,.45)" },
-        { transform: "rotateY(1080deg)", offset: .86, easing: "cubic-bezier(.1,.7,.2,1)" },
-        { transform: "rotateY(1440deg)", offset: 1 }
+        { transform: "rotateY(180deg)", offset: .20, easing: "cubic-bezier(.55,.02,.9,.35)" },
+        { transform: "rotateY(1440deg)", offset: .84, easing: "cubic-bezier(.12,.72,.2,1)" },
+        { transform: "rotateY(1800deg)", offset: 1 }
       ], { duration: 7000, fill: "forwards" })
     : null;
   const previousDifficulty = state.currentCard.difficulty || "very_easy";
@@ -1516,6 +1520,7 @@ function createForgottenCardModal() {
   const close = () => {
     if (settled) return;
     settled = true;
+    window.clearTimeout(hideCardContentsTimer);
     modal.remove();
     source.style.visibility = "";
     document.body.style.overflow = previousOverflow;
