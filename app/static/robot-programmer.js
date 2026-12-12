@@ -690,7 +690,6 @@
   }
 
   function snapshot() {
-    const area = workspace.getBoundingClientRect();
     return {
       version: 5,
       nodes: nodes.map(node => ({
@@ -741,11 +740,24 @@
       if (Number.isFinite(sequence)) quickNodeSequence = Math.max(quickNodeSequence, sequence);
     });
 
+    // Older snapshots could be written while the editor was display:none.
+    // In that case getBoundingClientRect() returned zero dimensions and every
+    // node was persisted at (0, 0). Detect and recover that collapsed layout.
+    const legacyLayoutCollapsed = data.version <= 4 && data.nodes.length > 1 &&
+      data.nodes.every(saved => Number.isFinite(saved.x) && Number.isFinite(saved.y) &&
+        Math.abs(saved.x) < 0.001 && Math.abs(saved.y) < 0.001);
+
     data.nodes.forEach(saved => {
       const node = nodes.find(item => item.id === saved.id);
       if (!node) return;
 
-      if (Number.isFinite(saved.x)) {
+      if (legacyLayoutCollapsed) {
+        const dynamicIndex = nodes.indexOf(node) - 7;
+        if (dynamicIndex >= 0) {
+          node.style.left = (260 + (dynamicIndex % 5) * 240) + "px";
+          node.style.top = (210 + Math.floor(dynamicIndex / 5) * 190) + "px";
+        }
+      } else if (Number.isFinite(saved.x)) {
         if (data.version >= 5) {
           node.style.left = Math.max(0, saved.x) + "px";
         } else {
@@ -753,7 +765,7 @@
           node.style.left = (x * 100) + "%";
         }
       }
-      if (Number.isFinite(saved.y)) {
+      if (!legacyLayoutCollapsed && Number.isFinite(saved.y)) {
         if (data.version >= 5) {
           node.style.top = Math.max(0, saved.y) + "px";
         } else {
