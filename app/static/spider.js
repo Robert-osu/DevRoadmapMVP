@@ -564,6 +564,9 @@
 
   function activateWebTrap(now, impactPoint) {
     if (trapped) return;
+    // A caught pointer must not keep the spider attached to its hidden position.
+    // End an active drag, but leave the cursor trap itself intact.
+    if (dragging) stopDragging();
     trapped = true;
     trapPoint = { ...impactPoint };
     const tauntTier = Math.min(3, Math.floor(spiderHeat / 25));
@@ -1352,10 +1355,7 @@
   }
 
   function startDragging(event) {
-    if (event.button !== 0 || dragging || distance(body, { x: event.clientX, y: event.clientY }) > 19) return;
-    // If the player manages to grab the spider while caught, let the spider
-    // break its own web trap before the drag interaction begins.
-    if (trapped) releaseWebTrap(performance.now());
+    if (event.button !== 0 || dragging || trapped || distance(body, { x: event.clientX, y: event.clientY }) > 19) return;
     dragging = true;
     spiderHeat = Math.min(100, spiderHeat + 10);
     dragHeatElapsed = 0;
