@@ -15,7 +15,7 @@ import time
 import genanki
 from pathlib import Path
 from pathlib import PurePosixPath
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from html.parser import HTMLParser
 from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Query, Request, Response, UploadFile
 from fsrs import Card, Rating, Scheduler
@@ -23,7 +23,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .database import SessionLocal, get_db
-from .models import Flashcard, FlashcardReview, Topic
+from .models import Flashcard, FlashcardReview, FlashcardSession, Topic
 from .schemas import (
     FlashcardCreate,
     FlashcardOut,
@@ -1172,6 +1172,132 @@ def flashcard_summary(db: Session = Depends(get_db)):
     )
 
 
+
+
+SESSION_SIZE = 20
+SESSION_TTL = timedelta(hours=1)
+
+
+def _next_flashcard_due(db: Session, now: datetime) -> str | None:
+    card = (
+        db.query(Flashcard)
+        .filter(Flashcard.next_due > now.isoformat())
+        .order_by(Flashcard.next_due.asc(), Flashcard.id.asc())
+        .first()
+    )
+    return card.next_due if card else None
+
+
+@router.get("/session")
+def get_flashcard_session(db: Session = Depends(get_db)):
+    """Return the persisted 20-card session, or create the next one when available."""
+    now = utc_now()
+    session = db.get(FlashcardSession, 1)
+
+    if session and not session.completed:
+        try:
+            started_at = datetime.fromisoformat(session.started_at)
+            if started_at.tzinfo is None:
+                started_at = started_at.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            started_at = now - SESSION_TTL
+
+        if now >= started_at + SESSION_TTL:
+            # An unfinished session expires as a whole one hour after it began.
+            session.completed = True
+            session.completed_at = now.isoformat()
+            session.next_session_at = None
+            db.commit()
+            session = None
+        else:
+            card_ids = json.loads(session.card_ids_json or "[]")
+            completed_ids = set(json.loads(session.completed_ids_json or "[]"))
+            remaining_ids = [card_id for card_id in card_ids if card_id not in completed_ids]
+            cards_by_id = {
+                card.id: card
+                for card in db.query(Flashcard).filter(Flashcard.id.in_(remaining_ids)).all()
+            } if remaining_ids else {}
+            cards = [cards_by_id[card_id] for card_id in remaining_ids if card_id in cards_by_id]
+            if cards:
+                return {
+                    "active": True,
+                    "started_at": session.started_at,
+                    "expires_at": (started_at + SESSION_TTL).isoformat(),
+                    "next_session_at": None,
+                    "remaining": len(cards),
+                    "cards": to_output_many(cards, db),
+                }
+            session.completed = True
+            session.completed_at = now.isoformat()
+            session.next_session_at = _next_flashcard_due(db, now)
+            db.commit()
+
+    if session and session.completed and session.next_session_at:
+        try:
+            next_session_at = datetime.fromisoformat(session.next_session_at)
+            if next_session_at.tzinfo is None:
+                next_session_at = next_session_at.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            next_session_at = now
+        if now < next_session_at:
+            return {
+                "active": False,
+                "started_at": session.started_at,
+                "expires_at": None,
+                "next_session_at": session.next_session_at,
+                "remaining": 0,
+                "cards": [],
+            }
+
+    due_cards = (
+        db.query(Flashcard)
+        .filter(Flashcard.next_due <= now.isoformat())
+        .order_by(Flashcard.next_due.asc(), Flashcard.id.asc())
+        .limit(SESSION_SIZE)
+        .all()
+    )
+    if not due_cards:
+        next_due = _next_flashcard_due(db, now)
+        if session:
+            session.next_session_at = next_due
+            db.commit()
+        return {
+            "active": False,
+            "started_at": None,
+            "expires_at": None,
+            "next_session_at": next_due,
+            "remaining": 0,
+            "cards": [],
+        }
+
+    if session is None:
+        session = FlashcardSession(
+            id=1,
+            started_at=now.isoformat(),
+            card_ids_json=json.dumps([card.id for card in due_cards]),
+            completed_ids_json="[]",
+            completed=False,
+            completed_at=None,
+            next_session_at=None,
+        )
+        db.add(session)
+    else:
+        session.started_at = now.isoformat()
+        session.card_ids_json = json.dumps([card.id for card in due_cards])
+        session.completed_ids_json = "[]"
+        session.completed = False
+        session.completed_at = None
+        session.next_session_at = None
+    db.commit()
+    return {
+        "active": True,
+        "started_at": session.started_at,
+        "expires_at": (now + SESSION_TTL).isoformat(),
+        "next_session_at": None,
+        "remaining": len(due_cards),
+        "cards": to_output_many(due_cards, db),
+    }
+
 @router.get("/due", response_model=list[FlashcardOut])
 def due_flashcards(
     limit: int = Query(default=20, ge=1, le=100),
@@ -1299,6 +1425,36 @@ def review_flashcard(
             next_due=updated_card.due.isoformat(),
         )
     )
+
+    session = db.get(FlashcardSession, 1)
+    if session and not session.completed:
+        try:
+            started_at = datetime.fromisoformat(session.started_at)
+            if started_at.tzinfo is None:
+                started_at = started_at.replace(tzinfo=timezone.utc)
+        except (TypeError, ValueError):
+            started_at = now - SESSION_TTL
+        session_card_ids = json.loads(session.card_ids_json or "[]")
+        if now >= started_at + SESSION_TTL:
+            session.completed = True
+            session.completed_at = now.isoformat()
+            session.next_session_at = None
+            db.commit()
+            raise HTTPException(status_code=409, detail="Учебная сессия истекла. Загружаем новую порцию карточек.")
+        if card.id in session_card_ids:
+            completed_ids = set(json.loads(session.completed_ids_json or "[]"))
+            completed_ids.add(card.id)
+            session.completed_ids_json = json.dumps(sorted(completed_ids))
+            if len(completed_ids.intersection(session_card_ids)) >= len(session_card_ids):
+                session.completed = True
+                session.completed_at = now.isoformat()
+                session_cards = db.query(Flashcard).filter(Flashcard.id.in_(session_card_ids)).all()
+                future_due = [
+                    value for value in (item.next_due for item in session_cards)
+                    if value and value > now.isoformat()
+                ]
+                session.next_session_at = min(future_due) if future_due else _next_flashcard_due(db, now)
+
     db.commit()
     db.refresh(card)
     return to_output(card, db)
