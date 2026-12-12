@@ -819,6 +819,14 @@ flashcardDropzone.addEventListener("drop", event => {
   $("import-flashcards-file").files = transfer.files;
   $("import-flashcards-file").dispatchEvent(new Event("change", { bubbles: true }));
 });
+// Detect the shortcut independently from the paste event so the UI can show where it stops.
+window.addEventListener("keydown", event => {
+  if (!(event.ctrlKey || event.metaKey) || event.code !== "KeyV") return;
+  const dialog = $("flashcard-add-dialog");
+  if (!dialog?.open || !flashcardDropzone?.classList.contains("is-paste-ready")) return;
+  $("flashcard-transfer-status").textContent = "Сочетание Ctrl+V получено. Читаю буфер…";
+}, true);
+
 // Capture paste before other page handlers; the dropzone itself remains hover-only and non-clickable.
 window.addEventListener("paste", async event => {
   const dialog = $("flashcard-add-dialog");
@@ -826,6 +834,7 @@ window.addEventListener("paste", async event => {
   const pasteTargetActive = dropzone?.classList.contains("is-paste-ready");
   if (!dialog?.open || !pasteTargetActive) return;
   const status = $("flashcard-transfer-status");
+  status.textContent = "Событие вставки получено. Проверяю содержимое буфера…";
   const files = event.clipboardData?.files;
   if (files?.length) {
     status.textContent = "Файл из буфера получен. Начинаю импорт…";
