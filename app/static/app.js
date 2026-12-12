@@ -1379,7 +1379,8 @@ $("review-ratings").addEventListener("click",async event=>{
 });
 
 loadSubjects().then(async () => {
-  $("stage-filter").value = savedUiState.stage;
+  $("stage-filter").value = getStageOrder().includes(savedUiState.stage) ? savedUiState.stage : "all";
+  savedUiState.stage = $("stage-filter").value;
   activateView(savedUiState.view, false);
   await refresh();
   // The cards view has its own lazy request. Wait for its real content before
