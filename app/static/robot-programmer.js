@@ -191,10 +191,12 @@
       return lastWorkspacePointer.x >= rect.left && lastWorkspacePointer.x <= rect.right &&
         lastWorkspacePointer.y >= rect.top && lastWorkspacePointer.y <= rect.bottom;
     })();
+    const programmerShell = document.querySelector(".programmer-workspace-shell");
+    const focusInsideProgrammer = Boolean(programmerShell?.contains(target));
 
-    // Пока используется Space в редакторе, браузер не должен прокручивать страницу
-    // или активировать сфокусированную кнопку.
-    if (quickMenu || pointerInsideViewport || focusedFullscreenButton) {
+    // Space is an editor shortcut. Suppress the browser's page-scroll default
+    // whenever the pointer or keyboard focus is inside the programmer.
+    if (quickMenu || pointerInsideViewport || focusInsideProgrammer || focusedFullscreenButton) {
       event.preventDefault();
       event.stopPropagation();
     }
