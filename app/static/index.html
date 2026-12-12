@@ -274,8 +274,10 @@
       </div>
       <label class="field-label" for="flashcard-difficulty">Сложность карточки</label>
       <select id="flashcard-difficulty" class="full-input"><option value="">Без сложности</option><option value="very_easy">Очень лёгкая</option><option value="easy">Лёгкая</option><option value="medium" selected>Средняя</option><option value="hard">Сложная</option><option value="very_hard">Очень сложная</option></select>
-      <label class="field-label" for="flashcard-rarity">Редкость карточки</label>
-      <select id="flashcard-rarity" class="full-input"><option value="">Случайная по сложности</option><option value="common">Обычная</option><option value="uncommon">Необычная</option><option value="rare">Редкая</option><option value="epic">Эпическая</option><option value="legendary">Легендарная</option><option value="mythic">Мифическая</option></select>
+      <div id="flashcard-rarity-field">
+        <label class="field-label" for="flashcard-rarity">Редкость карточки</label>
+        <select id="flashcard-rarity" class="full-input"><option value="">Случайная по сложности</option><option value="common">Обычная</option><option value="uncommon">Необычная</option><option value="rare">Редкая</option><option value="epic">Эпическая</option><option value="legendary">Легендарная</option><option value="mythic">Мифическая</option></select>
+      </div>
       <label class="field-label" for="flashcard-topic">Тема roadmap</label><select id="flashcard-topic" class="full-input"><option value="">Без привязки</option></select>
       <div class="modal-actions"><span id="flashcard-editor-message" class="muted"></span><button id="save-flashcard" class="primary-button" type="button">Сохранить</button></div>
     </div>
