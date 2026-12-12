@@ -687,7 +687,7 @@ const flashcardUndoButton = $("flashcard-undo-insert");
 function updateFlashcardInsertionControls() {
   const count = flashcardInsertionHistory.length;
   const form = count % 10 === 1 && count % 100 !== 11 ? "раз" : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? "раза" : "раз";
-  flashcardInsertionCounter.textContent = `Вставили ${count} ${form} · можно отменять по одной`;
+  flashcardInsertionCounter.textContent = `Добавлено ${count} ${form} · можно отменять по одной`;
   flashcardUndoButton.disabled = flashcardInsertionHistory.length === 0 || flashcardUndoButton.dataset.busy === "true";
 }
 
