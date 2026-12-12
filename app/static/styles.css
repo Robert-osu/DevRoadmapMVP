@@ -1555,3 +1555,11 @@ body.app-modal-open{overflow:hidden}
 .flashcard-launcher:active {
   transform: translateY(0) scale(.97);
 }
+
+
+/* Prevent accidental text selection when using the flashcard action buttons. */
+.flashcard-manager-actions,
+.flashcard-manager-actions button {
+  -webkit-user-select: none;
+  user-select: none;
+}
