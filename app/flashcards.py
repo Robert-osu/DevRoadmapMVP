@@ -1305,7 +1305,7 @@ def get_flashcard_session(
             session.completed = True
             session.completed_at = now.isoformat()
             session.next_session_at = _session_next_due(
-                db, card_ids, now, local_day, utc_offset_minutes
+                db, card_ids, now
             )
             db.commit()
 
