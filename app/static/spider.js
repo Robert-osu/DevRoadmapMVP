@@ -21,6 +21,17 @@
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = t => t * t * (3 - 2 * t);
+  const spiderSpeedMultiplier = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 5 / 3 : spiderHeat >= 25 ? 4 / 3 : 1;
+  const spiderSizeScale = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 1.7 : spiderHeat >= 25 ? 1.4 : 1;
+  // Web visuals follow irritation continuously, without abrupt jumps at tier boundaries.
+  const spiderWebScale = () => 0.65 + spiderHeat / 100 * 0.35;
+  // Give the flying web a clearly visible, continuous size range across the full heat meter.
+  const spiderWebProjectileScale = () => 0.55 + spiderHeat / 100 * 0.9;
+  // Larger bodies need a wider planted stance so the feet do not tuck under
+  // the torso as the visual scale increases.
+  const legSpreadMultiplier = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 5 / 3 : spiderHeat >= 25 ? 4 / 3 : 1;
+  // Keep cursor interaction distances proportional to the spider's enlarged stance.
+  const cursorDistanceMultiplier = () => legSpreadMultiplier();
 
   const config = {
     bodySpeed: 82,
@@ -42,7 +53,8 @@
     scanInterval: 1800,
     maxTextNodes: 1200,
     maxWords: 450,
-    webOvershootDistance: 150
+    webOvershootDistance: 150,
+    webShotCooldowns: [10000, 5000, 3000, 1000]
   };
 
   let width = 0;
@@ -71,11 +83,21 @@
   let returningCursor = null;
   let trapClicksRemaining = 0;
   let trapInteractionUntil = 0;
+  let trapExpiresAt = 0;
   let trapCursorStyle = null;
   let followStartedAt = 0;
   let lastWebShotAt = -Infinity;
-  let webShotUsedForFlee = false;
   let webShot = null;
+  let spiderTaunt = null;
+  let spiderHeat = 0;
+  let spiderCoolElapsed = 0;
+  let dragHeatElapsed = 0;
+  let chaseHeatElapsed = 0;
+  let crouchHeatElapsed = 0;
+  let cursorWasChasing = false;
+  // Dialogue content and selection are isolated from spider behaviour.
+  const { taunt: spiderTauntsByTier, miss: spiderMissTauntsByTier } = window.SpiderTaunts;
+
 
   const body = {
     x: innerWidth * 0.52,
@@ -236,16 +258,19 @@
     const longitudinal = [4, 0, -4][leg.index] || 0;
 
     return {
-      x: body.x + forwardX * longitudinal + sideX * config.bodyRadius * 0.58,
-      y: body.y + forwardY * longitudinal + sideY * config.bodyRadius * 0.58
+      x: body.x + forwardX * longitudinal * legSpreadMultiplier() +
+        sideX * config.bodyRadius * 0.58 * legSpreadMultiplier(),
+      y: body.y + forwardY * longitudinal * legSpreadMultiplier() +
+        sideY * config.bodyRadius * 0.58 * legSpreadMultiplier()
     };
   }
 
   function idealFoot(leg) {
     const angle = body.angle + leg.rest;
+    const reach = leg.length * legSpreadMultiplier();
     return {
-      x: body.x + Math.cos(angle) * leg.length,
-      y: body.y + Math.sin(angle) * leg.length
+      x: body.x + Math.cos(angle) * reach,
+      y: body.y + Math.sin(angle) * reach
     };
   }
 
@@ -259,7 +284,7 @@
       y: body.vy * leadSeconds
     };
     const leadLength = Math.hypot(lead.x, lead.y);
-    const maxLead = leg.length * leadFraction;
+    const maxLead = leg.length * legSpreadMultiplier() * leadFraction;
     if (leadLength > maxLead && leadLength > 0) {
       const scale = maxLead / leadLength;
       lead.x *= scale;
@@ -270,7 +295,7 @@
     const dx = target.x - hip.x;
     const dy = target.y - hip.y;
     const reach = Math.hypot(dx, dy);
-    const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
+    const maxReach = (config.upperLeg + config.lowerLeg) * legSpreadMultiplier() * config.stepPlacementFraction;
     if (reach > maxReach && reach > 0) {
       const scale = maxReach / reach;
       target.x = hip.x + dx * scale;
@@ -297,13 +322,14 @@
     try {
       const saved = JSON.parse(localStorage.getItem(savedStateKey) || "null");
       if (!saved || saved.version !== savedStateVersion ||
-          !Number.isFinite(saved.width) || !Number.isFinite(saved.height) ||
-          saved.width <= 0 || saved.height <= 0 ||
+          !Number.isFinite(saved.width) || !Number.isFinite(saved.height) ||          saved.width <= 0 || saved.height <= 0 ||
           !saved.body || !Array.isArray(saved.legs) || saved.legs.length !== legs.length) {
         return false;
       }
 
       const savedBody = saved.body;
+      if (saved.spiderHeat !== undefined && !Number.isFinite(saved.spiderHeat)) return false;
+      spiderHeat = clamp(saved.spiderHeat ?? 0, 0, 100);
       if (![savedBody.x, savedBody.y, savedBody.vx, savedBody.vy, savedBody.angle].every(Number.isFinite) ||
           !isFinitePoint(savedBody.goal) ||
           !saved.legs.every(source => source && isFinitePoint(source.foot) &&
@@ -368,7 +394,8 @@
           duration: leg.duration,
           lift: leg.lift
         })),
-        nextPairIndex
+        nextPairIndex,
+        spiderHeat
       };
       localStorage.setItem(savedStateKey, JSON.stringify(saved));
     } catch {
@@ -378,8 +405,8 @@
 
   function startStep(leg, target, urgent = false, sharedDuration = null) {
     leg.from = { ...leg.foot };
-    if (leg.anchor) leg.lastAnchor = leg.anchor;
-    leg.anchor = target && target.range ? target : null;
+    leg.anchor = null;
+    leg.lastAnchor = null;
     leg.to = target ? { x: target.x, y: target.y } : { ...idealFoot(leg) };
     leg.duration = sharedDuration ?? (urgent ? random(0.07, 0.11) : random(0.1, 0.17));
     leg.step = 0;
@@ -392,7 +419,6 @@
         cursorMode = "wander";
         fleeGoal = null;
         fleeCursorOrigin = null;
-        webShotUsedForFlee = false;
         webShot = null;
         followStartedAt = 0;
       }
@@ -400,22 +426,86 @@
     }
 
     const d = distance(body, cursor);
-    if (d <= config.cursorCrouchRadius) {
+    // At tiers 3 and 4, do not curl up or stop when the cursor enters
+    // the close-range interaction area; keep the aggressive behavior active.
+    if (spiderHeat < 50 && d <= config.cursorCrouchRadius * cursorDistanceMultiplier()) {
       cursorMode = "crouch";
       fleeGoal = null;
       return;
     }
 
+    // If the pointer stays still for more than three seconds, the spider
+    // stops pursuing or fleeing and waits until the next pointer movement.
+    if (now - cursor.lastMoveAt >= 10000) {
+      cursorMode = "freeze";
+      fleeGoal = null;
+      followStartedAt = 0;
+      if (webShot && webShot.phase === "turn") webShot = null;
+      return;
+    }
+
+    const beingChased = now - cursor.lastMoveAt < 280 && d <= config.cursorFleeRadius * cursorDistanceMultiplier();
+    const aggressiveChase = spiderHeat >= 50 && !beingChased && !webShot;
+    if (aggressiveChase) {
+      // Stay put and fire whenever the cursor is already within web range.
+      // Only close the distance when the target is too far away to shoot.
+      const webRange = 420 * cursorDistanceMultiplier();
+      const approachRadius = 360 * cursorDistanceMultiplier();
+      if (d > webRange) {
+        cursorMode = "flee";
+        const cursorMoved = !fleeCursorOrigin || distance(cursor, fleeCursorOrigin) > 24;
+        if (!fleeGoal || cursorMoved || distance(body, fleeGoal) < 18) {
+          const dx = body.x - cursor.x;
+          const dy = body.y - cursor.y;
+          const length = Math.hypot(dx, dy) || 1;
+          fleeGoal = {
+            x: clamp(cursor.x + dx / length * approachRadius, 40, Math.max(41, width - 40)),
+            y: clamp(cursor.y + dy / length * approachRadius, 48, Math.max(49, height - 48))
+          };
+          fleeCursorOrigin = { x: cursor.x, y: cursor.y };
+        }
+        followStartedAt = 0;
+      } else {
+        if (spiderHeat >= 50) {
+          // At high rage, keep advancing around the cursor instead of freezing
+          // in place when it enters web range. Maintain a short striking distance.
+          cursorMode = "flee";
+          const cursorMoved = !fleeCursorOrigin || distance(cursor, fleeCursorOrigin) > 24;
+          if (!fleeGoal || cursorMoved || distance(body, fleeGoal) < 24) {
+            const dx = body.x - cursor.x;
+            const dy = body.y - cursor.y;
+            const length = Math.hypot(dx, dy) || 1;
+            const strikingDistance = 210 * cursorDistanceMultiplier();
+            fleeGoal = {
+              x: clamp(cursor.x + dx / length * strikingDistance, 40, Math.max(41, width - 40)),
+              y: clamp(cursor.y + dy / length * strikingDistance, 48, Math.max(49, height - 48))
+            };
+            fleeCursorOrigin = { x: cursor.x, y: cursor.y };
+          }
+        } else {
+          cursorMode = "freeze";
+          fleeGoal = null;
+          fleeCursorOrigin = null;
+        }
+        if (!followStartedAt) followStartedAt = now;
+        const heatTier = Math.min(3, Math.floor(spiderHeat / 25));
+        const webShotCooldown = config.webShotCooldowns[heatTier];
+        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= webShotCooldown) {
+          beginWebShot(now);
+        }
+      }
+      return;
+    }
+
     if (d <= config.cursorFleeRadius ||
-        (cursorMode === "crouch" && d <= config.cursorReleaseRadius)) {
+        (cursorMode === "crouch" && d <= config.cursorReleaseRadius * cursorDistanceMultiplier())) {
       cursorMode = "flee";
-    } else if (d > config.cursorReleaseRadius && !webShot) {
+    } else if (d > config.cursorReleaseRadius * cursorDistanceMultiplier() && !webShot) {
       // Once the spider has committed to aiming/firing, don't cancel the shot
       // just because the cursor is outside the ordinary flee radius.
       cursorMode = "wander";
       fleeGoal = null;
       fleeCursorOrigin = null;
-      webShotUsedForFlee = false;
       webShot = null;
       followStartedAt = 0;
       return;
@@ -451,9 +541,11 @@
       }
 
       // After being followed, turn the abdomen toward the cursor before firing.
-      if (!webShotUsedForFlee && d < 420) {
+      if (d < 420) {
         if (!followStartedAt) followStartedAt = now;
-        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= 10000) beginWebShot(now);
+        const heatTier = Math.min(3, Math.floor(spiderHeat / 25));
+        const webShotCooldown = config.webShotCooldowns[heatTier];
+        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= webShotCooldown) beginWebShot(now);
       } else if (!webShot) {
         followStartedAt = 0;
       }
@@ -465,7 +557,6 @@
 
   function beginWebShot(now) {
     if (trapped || !cursor.active || webShot) return;
-    webShotUsedForFlee = true;
     lastWebShotAt = now;
     followStartedAt = 0;
     webShot = { phase: "turn", startedAt: now, projectile: null, fadeStartedAt: 0 };
@@ -473,9 +564,33 @@
 
   function activateWebTrap(now, impactPoint) {
     if (trapped) return;
+    // A caught pointer must not keep the spider attached to its hidden position.
+    // End an active drag, but leave the cursor trap itself intact.
+    if (dragging) stopDragging();
+    // Detach every foot from DOM text anchors when the pointer is caught.
+    // In-flight steps are redirected smoothly to the spider's own stance.
+    for (const leg of legs) {
+      leg.anchor = null;
+      leg.lastAnchor = null;
+      if (leg.step < 1) {
+        leg.from = { ...leg.foot };
+        leg.to = idealFoot(leg);
+        leg.step = 0;
+        leg.duration = 0.14;
+      }
+    }
     trapped = true;
     trapPoint = { ...impactPoint };
+    const tauntTier = Math.min(3, Math.floor(spiderHeat / 25));
+    const timeOfDay = window.CharacterTauntEngine.getMoscowTimePeriod();
+    spiderTaunt = {
+      text: window.SpiderTaunts.chooseWithContext("taunt", tauntTier, { timeOfDay }),
+      startedAt: now,
+      duration: 2600
+    };
+    spiderHeat = Math.max(0, spiderHeat - 10);
     trapClicksRemaining = 6;
+    trapExpiresAt = now + 10000;
     lastWebShotAt = now;
     webShot = null;
 
@@ -483,8 +598,17 @@
     trapCursorStyle = document.createElement("style");
     trapCursorStyle.dataset.spiderTrapCursor = "true";
     document.body.classList.add("spider-trap-active");
+    // Freeze page interaction while the pointer is trapped. The trap's
+    // pointerdown handler still counts the user's release clicks.
+    window.getSelection?.()?.removeAllRanges();
     trapCursorStyle.textContent = `
-      *, *::before, *::after { cursor: none !important; }
+      *, *::before, *::after {
+        cursor: none !important;
+        user-select: none !important;
+        -webkit-user-select: none !important;
+        -webkit-user-drag: none !important;
+      }
+      html, body { overscroll-behavior: none !important; }
     `;
     document.head.appendChild(trapCursorStyle);
   }
@@ -510,10 +634,12 @@
           y: cursor.y + dy / length * config.webOvershootDistance
         };
         webShot.phase = "flight";
+        const flightDistance = length + config.webOvershootDistance;
+        const projectileSpeed = 420 * spiderSpeedMultiplier();
         webShot.projectile = {
           x: origin.x, y: origin.y, previousX: origin.x, previousY: origin.y,
-          vx: dx / length * 280, vy: dy / length * 280, target,
-          startedAt: now, expiresAt: now + clamp(length / 280 * 1000 + 260, 650, 2600)
+          vx: dx / length * projectileSpeed, vy: dy / length * projectileSpeed, target,
+          startedAt: now, expiresAt: now + flightDistance / projectileSpeed * 1000 + 350
         };
       }
       return;
@@ -526,12 +652,19 @@
       const len2 = sx * sx + sy * sy;
       const t = len2 > 0 ? clamp(((cursor.x-shot.previousX)*sx + (cursor.y-shot.previousY)*sy)/len2, 0, 1) : 0;
       const nearest = { x: shot.previousX + sx*t, y: shot.previousY + sy*t };
-      if (cursor.active && distance(nearest, cursor) < 13) {
+      if (cursor.active && distance(nearest, cursor) < 88) {
         activateWebTrap(now, { x: cursor.x, y: cursor.y });
         return;
       }
       if (now >= shot.expiresAt || distance(shot, shot.target) < 12 ||
           shot.x < -30 || shot.x > width+30 || shot.y < -30 || shot.y > height+30) {
+        const missTier = Math.min(3, Math.floor(spiderHeat / 25));
+        spiderTaunt = {
+          text: window.SpiderTaunts.choose("miss", missTier),
+          startedAt: now,
+          duration: 2400
+        };
+        spiderHeat = Math.min(100, spiderHeat + 5);
         webShot.phase = "fade";
         webShot.fadeStartedAt = now;
       }
@@ -548,7 +681,8 @@
       const p = clamp((now-webShot.startedAt)/700, 0, 1);
       const rx = body.x - Math.cos(body.angle)*13, ry = body.y - Math.sin(body.angle)*13;
       ctx.strokeStyle = "rgba(190, 207, 255, " + (0.25+p*0.5) + ")";
-      ctx.lineWidth = 1.5; ctx.setLineDash([3,5]);
+      const webScale = spiderWebScale();
+      ctx.lineWidth = 2.8 * webScale; ctx.setLineDash([5 * webScale, 6 * webScale]);
       const aimDx = cursor.x - rx, aimDy = cursor.y - ry;
       const aimLength = Math.hypot(aimDx, aimDy) || 1;
       const aimEnd = {
@@ -558,24 +692,25 @@
       ctx.beginPath(); ctx.moveTo(rx,ry); ctx.lineTo(aimEnd.x,aimEnd.y); ctx.stroke();
       ctx.setLineDash([]);
       ctx.strokeStyle = "rgba(190,207,255,.7)";
-      ctx.beginPath(); ctx.arc(aimEnd.x, aimEnd.y, 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(aimEnd.x, aimEnd.y, 7 * webScale, 0, Math.PI * 2); ctx.stroke();
       ctx.fillStyle = "rgba(190,207,255,.9)";
-      ctx.beginPath(); ctx.arc(rx,ry,3+p*2,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(rx,ry,(5+p*3)*webScale,0,Math.PI*2); ctx.fill();
     } else if (webShot.projectile) {
       const shot = webShot.projectile;
       const alpha = webShot.phase === "fade" ? 1-clamp((now-webShot.fadeStartedAt)/280,0,1) : 1;
       const angle = Math.atan2(shot.y-shot.previousY, shot.x-shot.previousX);
       ctx.globalAlpha = alpha;
-      ctx.strokeStyle = "rgba(205,218,255,.95)"; ctx.lineWidth = 2.2;
+      const projectileScale = 1.5 * spiderWebProjectileScale();
+      ctx.translate(shot.x, shot.y); ctx.rotate(angle); ctx.scale(projectileScale, projectileScale);
+      ctx.strokeStyle = "rgba(205,218,255,.98)"; ctx.lineWidth = 4.2;
       ctx.beginPath();
-      ctx.moveTo(shot.x-Math.cos(angle)*18,shot.y-Math.sin(angle)*18);
-      ctx.lineTo(shot.x,shot.y); ctx.stroke();
-      ctx.translate(shot.x,shot.y); ctx.rotate(angle);
-      ctx.strokeStyle = "rgba(224,233,255,.9)"; ctx.lineWidth = 1.15;
+      ctx.moveTo(-27, 0);
+      ctx.lineTo(0, 0); ctx.stroke();
+      ctx.strokeStyle = "rgba(224,233,255,.98)"; ctx.lineWidth = 1.9;
       ctx.beginPath();
-      ctx.moveTo(-8,-7);ctx.lineTo(8,7);ctx.moveTo(-8,7);ctx.lineTo(8,-7);
-      ctx.moveTo(-10,0);ctx.lineTo(10,0);ctx.moveTo(0,-9);ctx.lineTo(0,9);
-      ctx.stroke();ctx.beginPath();ctx.arc(0,0,9,0,Math.PI*2);ctx.stroke();
+      ctx.moveTo(-11,-9);ctx.lineTo(11,9);ctx.moveTo(-11,9);ctx.lineTo(11,-9);
+      ctx.moveTo(-14,0);ctx.lineTo(14,0);ctx.moveTo(0,-13);ctx.lineTo(0,13);
+      ctx.stroke();ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.stroke();
     }
     ctx.restore();
   }
@@ -587,69 +722,82 @@
     event.stopImmediatePropagation();
   }
 
+  function blockTrapPointerMove(event) {
+    if (!trapped && performance.now() >= trapInteractionUntil) return;
+    // Keep pointermove flowing to trackCursor: the return animation needs the
+    // real pointer position as its destination before normal interaction resumes.
+    event.preventDefault();
+  }
+
+  function releaseWebTrap(releasedAt = performance.now()) {
+    if (!trapped) return;
+    trapped = false;
+    trapExpiresAt = 0;
+    trapInteractionUntil = releasedAt + 1000;
+    returningCursor = {
+      from: { ...(trapPoint || cursor) },
+      to: { x: cursor.x, y: cursor.y },
+      startedAt: releasedAt,
+      duration: 560
+    };
+    trapPoint = null;
+    cursor.active = false;
+    cursorMode = "wander";
+    fleeGoal = null;
+    fleeCursorOrigin = null;
+    chooseGoal(releasedAt);
+    body.vx *= 0.35;
+    body.vy *= 0.35;
+    if (trapCursorStyle) {
+      trapCursorStyle.remove();
+      trapCursorStyle = null;
+    }
+    document.body.classList.remove("spider-trap-active");
+  }
+
   function handleTrapClick(event) {
     if (!trapped) return;
     blockTrapInteraction(event);
     if (event.button !== 0) return;
 
     trapClicksRemaining = Math.max(0, trapClicksRemaining - 1);
-    if (trapClicksRemaining === 0) {
-      trapped = false;
-      const releasedAt = performance.now();
-      trapInteractionUntil = releasedAt + 1000;
-      returningCursor = {
-        from: { ...trapPoint },
-        to: { x: cursor.x, y: cursor.y },
-        startedAt: releasedAt,
-        duration: 560
-      };
-      trapPoint = null;
-      cursor.active = false;
-      cursorMode = "wander";
-      fleeGoal = null;
-      fleeCursorOrigin = null;
-      chooseGoal(performance.now());
-      body.vx *= 0.35;
-      body.vy *= 0.35;
-    }
+    if (trapClicksRemaining === 0) releaseWebTrap();
   }
 
   function drawWebTrap() {
     if (!trapped || !trapPoint) return;
     const now = performance.now();
     const pulse = 0.5 + Math.sin(now / 115) * 0.12;
+    const webScale = spiderWebScale();
+    const radius = 34 * webScale;
 
-    // The web stays attached to the point where the shot landed.
+    // Keep the caught cursor inside a compact web instead of stretching
+    // a strand across the entire distance between the spider and the pointer.
     ctx.save();
+    ctx.translate(trapPoint.x, trapPoint.y);
     ctx.lineCap = "round";
     ctx.strokeStyle = "rgba(191, 207, 255, .82)";
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = 2.1 * webScale;
     ctx.beginPath();
-    ctx.moveTo(body.x, body.y);
-    ctx.quadraticCurveTo(
-      (body.x + trapPoint.x) * 0.5 + Math.sin(now / 180) * 9,
-      (body.y + trapPoint.y) * 0.5 + Math.cos(now / 210) * 9,
-      trapPoint.x,
-      trapPoint.y
-    );
+    ctx.arc(8, 12, radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    const dx = trapPoint.x - body.x;
-    const dy = trapPoint.y - body.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const nx = -dy / length;
-    const ny = dx / length;
-    ctx.strokeStyle = "rgba(210, 220, 255, .42)";
-    ctx.lineWidth = 1;
-    for (let i = -2; i <= 2; i++) {
+    ctx.strokeStyle = "rgba(210, 220, 255, .48)";
+    ctx.lineWidth = 1.25 * webScale;
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
       ctx.beginPath();
-      ctx.moveTo(trapPoint.x, trapPoint.y);
-      ctx.lineTo(trapPoint.x - dx * 0.13 + nx * i * 7, trapPoint.y - dy * 0.13 + ny * i * 7);
+      ctx.moveTo(8 + Math.cos(angle) * 7 * webScale, 12 + Math.sin(angle) * 7 * webScale);
+      ctx.lineTo(8 + Math.cos(angle) * radius, 12 + Math.sin(angle) * radius);
+      ctx.stroke();
+    }
+    for (const ring of [0.38, 0.68]) {
+      ctx.beginPath();
+      ctx.ellipse(8, 12, radius * ring, radius * ring * 0.82, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Draw a frozen pointer glyph at the impact point, not at the live mouse.
-    ctx.translate(trapPoint.x, trapPoint.y);
+    // Keep the caught pointer at its original size.
     ctx.fillStyle = "rgba(35, 45, 77, .96)";
     ctx.strokeStyle = "#f4f6ff";
     ctx.lineWidth = 1.5;
@@ -663,12 +811,6 @@
     ctx.lineTo(20, 13);
     ctx.closePath();
     ctx.fill();
-    ctx.stroke();
-
-    ctx.strokeStyle = `rgba(224, 232, 255, ${pulse})`;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.arc(8, 12, 25 + Math.sin(now / 150) * 2, 0, Math.PI * 2);
     ctx.stroke();
 
     ctx.font = "700 16px system-ui, sans-serif";
@@ -691,7 +833,6 @@
     ctx.restore();
   }
 
-
   function drawReturningCursor(now) {
     if (!returningCursor) return;
     const progress = Math.min(1, (now - returningCursor.startedAt) / returningCursor.duration);
@@ -701,7 +842,8 @@
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.globalAlpha = 1 - progress * 0.12;
+    // Fade the fake cursor out continuously as it travels toward the real pointer.
+    ctx.globalAlpha = 1 - smooth(progress);
     ctx.fillStyle = "rgba(35, 45, 77, .96)";
     ctx.strokeStyle = "#f4f6ff";
     ctx.lineWidth = 1.5;
@@ -757,8 +899,8 @@
       const dy = target.y - body.y;
       const d = Math.hypot(dx, dy) || 1;
       const fleeBoost = cursorMode === "flee" ? 1.65 : 1;
-      const speed = config.bodySpeed * fleeBoost * clamp(d / 90, 0.35, 1);
-      const blend = 1 - Math.exp(-dt * (cursorMode === "flee" ? 4.8 : 2.8));
+      const speed = config.bodySpeed * spiderSpeedMultiplier() * fleeBoost * clamp(d / 90, 0.35, 1);
+      const blend = 1 - Math.exp(-dt * (cursorMode === "flee" ? 4.8 : 2.8) * spiderSpeedMultiplier());
       body.vx = mix(body.vx, dx / d * speed, blend);
       body.vy = mix(body.vy, dy / d * speed, blend);
       body.x += body.vx * dt;
@@ -771,13 +913,13 @@
 
     if (Math.hypot(body.vx, body.vy) > 4 || (webShot && webShot.phase === "turn")) {
       let targetAngle = Math.atan2(body.vy, body.vx);
-      let turnSpeed = config.maxTurnSpeed;
+      let turnSpeed = config.maxTurnSpeed * spiderSpeedMultiplier();
       if (webShot && webShot.phase === "turn" && cursor.active) {
         targetAngle = Math.atan2(cursor.y-body.y,cursor.x-body.x)-Math.PI;
         turnSpeed = 4.2;
       }
       let delta = Math.atan2(Math.sin(targetAngle-body.angle),Math.cos(targetAngle-body.angle));
-      const turnAmount = clamp(delta*(1-Math.exp(-dt*(webShot && webShot.phase==="turn" ? 7 : 3))),-turnSpeed*dt,turnSpeed*dt);
+      const turnAmount = clamp(delta*(1-Math.exp(-dt*(webShot && webShot.phase==="turn" ? 7 : 3) * spiderSpeedMultiplier())),-turnSpeed*dt,turnSpeed*dt);
       body.angle += turnAmount;
     }
   }
@@ -836,10 +978,11 @@
         const forwardY = Math.sin(body.angle);
         const sideX = -forwardY * leg.side;
         const sideY = forwardX * leg.side;
-        const longitudinal = [4, 0, -4][leg.index];
+        const spread = legSpreadMultiplier();
+        const longitudinal = [4, 0, -4][leg.index] * spread;
         const tucked = {
-          x: body.x + forwardX * longitudinal + sideX * (config.bodyRadius + 8),
-          y: body.y + forwardY * longitudinal + sideY * (config.bodyRadius + 8)
+          x: body.x + forwardX * longitudinal + sideX * (config.bodyRadius + 8) * spread,
+          y: body.y + forwardY * longitudinal + sideY * (config.bodyRadius + 8) * spread
         };
         const from = leg.crouchFrom || leg.foot;
         leg.foot.x = mix(from.x, tucked.x, crouchBlend);
@@ -862,30 +1005,23 @@
         continue;
       }
 
-      if (leg.anchor) {
-        const updated = refreshAnchor(leg.anchor);
-        if (updated && distance(updated, leg.foot) < 42) {
-          leg.anchor = updated;
-          leg.foot.x = updated.x;
-          leg.foot.y = updated.y;
-        } else {
-          leg.anchor = null;
-        }
-      }
+
     }
 
     // Never start another pair while the current pair is in flight.
     if (diagonalPairs.some(pair => pair.some(leg => leg.step < 1))) return;
     if (cursorMode === "freeze") return;
 
-    const maxReach = (config.upperLeg + config.lowerLeg) * config.stepPlacementFraction;
+    const segmentScale = legSpreadMultiplier();
+    const segmentLength = (config.upperLeg + config.lowerLeg) * segmentScale;
+    const maxReach = segmentLength * config.stepPlacementFraction;
     const metrics = diagonalPairs.map(pair => pair.map(leg => {
       const drift = distance(leg.foot, idealFoot(leg));
       const stretch = distance(leg.foot, hipFor(leg));
       return {
         leg,
         drift,
-        overextended: stretch > (config.upperLeg + config.lowerLeg) * 0.92,
+        overextended: stretch > segmentLength * 0.92,
         urgent: drift > leg.length * 0.5
       };
     }));
@@ -893,12 +1029,11 @@
     let pairIndex;
     let urgent = false;
     if (fleeing) {
-      // Prioritize whichever pair is physically most stretched. This avoids
-      // repeatedly servicing the front/rear pairs while the middle pair drags.
+      // Prioritize whichever pair is physically most stretched. This avoids      // repeatedly servicing the front/rear pairs while the middle pair drags.
       let worstStretch = 0;
       metrics.forEach((pair, index) => {
         const stretchRatio = Math.max(...pair.map(item =>
-          distance(item.leg.foot, hipFor(item.leg)) / (config.upperLeg + config.lowerLeg)
+          distance(item.leg.foot, hipFor(item.leg)) / segmentLength
         ));
         if (stretchRatio > worstStretch) {
           worstStretch = stretchRatio;
@@ -926,6 +1061,9 @@
       if (pairIndex === -1) return;
     }
 
+    // A fleeing leg pair can occasionally fall below the urgency threshold;
+    // never index an absent pair when no leg actually needs repositioning.
+    if (!Number.isInteger(pairIndex) || !diagonalPairs[pairIndex]) return;
     const pair = diagonalPairs[pairIndex];
     const duration = fleeing
       ? random(0.065, 0.09)
@@ -934,10 +1072,10 @@
     for (const leg of pair) {
       const hip = hipFor(leg);
       const desired = stepTarget(leg);
-      const exclude = leg.anchor || leg.lastAnchor;
-      const candidate = fleeing ? null : nearestWord(desired, leg.length * 0.55, exclude);
-      const candidateReachable = candidate && distance(candidate, hip) <= maxReach;
-      targets.push(candidateReachable && distance(candidate, leg.foot) > 14 ? candidate : desired);
+      // Feet are planted in the spider's own moving coordinate space.
+      // Do not attach them to DOM text ranges: scrolling/reflow would make
+      // individual legs appear glued to words while the body keeps walking.
+      targets.push(desired);
     }
 
     pair.forEach((leg, index) => startStep(leg, targets[index], urgent, duration));
@@ -948,19 +1086,22 @@
     const dx = foot.x - hip.x;
     const dy = foot.y - hip.y;
     const d = Math.max(1, Math.hypot(dx, dy));
-    const maxReach = config.upperLeg + config.lowerLeg - 1;
+    const spread = legSpreadMultiplier();
+    const upperLeg = config.upperLeg * spread;
+    const lowerLeg = config.lowerLeg * spread;
+    const maxReach = upperLeg + lowerLeg - 1;
     const reach = Math.min(d, maxReach);
     const base = Math.atan2(dy, dx);
     const cosine = clamp(
-      (config.upperLeg ** 2 + reach ** 2 - config.lowerLeg ** 2) / (2 * config.upperLeg * reach),
+      (upperLeg ** 2 + reach ** 2 - lowerLeg ** 2) / (2 * upperLeg * reach),
       -1, 1
     );
     const bend = Math.acos(cosine);
     const lateralX = -Math.sin(body.angle) * side;
     const lateralY = Math.cos(body.angle) * side;
     const candidates = [base + bend, base - bend].map(angle => ({
-      x: hip.x + Math.cos(angle) * config.upperLeg,
-      y: hip.y + Math.sin(angle) * config.upperLeg
+      x: hip.x + Math.cos(angle) * upperLeg,
+      y: hip.y + Math.sin(angle) * upperLeg
     }));
     const midpoint = { x: (hip.x + foot.x) * 0.5, y: (hip.y + foot.y) * 0.5 };
     // Choose the knee on this leg's outer side, independent of whether
@@ -1012,17 +1153,63 @@
     ctx.fill();
   }
 
+  function drawSpiderTaunt(now) {
+    if (!spiderTaunt) return;
+    const elapsed = now - spiderTaunt.startedAt;
+    if (elapsed >= spiderTaunt.duration) {
+      spiderTaunt = null;
+      return;
+    }
+
+    const fade = Math.min(1, (spiderTaunt.duration - elapsed) / 420);
+    const text = spiderTaunt.text;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.font = "700 15px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const textWidth = ctx.measureText(text).width;
+    const bubbleWidth = textWidth + 24;
+    const bubbleHeight = 32;
+    const x = clamp(body.x, bubbleWidth / 2 + 8, width - bubbleWidth / 2 - 8);
+    const y = Math.max(22, body.y - 43);
+
+    ctx.fillStyle = "rgba(24, 31, 54, .96)";
+    ctx.strokeStyle = "rgba(230, 236, 255, .92)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(x - bubbleWidth / 2, y - bubbleHeight / 2, bubbleWidth, bubbleHeight, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y + bubbleHeight / 2 - 1);
+    ctx.lineTo(x, y + bubbleHeight / 2 + 7);
+    ctx.lineTo(x + 5, y + bubbleHeight / 2 - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, x, y + 0.5);
+    ctx.restore();
+  }
+
   function drawSpider() {
     ctx.clearRect(0, 0, width, height);
     const now = performance.now();
     drawWebShot(now);
     drawWebTrap();
     drawReturningCursor(now);
+
+    // Increase the spider's silhouette progressively with each irritation tier.
+    const sizeScale = spiderSizeScale();
+    // Leg reach and joint lengths are already scaled in the geometry
+    // calculations. Scaling the canvas here would enlarge them a second time.
     legs.forEach(drawLeg);
 
     ctx.save();
     ctx.translate(body.x, body.y + crouchBlend * 3 - (dragging ? 7 : 0));
     ctx.rotate(body.angle + Math.PI / 2);
+    ctx.scale(sizeScale, sizeScale);
     ctx.scale(1 - crouchBlend * 0.08, 1 - crouchBlend * 0.2);
 
     ctx.fillStyle = "rgba(35, 45, 77, .96)";
@@ -1055,6 +1242,80 @@
     ctx.quadraticCurveTo(8, -14, 10, -13);
     ctx.stroke();
     ctx.restore();
+    drawSpiderHeat();
+    drawSpiderTaunt(now);
+  }
+
+  function drawSpiderHeat() {
+    const barWidth = 54;
+    const barHeight = 5;
+    const x = clamp(body.x - barWidth / 2, 6, width - barWidth - 6);
+    const y = Math.max(10, body.y - 34);
+    const tier = Math.min(3, Math.floor(spiderHeat / 25));
+    const colors = ["#8bcf9b", "#e5cf72", "#ed985c", "#ef5d67"];
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = "rgba(20, 24, 38, .78)";
+    ctx.beginPath();
+    ctx.roundRect(x, y, barWidth, barHeight, 3);
+    ctx.fill();
+    ctx.fillStyle = colors[tier];
+    ctx.beginPath();
+    ctx.roundRect(x, y, barWidth * spiderHeat / 100, barHeight, 3);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function updateSpiderHeat(dt, now) {
+    if (dragging) {
+      dragHeatElapsed += dt;
+      while (dragHeatElapsed >= 10) {
+        spiderHeat += 5;
+        dragHeatElapsed -= 10;
+      }
+    } else {
+      dragHeatElapsed = 0;
+    }
+
+    const cursorOverCrouchedSpider = cursor.active && !dragging &&
+      cursorMode === "crouch" && distance(body, cursor) <= config.cursorCrouchRadius * cursorDistanceMultiplier();
+    if (cursorOverCrouchedSpider) {
+      // Hovering directly over the curled-up spider irritates it gradually,
+      // without the immediate +1 used for an active chase.
+      crouchHeatElapsed += dt;
+      while (crouchHeatElapsed >= 10) {
+        spiderHeat += 5;
+        crouchHeatElapsed -= 10;
+      }
+    } else {
+      crouchHeatElapsed = 0;
+    }
+
+    const beingChased = !cursorOverCrouchedSpider && cursor.active &&
+      now - cursor.lastMoveAt < 280 &&
+      distance(body, cursor) <= config.cursorFleeRadius * cursorDistanceMultiplier();
+    if (beingChased && !dragging) {
+      if (!cursorWasChasing) spiderHeat += 1;
+      chaseHeatElapsed += dt;
+      while (chaseHeatElapsed >= 10) {
+        spiderHeat += 5;
+        chaseHeatElapsed -= 10;
+      }
+    } else {
+      chaseHeatElapsed = 0;
+    }
+    cursorWasChasing = beingChased && !dragging;
+
+    if (!dragging && !beingChased && !cursorOverCrouchedSpider) {
+      spiderCoolElapsed += dt;
+      while (spiderCoolElapsed >= 30) {
+        spiderHeat = Math.max(0, spiderHeat - 1);
+        spiderCoolElapsed -= 30;
+      }
+    } else {
+      spiderCoolElapsed = 0;
+    }
+    spiderHeat = clamp(spiderHeat, 0, 100);
   }
 
   function frame(now) {
@@ -1066,7 +1327,9 @@
       scanWords();
       lastScan = now;
     }
+    if (trapped && now >= trapExpiresAt) releaseWebTrap(now);
     updateCursorBehavior(now);
+    updateSpiderHeat(dt, now);
     updateBody(dt, now);
     updateWebShot(now, dt);
     updateLegs(dt);
@@ -1112,8 +1375,10 @@
   }
 
   function startDragging(event) {
-    if (event.button !== 0 || dragging || distance(body, { x: event.clientX, y: event.clientY }) > 19) return;
+    if (event.button !== 0 || dragging || trapped || distance(body, { x: event.clientX, y: event.clientY }) > 19) return;
     dragging = true;
+    spiderHeat = Math.min(100, spiderHeat + 10);
+    dragHeatElapsed = 0;
     cursor.x = event.clientX;
     cursor.y = event.clientY;
     cursor.active = true;
@@ -1146,6 +1411,7 @@
     cancelAnimationFrame(frameId);
     window.removeEventListener("resize", resize);
     window.removeEventListener("pointermove", trackCursor);
+    window.removeEventListener("pointermove", blockTrapPointerMove, true);
     window.removeEventListener("pointerdown", startDragging);
     window.removeEventListener("pointerdown", handleTrapClick, true);
     window.removeEventListener("pointerdown", blockTrapInteraction, true);
@@ -1155,6 +1421,16 @@
     window.removeEventListener("mouseup", blockTrapInteraction, true);
     window.removeEventListener("auxclick", blockTrapInteraction, true);
     window.removeEventListener("contextmenu", blockTrapInteraction, true);
+    window.removeEventListener("dblclick", blockTrapInteraction, true);
+    window.removeEventListener("selectstart", blockTrapInteraction, true);
+    window.removeEventListener("dragstart", blockTrapInteraction, true);
+    window.removeEventListener("keydown", blockTrapInteraction, true);
+    window.removeEventListener("keyup", blockTrapInteraction, true);
+    window.removeEventListener("keypress", blockTrapInteraction, true);
+    window.removeEventListener("wheel", blockTrapInteraction, true);
+    window.removeEventListener("touchstart", blockTrapInteraction, true);
+    window.removeEventListener("touchmove", blockTrapInteraction, true);
+    window.removeEventListener("touchend", blockTrapInteraction, true);
     if (trapCursorStyle) trapCursorStyle.remove();
     returningCursor = null;
     document.body.classList.remove("spider-trap-active");
@@ -1195,7 +1471,6 @@
     lastFrame = lastScan;
     if (!paused && !frameId) frameId = requestAnimationFrame(frame);
   }
-
   resize();
   restoredState = restoreState();
   if (!restoredState) chooseGoal(performance.now());
@@ -1204,6 +1479,7 @@
   drawSpider();
   window.addEventListener("resize", resize, { passive: true });
   window.addEventListener("pointermove", trackCursor, { passive: true });
+  window.addEventListener("pointermove", blockTrapPointerMove, true);
   window.addEventListener("pointerdown", handleTrapClick, true);
   window.addEventListener("pointerdown", blockTrapInteraction, true);
   window.addEventListener("pointerup", blockTrapInteraction, true);
@@ -1212,6 +1488,16 @@
   window.addEventListener("mouseup", blockTrapInteraction, true);
   window.addEventListener("auxclick", blockTrapInteraction, true);
   window.addEventListener("contextmenu", blockTrapInteraction, true);
+  window.addEventListener("dblclick", blockTrapInteraction, true);
+  window.addEventListener("selectstart", blockTrapInteraction, true);
+  window.addEventListener("dragstart", blockTrapInteraction, true);
+  window.addEventListener("keydown", blockTrapInteraction, true);
+  window.addEventListener("keyup", blockTrapInteraction, true);
+  window.addEventListener("keypress", blockTrapInteraction, true);
+  window.addEventListener("wheel", blockTrapInteraction, { capture: true, passive: false });
+  window.addEventListener("touchstart", blockTrapInteraction, { capture: true, passive: false });
+  window.addEventListener("touchmove", blockTrapInteraction, { capture: true, passive: false });
+  window.addEventListener("touchend", blockTrapInteraction, true);
   window.addEventListener("pointerdown", startDragging);
   window.addEventListener("pointerup", stopDragging);
   window.addEventListener("pointercancel", stopDragging);
