@@ -546,7 +546,18 @@
         cursorMode = "freeze";
         fleeGoal = null;
       }
-      followStartedAt = 0;
+
+      // While pursuing an idle cursor, periodically try to catch it with web.
+      if (d < 420) {
+        if (!followStartedAt) followStartedAt = now;
+        const heatTier = Math.min(3, Math.floor(spiderHeat / 25));
+        const webShotCooldown = config.webShotCooldowns[heatTier];
+        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= webShotCooldown) {
+          beginWebShot(now);
+        }
+      } else {
+        followStartedAt = 0;
+      }
       return;
     }
 
