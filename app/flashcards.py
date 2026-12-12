@@ -1310,12 +1310,15 @@ def get_flashcard_session(
             db.commit()
 
     if session and session.completed and session.card_ids_json:
-        # Recalculate legacy and persisted session timers from the actual ratings:
-        # only Again cards gate the next session; new-card quota is applied below.
+        # Repair timers created by the previous version, which used the earliest
+        # due date. If this session contains Again ratings, wait for the latest one.
         previous_card_ids = json.loads(session.card_ids_json or "[]")
-        if previous_card_ids:
-            session.next_session_at = _session_next_due(db, previous_card_ids, now)
-            db.commit()
+        previous_ratings = _latest_review_ratings(db)
+        if any(previous_ratings.get(card_id) == "again" for card_id in previous_card_ids):
+            corrected_timer = _session_next_due(db, previous_card_ids, now)
+            if corrected_timer != session.next_session_at:
+                session.next_session_at = corrected_timer
+                db.commit()
 
     if session and session.completed and session.next_session_at:
         try:
