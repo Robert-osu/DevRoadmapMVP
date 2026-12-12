@@ -42,7 +42,8 @@
     scanInterval: 1800,
     maxTextNodes: 1200,
     maxWords: 450,
-    webOvershootDistance: 150
+    webOvershootDistance: 150,
+    webShotCooldown: 10000
   };
 
   let width = 0;
@@ -74,7 +75,6 @@
   let trapCursorStyle = null;
   let followStartedAt = 0;
   let lastWebShotAt = -Infinity;
-  let webShotUsedForFlee = false;
   let webShot = null;
   let spiderTaunt = null;
   let spiderHeat = 0;
@@ -500,7 +500,6 @@
         cursorMode = "wander";
         fleeGoal = null;
         fleeCursorOrigin = null;
-        webShotUsedForFlee = false;
         webShot = null;
         followStartedAt = 0;
       }
@@ -523,7 +522,6 @@
       cursorMode = "wander";
       fleeGoal = null;
       fleeCursorOrigin = null;
-      webShotUsedForFlee = false;
       webShot = null;
       followStartedAt = 0;
       return;
@@ -559,9 +557,9 @@
       }
 
       // After being followed, turn the abdomen toward the cursor before firing.
-      if (!webShotUsedForFlee && d < 420) {
+      if (d < 420) {
         if (!followStartedAt) followStartedAt = now;
-        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= 10000) beginWebShot(now);
+        if (now - followStartedAt >= 1800 && now - lastWebShotAt >= config.webShotCooldown) beginWebShot(now);
       } else if (!webShot) {
         followStartedAt = 0;
       }
@@ -573,7 +571,6 @@
 
   function beginWebShot(now) {
     if (trapped || !cursor.active || webShot) return;
-    webShotUsedForFlee = true;
     lastWebShotAt = now;
     followStartedAt = 0;
     webShot = { phase: "turn", startedAt: now, projectile: null, fadeStartedAt: 0 };
