@@ -18,7 +18,7 @@ function readUiState() {
     if (stored && typeof stored === "object") {
       savedUiState = {
         view: validViews.includes(stored.view) ? stored.view : "roadmap",
-        stage: ["all", ...stageOrder].includes(stored.stage) ? stored.stage : "all",
+        stage: typeof stored.stage === "string" ? stored.stage : "all",
         scroll: stored.scroll && typeof stored.scroll === "object"
           ? Object.fromEntries(Object.entries(stored.scroll).filter(([view]) => validViews.includes(view)))
           : {}
@@ -126,25 +126,24 @@ function activateView(view, restoreScroll = true) {
   saveUiState();
   if (restoreScroll) restoreViewScroll(view);
 }
-const stageOrder = ["Junior", "Middle", "Senior"];
-function stageDisplayName(stage) {
-  if (state.subjectId !== "english") return stage;
-  return ({
-    Junior: "Junior · A1–A2",
-    Middle: "Middle · B1–B2",
-    Senior: "Senior · C1–C2"
-  })[stage] || stage;
+function getStageOrder() {
+  return [...(state.currentSubject?.stages || [])]
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+    .map(stage => stage.id);
+}
+function stageDisplayName(stageId) {
+  return state.currentSubject?.stages?.find(stage => stage.id === stageId)?.title || stageId;
 }
 function updateStageFilterLabels() {
   const select = $("stage-filter");
   if (!select) return;
-  [...select.options].forEach(option => {
-    const stage = stageOrder.find(value => value === option.value);
-    if (stage) {
-      option.value = stage;
-      option.textContent = stageDisplayName(stage);
-    }
-  });
+  const previous = select.value;
+  const stages = [...(state.currentSubject?.stages || [])]
+    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  select.replaceChildren(new Option("Все уровни", "all"));
+  stages.forEach(stage => select.add(new Option(stage.title || stage.id, stage.id)));
+  select.value = stages.some(stage => stage.id === previous) ? previous : "all";
+  if (select.value !== previous) savedUiState.stage = "all";
 }
 readUiState();
 const statusLabels = {not_started:"Не начато", learning:"Изучаю", practice:"Практикую", verified:"Проверено"};
@@ -172,7 +171,7 @@ function renderTopics() {
   $("topic-list").classList.remove("loading-shell");
   const filter = $("stage-filter").value;
   const topics = state.topics.filter(t => filter === "all" || t.stage === filter);
-  $("topic-list").innerHTML = stageOrder.filter(stage => filter === "all" || stage === filter).map(stage => {
+  $("topic-list").innerHTML = getStageOrder().filter(stage => filter === "all" || stage === filter).map(stage => {
     const group = topics.filter(t => t.stage === stage);
     if (!group.length) return "";
     return '<div class="eyebrow" style="margin:17px 2px 8px">'+stageDisplayName(stage).toUpperCase()+'</div>'+group.map((t,i)=>topicCard(t,i)).join("");
@@ -376,11 +375,12 @@ if (heroMosaic) {
 function renderProgress(progress) {
   $("progress-details").setAttribute("aria-busy", "false");
   $("progress-details").classList.remove("loading-shell");
+  const stageOrder = getStageOrder();
   const visibleStages = stageOrder.filter(stage => (progress.stages[stage]?.total || 0) > 0);
   $("progress-details").innerHTML = visibleStages.length
     ? visibleStages.map(stage => {
         const p = progress.stages[stage], percent = Math.round(p.verified/p.total*100);
-        return '<div class="progress-row"><div class="progress-row-head"><span>'+stage+'</span><span>'+p.verified+' из '+p.total+' <small>· '+percent+'%</small></span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div></div>';
+        return '<div class="progress-row"><div class="progress-row-head"><span>'+esc(stageDisplayName(stage))+'</span><span>'+p.verified+' из '+p.total+' <small>· '+percent+'%</small></span></div><div class="mini-track"><i style="width:'+percent+'%"></i></div></div>';
       }).join("")
     : '<div class="empty subject-empty"><strong>Пока нет этапов</strong><span>Этапы прогресса появятся вместе с первыми темами.</span></div>';
   const currentStage = stageOrder.find(stage => {
