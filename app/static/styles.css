@@ -1579,7 +1579,8 @@ body.app-modal-open{overflow:hidden}
   min-width:0;
 }
 .forgotten-card-modal-content{
-  width:min(520px,calc(100vw - 32px));
+  /* Match the regular review panel's card width instead of enlarging it. */
+  width:min(300px,calc(100vw - 32px));
   max-height:calc(100vh - 40px);
   display:flex;flex-direction:column;align-items:stretch;gap:12px;
   transform-origin:center center;
