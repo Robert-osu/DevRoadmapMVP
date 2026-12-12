@@ -1203,7 +1203,7 @@ def get_flashcard_session(db: Session = Depends(get_db)):
             started_at = now - SESSION_TTL
 
         if now >= started_at + SESSION_TTL:
-            # An unfinished session expires as a whole one hour after it began.
+            # An unfinished session expires one hour after the last reviewed card.
             session.completed = True
             session.completed_at = now.isoformat()
             session.next_session_at = None
@@ -1443,6 +1443,8 @@ def review_flashcard(
     if session and not session.completed:
         session_card_ids = json.loads(session.card_ids_json or "[]")
         if card.id in session_card_ids:
+            # Every completed review gives the learner a fresh hour to continue.
+            session.started_at = now.isoformat()
             completed_ids = set(json.loads(session.completed_ids_json or "[]"))
             completed_ids.add(card.id)
             session.completed_ids_json = json.dumps(sorted(completed_ids))
