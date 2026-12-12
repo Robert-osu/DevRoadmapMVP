@@ -1408,3 +1408,7 @@ html { overflow-anchor: none; }
 .flashcard-add-dialog .transfer-status{margin:14px 0 0}
 .flashcard-add-dialog .transfer-progress{width:100%;margin-top:10px}
 @media(max-width:560px){.flashcard-add-dialog .dialog-head{padding:17px}.flashcard-add-content{padding:16px}.flashcard-dropzone{min-height:220px;padding:22px 14px}}
+
+
+/* Shared modal state: keep the page behind overlays stationary. */
+body.app-modal-open{overflow:hidden}
