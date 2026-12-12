@@ -21,6 +21,7 @@
   const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
   const mix = (a, b, t) => a + (b - a) * t;
   const smooth = t => t * t * (3 - 2 * t);
+  const spiderSpeedMultiplier = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 5 / 3 : spiderHeat >= 25 ? 4 / 3 : 1;
 
   const config = {
     bodySpeed: 82,
@@ -674,10 +675,11 @@
         };
         webShot.phase = "flight";
         const flightDistance = length + config.webOvershootDistance;
+        const projectileSpeed = 280 * spiderSpeedMultiplier();
         webShot.projectile = {
           x: origin.x, y: origin.y, previousX: origin.x, previousY: origin.y,
-          vx: dx / length * 280, vy: dy / length * 280, target,
-          startedAt: now, expiresAt: now + flightDistance / 280 * 1000 + 350
+          vx: dx / length * projectileSpeed, vy: dy / length * projectileSpeed, target,
+          startedAt: now, expiresAt: now + flightDistance / projectileSpeed * 1000 + 350
         };
       }
       return;
@@ -921,8 +923,8 @@
       const dy = target.y - body.y;
       const d = Math.hypot(dx, dy) || 1;
       const fleeBoost = cursorMode === "flee" ? 1.65 : 1;
-      const speed = config.bodySpeed * fleeBoost * clamp(d / 90, 0.35, 1);
-      const blend = 1 - Math.exp(-dt * (cursorMode === "flee" ? 4.8 : 2.8));
+      const speed = config.bodySpeed * spiderSpeedMultiplier() * fleeBoost * clamp(d / 90, 0.35, 1);
+      const blend = 1 - Math.exp(-dt * (cursorMode === "flee" ? 4.8 : 2.8) * spiderSpeedMultiplier());
       body.vx = mix(body.vx, dx / d * speed, blend);
       body.vy = mix(body.vy, dy / d * speed, blend);
       body.x += body.vx * dt;
@@ -935,13 +937,13 @@
 
     if (Math.hypot(body.vx, body.vy) > 4 || (webShot && webShot.phase === "turn")) {
       let targetAngle = Math.atan2(body.vy, body.vx);
-      let turnSpeed = config.maxTurnSpeed;
+      let turnSpeed = config.maxTurnSpeed * spiderSpeedMultiplier();
       if (webShot && webShot.phase === "turn" && cursor.active) {
         targetAngle = Math.atan2(cursor.y-body.y,cursor.x-body.x)-Math.PI;
         turnSpeed = 4.2;
       }
       let delta = Math.atan2(Math.sin(targetAngle-body.angle),Math.cos(targetAngle-body.angle));
-      const turnAmount = clamp(delta*(1-Math.exp(-dt*(webShot && webShot.phase==="turn" ? 7 : 3))),-turnSpeed*dt,turnSpeed*dt);
+      const turnAmount = clamp(delta*(1-Math.exp(-dt*(webShot && webShot.phase==="turn" ? 7 : 3) * spiderSpeedMultiplier())),-turnSpeed*dt,turnSpeed*dt);
       body.angle += turnAmount;
     }
   }
