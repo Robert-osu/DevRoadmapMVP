@@ -1446,7 +1446,7 @@ $("review-ratings").addEventListener("click",async event=>{
     }
     renderFlashcardStats(summary);
     renderFlashcardLauncherStats(summary);
-    state.currentCard = due[0] || null;
+    state.currentCard = state.dueCards[0] || null;
     state.answerShown = false;
     const nextCardId = state.currentCard?.id;
     const answerButton = $("show-review-answer");
