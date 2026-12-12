@@ -1463,3 +1463,10 @@ body.app-modal-open{overflow:hidden}
 @media (prefers-reduced-motion: reduce) {
   .hero-mosaic .mosaic-wave-canvas { display: none; }
 }
+
+
+/* Undo the most recent flashcard paste/import batch. */
+.flashcard-add-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap;margin-top:16px}
+.flashcard-insert-counter{margin-right:auto;color:var(--muted);font-size:var(--font-sm);font-weight:700;font-variant-numeric:tabular-nums}
+.flashcard-add-actions button:disabled{opacity:.48;cursor:not-allowed}
+@media(max-width:560px){.flashcard-add-actions{gap:7px}.flashcard-insert-counter{flex-basis:100%;margin-bottom:3px}}
