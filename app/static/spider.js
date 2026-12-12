@@ -735,39 +735,35 @@
     const now = performance.now();
     const pulse = 0.5 + Math.sin(now / 115) * 0.12;
     const webScale = spiderWebScale();
+    const radius = 34 * webScale;
 
-    // The web stays attached to the point where the shot landed.
+    // Keep the caught cursor inside a compact web instead of stretching
+    // a strand across the entire distance between the spider and the pointer.
     ctx.save();
+    ctx.translate(trapPoint.x, trapPoint.y);
     ctx.lineCap = "round";
     ctx.strokeStyle = "rgba(191, 207, 255, .82)";
-    ctx.lineWidth = 3.2 * webScale;
+    ctx.lineWidth = 2.1 * webScale;
     ctx.beginPath();
-    ctx.moveTo(body.x, body.y);
-    ctx.quadraticCurveTo(
-      (body.x + trapPoint.x) * 0.5 + Math.sin(now / 180) * 9 * webScale,
-      (body.y + trapPoint.y) * 0.5 + Math.cos(now / 210) * 9 * webScale,
-      trapPoint.x,
-      trapPoint.y
-    );
+    ctx.arc(8, 12, radius, 0, Math.PI * 2);
     ctx.stroke();
 
-    const dx = trapPoint.x - body.x;
-    const dy = trapPoint.y - body.y;
-    const length = Math.hypot(dx, dy) || 1;
-    const nx = -dy / length;
-    const ny = dx / length;
-    ctx.strokeStyle = "rgba(210, 220, 255, .42)";
-    ctx.lineWidth = 1.8 * webScale;
-    for (let i = -2; i <= 2; i++) {
+    ctx.strokeStyle = "rgba(210, 220, 255, .48)";
+    ctx.lineWidth = 1.25 * webScale;
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
       ctx.beginPath();
-      ctx.moveTo(trapPoint.x, trapPoint.y);
-      ctx.lineTo(trapPoint.x - dx * 0.13 + nx * i * 11 * webScale, trapPoint.y - dy * 0.13 + ny * i * 11 * webScale);
+      ctx.moveTo(8 + Math.cos(angle) * 7 * webScale, 12 + Math.sin(angle) * 7 * webScale);
+      ctx.lineTo(8 + Math.cos(angle) * radius, 12 + Math.sin(angle) * radius);
+      ctx.stroke();
+    }
+    for (const ring of [0.38, 0.68]) {
+      ctx.beginPath();
+      ctx.ellipse(8, 12, radius * ring, radius * ring * 0.82, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 
     // Keep the caught pointer at its original size.
-    ctx.translate(trapPoint.x, trapPoint.y);
-    // Draw a frozen pointer glyph at the impact point, not at the live mouse.
     ctx.fillStyle = "rgba(35, 45, 77, .96)";
     ctx.strokeStyle = "#f4f6ff";
     ctx.lineWidth = 1.5;
@@ -782,16 +778,6 @@
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
-
-    // Only the web's impact ring is enlarged; the pointer itself stays unchanged.
-    ctx.save();
-    ctx.scale(4, 4);
-    ctx.strokeStyle = `rgba(224, 232, 255, ${pulse})`;
-    ctx.lineWidth = 2.8;
-    ctx.beginPath();
-    ctx.arc(8, 12, 34 + Math.sin(now / 150) * 3, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
 
     ctx.font = "700 16px system-ui, sans-serif";
     ctx.textAlign = "left";
@@ -812,7 +798,6 @@
     ctx.fillText(hint, hintX, hintY + 4);
     ctx.restore();
   }
-
 
   function drawReturningCursor(now) {
     if (!returningCursor) return;
