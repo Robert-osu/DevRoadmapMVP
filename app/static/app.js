@@ -173,6 +173,12 @@ const mosaicCells = [];
 let mosaicWaveTimer = null;
 let lastMosaicWaveAt = 0;
 let currentMosaicProgress = 0;
+let mosaicWaveCanvas = null;
+let mosaicWaveContext = null;
+let mosaicWaveFrame = 0;
+let activeMosaicWaves = [];
+let mosaicCellRects = [];
+
 
 function rebuildHeroMosaic() {
   if (!heroMosaic) return;
@@ -234,12 +240,6 @@ function updateHeroMosaic(percent) {
     cell.style.setProperty("--fill-opacity", amount > 0 ? String(.35 + amount * .47) : ".45");
   });
 }
-let mosaicWaveCanvas = null;
-let mosaicWaveContext = null;
-let mosaicWaveFrame = 0;
-let activeMosaicWaves = [];
-let mosaicCellRects = [];
-
 function ensureMosaicWaveCanvas() {
   if (!heroMosaic) return;
   if (!mosaicWaveCanvas) {
