@@ -76,6 +76,8 @@
   let lastWebShotAt = -Infinity;
   let webShotUsedForFlee = false;
   let webShot = null;
+  let spiderTaunt = null;
+  const spiderTaunts = ["лох", "нефиг руки распускать"];
 
   const body = {
     x: innerWidth * 0.52,
@@ -297,8 +299,7 @@
     try {
       const saved = JSON.parse(localStorage.getItem(savedStateKey) || "null");
       if (!saved || saved.version !== savedStateVersion ||
-          !Number.isFinite(saved.width) || !Number.isFinite(saved.height) ||
-          saved.width <= 0 || saved.height <= 0 ||
+          !Number.isFinite(saved.width) || !Number.isFinite(saved.height) ||          saved.width <= 0 || saved.height <= 0 ||
           !saved.body || !Array.isArray(saved.legs) || saved.legs.length !== legs.length) {
         return false;
       }
@@ -475,6 +476,7 @@
     if (trapped) return;
     trapped = true;
     trapPoint = { ...impactPoint };
+    spiderTaunt = { text: spiderTaunts[(Math.random() * spiderTaunts.length) | 0], startedAt: now, duration: 2600 };
     trapClicksRemaining = 6;
     lastWebShotAt = now;
     webShot = null;
@@ -597,8 +599,7 @@
     if (event.button !== 0) return;
 
     trapClicksRemaining = Math.max(0, trapClicksRemaining - 1);
-    if (trapClicksRemaining === 0) {
-      trapped = false;
+    if (trapClicksRemaining === 0) {      trapped = false;
       const releasedAt = performance.now();
       trapInteractionUntil = releasedAt + 1000;
       returningCursor = {
@@ -897,8 +898,7 @@
     let pairIndex;
     let urgent = false;
     if (fleeing) {
-      // Prioritize whichever pair is physically most stretched. This avoids
-      // repeatedly servicing the front/rear pairs while the middle pair drags.
+      // Prioritize whichever pair is physically most stretched. This avoids      // repeatedly servicing the front/rear pairs while the middle pair drags.
       let worstStretch = 0;
       metrics.forEach((pair, index) => {
         const stretchRatio = Math.max(...pair.map(item =>
@@ -1016,6 +1016,46 @@
     ctx.fill();
   }
 
+  function drawSpiderTaunt(now) {
+    if (!spiderTaunt) return;
+    const elapsed = now - spiderTaunt.startedAt;
+    if (elapsed >= spiderTaunt.duration) {
+      spiderTaunt = null;
+      return;
+    }
+
+    const fade = Math.min(1, (spiderTaunt.duration - elapsed) / 420);
+    const text = spiderTaunt.text;
+    ctx.save();
+    ctx.globalAlpha = fade;
+    ctx.font = "700 15px system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const textWidth = ctx.measureText(text).width;
+    const bubbleWidth = textWidth + 24;
+    const bubbleHeight = 32;
+    const x = clamp(body.x, bubbleWidth / 2 + 8, width - bubbleWidth / 2 - 8);
+    const y = Math.max(22, body.y - 43);
+
+    ctx.fillStyle = "rgba(24, 31, 54, .96)";
+    ctx.strokeStyle = "rgba(230, 236, 255, .92)";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(x - bubbleWidth / 2, y - bubbleHeight / 2, bubbleWidth, bubbleHeight, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y + bubbleHeight / 2 - 1);
+    ctx.lineTo(x, y + bubbleHeight / 2 + 7);
+    ctx.lineTo(x + 5, y + bubbleHeight / 2 - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText(text, x, y + 0.5);
+    ctx.restore();
+  }
+
   function drawSpider() {
     ctx.clearRect(0, 0, width, height);
     const now = performance.now();
@@ -1059,6 +1099,7 @@
     ctx.quadraticCurveTo(8, -14, 10, -13);
     ctx.stroke();
     ctx.restore();
+    drawSpiderTaunt(now);
   }
 
   function frame(now) {
@@ -1197,7 +1238,6 @@
     lastFrame = lastScan;
     if (!paused && !frameId) frameId = requestAnimationFrame(frame);
   }
-
   resize();
   restoredState = restoreState();
   if (!restoredState) chooseGoal(performance.now());
