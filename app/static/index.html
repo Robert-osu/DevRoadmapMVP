@@ -266,8 +266,10 @@
       <textarea id="flashcard-question" class="full-input" rows="2" maxlength="500" placeholder="Например: Что такое REST?"></textarea>
       <label class="field-label" for="flashcard-answer">Ответ</label>
       <textarea id="flashcard-answer" class="full-input" rows="4" placeholder="Краткий и точный ответ…"></textarea>
-      <label class="field-label" for="flashcard-example">Пример / пояснение</label>
-      <textarea id="flashcard-example" class="full-input" rows="3" maxlength="5000" placeholder="Необязательно"></textarea>
+      <div class="flashcard-optional-field">
+        <label class="field-label flashcard-optional-label" for="flashcard-example">Дополнение · необязательно</label>
+        <textarea id="flashcard-example" class="full-input flashcard-optional-input" rows="2" maxlength="5000" placeholder="Пример использования или пояснение"></textarea>
+      </div>
       <div class="form-grid">
         <div><label class="field-label" for="flashcard-category">Категория</label><input id="flashcard-category" class="full-input" maxlength="80" value="Общее"></div>
         <div><label class="field-label" for="flashcard-stage">Уровень roadmap</label><select id="flashcard-stage" class="full-input"><option value="">Не указан</option></select></div>
