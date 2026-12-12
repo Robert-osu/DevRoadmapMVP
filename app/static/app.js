@@ -1091,7 +1091,7 @@ function closeFlashcardPanel() {
 function renderFlashcardLauncherStats(summary = state.cardSummary) {
   if (!summary) return;
   $("flashcard-due-count").textContent = summary.due ?? 0;
-  $("flashcard-study-count").textContent = Math.max(0, (summary.total ?? 0) - (summary.mastered ?? 0));
+  $("flashcard-study-count").textContent = state.dueCards.length;
   $("flashcard-mastered-count").textContent = summary.mastered ?? 0;
 }
 
