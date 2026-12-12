@@ -1620,6 +1620,14 @@ body.app-modal-open{overflow:hidden}
 .forgotten-card-confirm{align-self:center;min-width:180px}
 
 
+/* The outer review-card shell is only a rotation stage; its legacy
+   decorative pseudo-elements would otherwise stay fixed while faces flip. */
+#flashcard-panel .forgotten-card-modal-card::before,
+#flashcard-panel .forgotten-card-modal-card::after {
+  content: none !important;
+  display: none !important;
+}
+
 /* Simple full-card 3D flip: each face is a complete card surface. */
 .forgotten-card-modal { overflow-y: auto; }
 .forgotten-card-modal-content {
