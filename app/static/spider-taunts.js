@@ -587,6 +587,50 @@
   ];
 
 
+  // Moscow-time dialogue is additive: the normal tier list remains available.
+  // Each period contains four irritation tiers (0..3).
+  const spiderTimeTauntsByPeriod = {
+    morning: [
+      ["доброе утро, ранний гость", "я ещё не проснулся, а ты уже здесь", "утро начинается с любопытных посетителей"],
+      ["можно хотя бы дать мне допить утреннюю росу?", "я только-только проснулся, не начинай", "у тебя что, совсем нет утренних дел?"],
+      ["ДАЖЕ УТРОМ ТЫ УМУДРЯЕШЬСЯ МЕНЯ ДОСТАТЬ", "Я ЕЩЁ НЕ ПРОСНУЛСЯ, А УЖЕ ЗЛЮСЬ", "НЕ ПОРТИ МНЕ ЭТО УТРО!"],
+      [{ text: "С УТРА ПОМЕШАТЬ МНЕ — ЭТО У ТЕБЯ ТАКОЙ РИТУАЛ?!", rarity: "veryRare" }, "УБЕРИ КУРСОР И ДАЙ МНЕ ПРОЖИТЬ ЭТО УТРО!!!", "#@%$! Я ЕЩЁ ДАЖЕ НЕ ПРОСНУЛСЯ!"]
+    ],
+    day: [
+      ["день в самом разгаре, а у меня уже гости", "хороший день для наблюдений", "ну что, чем займёмся сегодня?"],
+      ["у меня вообще-то были планы на этот день", "ты весь день собираешься меня отвлекать?", "найди себе занятие, пока день не закончился"],
+      ["СРЕДЬ БЕЛА ДНЯ ТЫ РЕШИЛ МЕНЯ ДОСТАТЬ?!", "У МЕНЯ И ДНЁМ ЕСТЬ ДЕЛА, МЕЖДУ ПРОЧИМ", "ХВАТИТ МНЕ МЕШАТЬ!"],
+      [{ text: "ДАЖЕ СРЕДЬ ДНЯ ТЫ НЕ МОЖЕШЬ ОСТАВИТЬ МЕНЯ В ПОКОЕ?!", rarity: "veryRare" }, "КОНЧАЙ ЭТОТ ДНЕВНОЙ ЦИРК!!!", "#@%$! Я ТЕБЕ УЖЕ ВСЁ СКАЗАЛ!"]
+    ],
+    evening: [
+      ["вечер спокойный, почти идеальный", "приятный вечер для плетения паутины", "вечерний визит? неожиданно"],
+      ["я рассчитывал спокойно провести этот вечер", "вечером особенно хочется тишины", "ты решил испортить мне отдых после долгого дня?"],
+      ["ВЕЧЕР И ТАК БЫЛ ТЯЖЁЛЫМ, НЕ ДОБАВЛЯЙ ЕЩЁ", "Я ХОЧУ ОТДОХНУТЬ, А НЕ ГОНЯТЬСЯ ЗА КУРСОРОМ", "ХВАТИТ МНЕ ПОРТИТЬ ВЕЧЕР!"],
+      [{ text: "ДА ЧТО ТЕБЕ НЕ СПИТСЯ И НЕ СИДИТСЯ В ЭТОТ ВЕЧЕР?!", rarity: "veryRare" }, "ОСТАВЬ МЕНЯ В ПОКОЕ ХОТЬ ПОД ВЕЧЕР!!!", "#@%$! ВЕЧЕР ОКОНЧАТЕЛЬНО ИСПОРЧЕН!"]
+    ],
+    night: [
+      ["ты тоже не спишь?", "ночью в логове особенно тихо", "ночной гость? вот это неожиданность"],
+      ["ночью обычно не мешают паукам", "ты не перепутал время для визитов?", "я уже собирался отдыхать"],
+      ["ТЫ ВИДЕЛ КОТОРЫЙ ЧАС?!", "ДАЖЕ НОЧЬЮ ТЫ НЕ МОЖЕШЬ ОСТАВИТЬ МЕНЯ В ПОКОЕ", "ИДИ СПАТЬ И ДАЙ МНЕ ОТДОХНУТЬ!"],
+      [{ text: "СРЕДИ НОЧИ?! ТЫ СОВСЕМ С УМА СОШЁЛ?!", rarity: "veryRare" }, "#@%$! НОЧЬЮ Я ОСОБЕННО НЕ ТЕРПЛЮ НАЗОЙЛИВОСТЬ!!!", "УБЕРИ КУРСОР И ИДИ СПАТЬ!!!"]
+    ]
+  };
+
+  function getMoscowTimePeriod(date = new Date()) {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Moscow",
+      hour: "2-digit",
+      hourCycle: "h23"
+    }).formatToParts(date);
+    const hourPart = parts.find(part => part.type === "hour");
+    const hour = Number(hourPart && hourPart.value);
+    if (!Number.isFinite(hour)) return "day";
+    if (hour >= 6 && hour < 12) return "morning";
+    if (hour >= 12 && hour < 18) return "day";
+    if (hour >= 18 && hour < 23) return "evening";
+    return "night";
+  }
+
   // Weights are relative, not percentages:
   // common = 1, rare = 0.25, veryRare = 0.06.
   // A rarity is applied to the whole phrase family before choosing a variant.
@@ -659,18 +703,31 @@
       return chooseTaunt(getTauntList(type, tier), random, weights);
     }
 
-    return Object.freeze({ data, getTauntList, choose });
+    function chooseWithContext(type, tier, context = {}, random = Math.random) {
+      const baseList = getTauntList(type, tier);
+      const period = context && context.timeOfDay;
+      const contextualList = type === "taunt" && period &&
+        data && data.timeOfDay && data.timeOfDay[period] &&
+        Array.isArray(data.timeOfDay[period][tier])
+        ? data.timeOfDay[period][tier]
+        : [];
+      return chooseTaunt(baseList.concat(contextualList), random, weights);
+    }
+
+    return Object.freeze({ data, getTauntList, choose, chooseWithContext });
   }
 
   const spiderTaunts = createEngine({
     taunt: spiderTauntsByTier,
-    miss: spiderMissTauntsByTier
+    miss: spiderMissTauntsByTier,
+    timeOfDay: spiderTimeTauntsByPeriod
   });
 
   window.CharacterTauntEngine = Object.freeze({
     createEngine,
     chooseTaunt,
-    rarityWeights
+    rarityWeights,
+    getMoscowTimePeriod
   });
 
   // Backward-compatible facade used by the current spider behaviour.
