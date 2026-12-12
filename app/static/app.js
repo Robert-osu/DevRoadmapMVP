@@ -127,6 +127,21 @@ function activateView(view, restoreScroll = true) {
   if (restoreScroll) restoreViewScroll(view);
 }
 const stageOrder = ["Junior", "Middle", "Senior"];
+function stageDisplayName(stage) {
+  if (state.subjectId !== "english") return stage;
+  return ({
+    Junior: "Junior · A1–A2",
+    Middle: "Middle · B1–B2",
+    Senior: "Senior · C1–C2"
+  })[stage] || stage;
+}
+function updateStageFilterLabels() {
+  const select = $("stage-filter");
+  if (!select) return;
+  [...select.options].forEach(option => {
+    if (stageOrder.includes(option.value)) option.textContent = stageDisplayName(option.value);
+  });
+}
 readUiState();
 const statusLabels = {not_started:"Не начато", learning:"Изучаю", practice:"Практикую", verified:"Проверено"};
 
@@ -156,7 +171,7 @@ function renderTopics() {
   $("topic-list").innerHTML = stageOrder.filter(stage => filter === "all" || stage === filter).map(stage => {
     const group = topics.filter(t => t.stage === stage);
     if (!group.length) return "";
-    return '<div class="eyebrow" style="margin:17px 2px 8px">'+stage.toUpperCase()+'</div>'+group.map((t,i)=>topicCard(t,i)).join("");
+    return '<div class="eyebrow" style="margin:17px 2px 8px">'+stageDisplayName(stage).toUpperCase()+'</div>'+group.map((t,i)=>topicCard(t,i)).join("");
   }).join("");
   if (!topics.length) {
     $("topic-list").innerHTML = '<div class="empty subject-empty"><strong>Пока здесь пусто</strong><span>В этом предмете ещё нет учебных тем.</span></div>';
@@ -370,7 +385,7 @@ function renderProgress(progress) {
   }) || [...stageOrder].reverse().find(stage => (progress.stages[stage]?.total || 0) > 0);
   const current = currentStage ? progress.stages[currentStage] : null;
   const hasTopics = progress.total > 0;
-  $("current-stage").textContent = hasTopics ? currentStage : "Пока пусто";
+  $("current-stage").textContent = hasTopics ? stageDisplayName(currentStage) : "Пока пусто";
   $("current-stage-count").textContent = hasTopics ? current.verified+" из "+current.total+" проверено" : "Темы ещё не добавлены";
   const subjectTitle = state.currentSubject?.title || "Обучение";
   document.querySelector(".hero-topline .eyebrow").textContent = subjectTitle.toUpperCase();
@@ -450,6 +465,7 @@ $("stage-filter").addEventListener("change", () => {
 $("subject-select").addEventListener("change", async event => {
   state.subjectId = event.target.value;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
+  updateStageFilterLabels();
   try { localStorage.setItem("devroadmap-subject", state.subjectId); } catch (_) {}
   $("stage-filter").value = "all";
   savedUiState.stage = "all";
@@ -473,6 +489,7 @@ async function loadSubjects() {
   }
   select.value = state.subjectId;
   state.currentSubject = state.subjects.find(subject => subject.id === state.subjectId) || null;
+  updateStageFilterLabels();
 }
 const FONT_SETTINGS_KEY = "devroadmap-font-settings";
 const FONT_STACKS = {
