@@ -786,7 +786,7 @@
 
     if (data.version === 2 && Array.isArray(data.connections)) {
       edges = data.connections.filter(edge => edge && edge.from === startNode.id && edge.to === moveNode.id).slice(0, 1);
-    } else if ([3, 4].includes(data.version) && Array.isArray(data.connections)) {
+    } else if ([3, 4, 5].includes(data.version) && Array.isArray(data.connections)) {
       const idMap = {
         "program-node-move": moveNode.id,
         "program-node-turn": turnNode.id
