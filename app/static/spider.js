@@ -567,6 +567,18 @@
     // A caught pointer must not keep the spider attached to its hidden position.
     // End an active drag, but leave the cursor trap itself intact.
     if (dragging) stopDragging();
+    // Detach every foot from DOM text anchors when the pointer is caught.
+    // In-flight steps are redirected smoothly to the spider's own stance.
+    for (const leg of legs) {
+      leg.anchor = null;
+      leg.lastAnchor = null;
+      if (leg.step < 1) {
+        leg.from = { ...leg.foot };
+        leg.to = idealFoot(leg);
+        leg.step = 0;
+        leg.duration = 0.14;
+      }
+    }
     trapped = true;
     trapPoint = { ...impactPoint };
     const tauntTier = Math.min(3, Math.floor(spiderHeat / 25));
@@ -1070,7 +1082,7 @@
       const hip = hipFor(leg);
       const desired = stepTarget(leg);
       const exclude = leg.anchor || leg.lastAnchor;
-      const candidate = fleeing ? null : nearestWord(desired, leg.length * 0.55, exclude);
+      const candidate = (fleeing || trapped) ? null : nearestWord(desired, leg.length * 0.55, exclude);
       const candidateReachable = candidate && distance(candidate, hip) <= maxReach;
       targets.push(candidateReachable && distance(candidate, leg.foot) > 14 ? candidate : desired);
     }
