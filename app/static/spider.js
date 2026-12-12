@@ -25,6 +25,8 @@
   const spiderSizeScale = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 1.7 : spiderHeat >= 25 ? 1.4 : 1;
   // Web visuals follow irritation continuously, without abrupt jumps at tier boundaries.
   const spiderWebScale = () => 0.65 + spiderHeat / 100 * 0.35;
+  // Give the flying web a clearly visible, continuous size range across the full heat meter.
+  const spiderWebProjectileScale = () => 0.55 + spiderHeat / 100 * 0.9;
   // Larger bodies need a wider planted stance so the feet do not tuck under
   // the torso as the visual scale increases.
   const legSpreadMultiplier = () => spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 5 / 3 : spiderHeat >= 25 ? 4 / 3 : 1;
@@ -674,7 +676,7 @@
       const alpha = webShot.phase === "fade" ? 1-clamp((now-webShot.fadeStartedAt)/280,0,1) : 1;
       const angle = Math.atan2(shot.y-shot.previousY, shot.x-shot.previousX);
       ctx.globalAlpha = alpha;
-      const projectileScale = 1.5 * spiderWebScale();
+      const projectileScale = 1.5 * spiderWebProjectileScale();
       ctx.translate(shot.x, shot.y); ctx.rotate(angle); ctx.scale(projectileScale, projectileScale);
       ctx.strokeStyle = "rgba(205,218,255,.98)"; ctx.lineWidth = 4.2;
       ctx.beginPath();
