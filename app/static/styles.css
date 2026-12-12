@@ -1721,39 +1721,53 @@ body.app-modal-open{overflow:hidden}
 }
 
 
-/* Localized white burst: sized to the card's farthest corner plus a small margin. */
+/* Localized white burst: render only a card-sized square, not the full viewport. */
 .forgotten-card-explosion {
-  position: fixed; inset: 0; z-index: 2147483001; overflow: hidden;
-  pointer-events: none; opacity: 0; visibility: hidden; isolation: isolate;
+  position: fixed;
+  left: var(--explosion-x, 50%);
+  top: var(--explosion-y, 50%);
+  width: calc(var(--explosion-radius, 180px) * 2);
+  height: calc(var(--explosion-radius, 180px) * 2);
+  z-index: 2147483001;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transform: translate(-50%, -50%);
+  contain: layout paint;
 }
 .forgotten-card-explosion.is-active {
-  visibility: visible; animation: forgotten-explosion-lifetime 1000ms ease-out both;
+  visibility: visible;
+  animation: forgotten-explosion-lifetime 1000ms ease-out both;
 }
 .forgotten-card-explosion-rays,
 .forgotten-card-explosion-core,
 .forgotten-card-explosion-flash {
-  position: absolute; inset: 0; pointer-events: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 .forgotten-card-explosion-rays {
   opacity: 0;
   background: repeating-conic-gradient(
-    from -7deg at var(--explosion-x, 50%) var(--explosion-y, 50%),
+    from -7deg at 50% 50%,
     rgba(255,255,255,0) 0deg 5deg,
     rgba(255,255,255,.96) 5.4deg 6.5deg,
     rgba(255,255,255,0) 7deg 13deg
   );
-  -webkit-mask-image: radial-gradient(circle var(--explosion-radius, 180px) at var(--explosion-x, 50%) var(--explosion-y, 50%), #000 0 76%, transparent 100%);
-  mask-image: radial-gradient(circle var(--explosion-radius, 180px) at var(--explosion-x, 50%) var(--explosion-y, 50%), #000 0 76%, transparent 100%);
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0 76%, transparent 100%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 0 76%, transparent 100%);
 }
 .forgotten-card-explosion-core {
   opacity: 0;
-  background: radial-gradient(circle var(--explosion-radius, 180px) at var(--explosion-x, 50%) var(--explosion-y, 50%),
+  background: radial-gradient(circle at 50% 50%,
     rgba(255,255,255,1) 0, rgba(255,255,255,.98) 10%, rgba(255,255,255,.78) 28%,
     rgba(255,255,255,.18) 68%, transparent 100%);
   transform: scale(.12);
 }
 .forgotten-card-explosion-flash {
-  background: radial-gradient(circle var(--explosion-radius, 180px) at var(--explosion-x, 50%) var(--explosion-y, 50%),
+  background: radial-gradient(circle at 50% 50%,
     rgba(255,255,255,.98) 0 12%, rgba(255,255,255,.78) 34%,
     rgba(255,255,255,.12) 76%, transparent 100%);
   opacity: 0;
