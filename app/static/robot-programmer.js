@@ -692,18 +692,17 @@
   function snapshot() {
     const area = workspace.getBoundingClientRect();
     return {
-      version: 4,
-      nodes: nodes.map(node => {
-        const rect = node.getBoundingClientRect();
-        return {
+      version: 5,
+      nodes: nodes.map(node => ({
           id: node.id,
-          x: area.width ? (rect.left - area.left) / area.width : 0,
-          y: area.height ? (rect.top - area.top) / area.height : 0,
+          // offsetLeft/Top are stable workspace coordinates, even while the
+          // programmer view is hidden or the workspace is zoomed.
+          x: node.offsetLeft,
+          y: node.offsetTop,
           parameters: Object.fromEntries(Array.from(node.querySelectorAll("input, select, textarea"))
             .filter(field => field.id)
             .map(field => [field.id, field.value]))
-        };
-      }),
+        })),
       connections: edges.map(edge => ({ from: edge.from, to: edge.to }))
     };
   }
@@ -717,7 +716,7 @@
   }
 
   function applyProgram(data) {
-    if (!data || ![1, 2, 3, 4].includes(data.version) || !Array.isArray(data.nodes)) {
+    if (!data || ![1, 2, 3, 4, 5].includes(data.version) || !Array.isArray(data.nodes)) {
       throw new Error("Некорректный формат программы");
     }
 
@@ -747,12 +746,20 @@
       if (!node) return;
 
       if (Number.isFinite(saved.x)) {
-        const x = Math.max(0, Math.min(1, saved.x));
-        node.style.left = (x * 100) + "%";
+        if (data.version >= 5) {
+          node.style.left = Math.max(0, saved.x) + "px";
+        } else {
+          const x = Math.max(0, Math.min(1, saved.x));
+          node.style.left = (x * 100) + "%";
+        }
       }
       if (Number.isFinite(saved.y)) {
-        const y = Math.max(0, Math.min(1, saved.y));
-        node.style.top = (y * 100) + "%";
+        if (data.version >= 5) {
+          node.style.top = Math.max(0, saved.y) + "px";
+        } else {
+          const y = Math.max(0, Math.min(1, saved.y));
+          node.style.top = (y * 100) + "%";
+        }
       }
 
       if (saved.parameters && typeof saved.parameters === "object") {
