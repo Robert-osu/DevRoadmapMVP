@@ -77,56 +77,71 @@ def migrate_topic_identity(db: Session) -> None:
     db.commit()
 
 
+def load_all_curricula() -> list[dict]:
+    """Load every user-facing subject curriculum from data/subjects."""
+    subjects_dir = Path(__file__).resolve().parent.parent / "data" / "subjects"
+    curricula = []
+    for curriculum_path in sorted(subjects_dir.glob("*.json")):
+        if curriculum_path.name.startswith("_"):
+            continue
+        with curriculum_path.open("r", encoding="utf-8") as curriculum_file:
+            curriculum = json.load(curriculum_file)
+        if not isinstance(curriculum, dict) or not curriculum.get("id"):
+            raise ValueError(f"Некорректный файл учебного плана: {curriculum_path}")
+        curricula.append(curriculum)
+    return curricula
+
+
 def seed_topics(db: Session) -> None:
-    """Synchronize curriculum content without overwriting a learner's progress."""
-    curriculum = load_curriculum()
-    subject_id = curriculum["id"]
-    existing_topics = {
-        topic.topic_key: topic
-        for topic in db.query(Topic).filter(Topic.subject_id == subject_id).all()
-    }
+    """Synchronize every subject without overwriting a learner's progress."""
+    for curriculum in load_all_curricula():
+        subject_id = curriculum["id"]
+        existing_topics = {
+            topic.topic_key: topic
+            for topic in db.query(Topic).filter(Topic.subject_id == subject_id).all()
+        }
 
-    added = 0
-    updated = 0
+        added = 0
+        updated = 0
 
-    for stage_data in curriculum["stages"]:
-        stage = STAGE_NAMES.get(stage_data["id"])
-        if stage is None:
-            raise ValueError(f"Неизвестный этап обучения: {stage_data['id']}")
+        for stage_data in curriculum["stages"]:
+            stage = STAGE_NAMES.get(stage_data["id"])
+            if stage is None:
+                raise ValueError(f"Неизвестный этап обучения: {stage_data['id']}")
 
-        for topic_data in stage_data["topics"]:
-            topic_key = topic_data["id"]
-            topic = existing_topics.get(topic_key)
+            for topic_data in stage_data["topics"]:
+                topic_key = topic_data["id"]
+                topic = existing_topics.get(topic_key)
 
-            curriculum_fields = {
-                "stage": stage,
-                "category": topic_data["category"],
-                "title": topic_data["title"],
-                "description": topic_data["description"],
-                "theory": topic_data["theory"],
-                "practice": topic_data["practice"],
-                "acceptance": topic_data["acceptance"],
-                "order": topic_data["order"],
-            }
+                curriculum_fields = {
+                    "stage": stage,
+                    "category": topic_data["category"],
+                    "title": topic_data["title"],
+                    "description": topic_data["description"],
+                    "theory": topic_data["theory"],
+                    "practice": topic_data["practice"],
+                    "acceptance": topic_data["acceptance"],
+                    "order": topic_data["order"],
+                }
 
-            if topic is None:
-                db.add(
-                    Topic(
-                        subject_id=subject_id,
-                        topic_key=topic_key,
-                        **curriculum_fields,
+                if topic is None:
+                    db.add(
+                        Topic(
+                            subject_id=subject_id,
+                            topic_key=topic_key,
+                            **curriculum_fields,
+                        )
                     )
-                )
-                added += 1
-                continue
+                    added += 1
+                    continue
 
-            for field, value in curriculum_fields.items():
-                setattr(topic, field, value)
-            updated += 1
+                for field, value in curriculum_fields.items():
+                    setattr(topic, field, value)
+                updated += 1
 
-    db.commit()
-    if added or updated:
-        print(
-            f"Curriculum '{subject_id}' synchronized: "
-            f"{added} added, {updated} updated."
-        )
+        db.commit()
+        if added or updated:
+            print(
+                f"Curriculum '{subject_id}' synchronized: "
+                f"{added} added, {updated} updated."
+            )
