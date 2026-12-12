@@ -1620,7 +1620,7 @@ body.app-modal-open{overflow:hidden}
 .forgotten-card-confirm{align-self:center;min-width:180px}
 
 
-/* One continuous card shell with two content faces. */
+/* Simple full-card 3D flip: each face is a complete card surface. */
 .forgotten-card-modal { overflow-y: auto; }
 .forgotten-card-modal-content {
   position: relative;
@@ -1630,23 +1630,22 @@ body.app-modal-open{overflow:hidden}
 }
 #flashcard-panel .forgotten-card-modal-card {
   position: relative;
-  display: flex;
+  display: block;
   width: 100%;
   height: min(500px, max(220px, calc(100dvh - 170px)));
   min-height: 220px;
-  padding: 12px 11px 10px;
-  overflow: hidden;
-  border: 1px solid var(--rarity-border, #e7d58a);
-  border-radius: 13px;
-  box-shadow: 0 7px 20px #1c243018;
-  background-image: linear-gradient(145deg, var(--rarity-bg, #fffbed), #fff 82%);
+  padding: 0;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
   isolation: isolate;
 }
 .forgotten-card-flip {
   position: relative;
-  flex: 1 1 auto;
-  min-height: 0;
   width: 100%;
+  height: 100%;
   perspective: 1200px;
 }
 .forgotten-card-flip-inner {
@@ -1662,8 +1661,13 @@ body.app-modal-open{overflow:hidden}
   flex-direction: column;
   align-items: center;
   min-width: 0;
+  padding: 12px 11px 10px;
   overflow: hidden;
   text-align: center;
+  border: 1px solid var(--rarity-border, #e7d58a);
+  border-radius: 13px;
+  box-shadow: 0 7px 20px #1c243018;
+  background-image: linear-gradient(145deg, var(--rarity-bg, #fffbed), #fff 82%);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
