@@ -1564,7 +1564,7 @@ function createForgottenCardModal() {
       const rarityLine = previousRarity === rarity
         ? "Редкость: " + rarityText + " (не снижена)."
         : "Редкость: " + previousRarityText + " → " + rarityText + ".";
-      note.textContent = difficultyLine + "\\n" + rarityLine;
+      note.textContent = difficultyLine + "\n" + rarityLine;
       if (flipAnimation) await flipAnimation.finished.catch(() => {});
     },
     async waitForConfirmation() {
