@@ -544,9 +544,11 @@
     const beingChased = now - cursor.lastMoveAt < 280 && d <= config.cursorFleeRadius * cursorDistanceMultiplier();
     const aggressiveChase = spiderHeat >= 50 && !beingChased && !webShot;
     if (aggressiveChase) {
-      // At high irritation the spider approaches the cursor, but keeps a safe gap.
-      const stopRadius = 78 * cursorDistanceMultiplier();
-      if (d > stopRadius) {
+      // Stay put and fire whenever the cursor is already within web range.
+      // Only close the distance when the target is too far away to shoot.
+      const webRange = 420 * cursorDistanceMultiplier();
+      const approachRadius = 360 * cursorDistanceMultiplier();
+      if (d > webRange) {
         cursorMode = "flee";
         const cursorMoved = !fleeCursorOrigin || distance(cursor, fleeCursorOrigin) > 24;
         if (!fleeGoal || cursorMoved || distance(body, fleeGoal) < 18) {
@@ -554,26 +556,22 @@
           const dy = body.y - cursor.y;
           const length = Math.hypot(dx, dy) || 1;
           fleeGoal = {
-            x: clamp(cursor.x + dx / length * stopRadius, 40, Math.max(41, width - 40)),
-            y: clamp(cursor.y + dy / length * stopRadius, 48, Math.max(49, height - 48))
+            x: clamp(cursor.x + dx / length * approachRadius, 40, Math.max(41, width - 40)),
+            y: clamp(cursor.y + dy / length * approachRadius, 48, Math.max(49, height - 48))
           };
           fleeCursorOrigin = { x: cursor.x, y: cursor.y };
         }
+        followStartedAt = 0;
       } else {
         cursorMode = "freeze";
         fleeGoal = null;
-      }
-
-      // While pursuing an idle cursor, periodically try to catch it with web.
-      if (d < 420) {
+        fleeCursorOrigin = null;
         if (!followStartedAt) followStartedAt = now;
         const heatTier = Math.min(3, Math.floor(spiderHeat / 25));
         const webShotCooldown = config.webShotCooldowns[heatTier];
         if (now - followStartedAt >= 1800 && now - lastWebShotAt >= webShotCooldown) {
           beginWebShot(now);
         }
-      } else {
-        followStartedAt = 0;
       }
       return;
     }
