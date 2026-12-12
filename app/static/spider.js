@@ -201,6 +201,50 @@
     ]
   ];
 
+  // Separate reactions for shots that miss; tone follows the current rage tier.
+  const spiderMissTauntsByTier = [
+    [
+      "ой, мимо!",
+      "так, это была пристрелка.",
+      "стой смирно, пожалуйста!",
+      "хм… куда же ты делся?",
+      "почти получилось!",
+      "я вообще-то целился!",
+      "не двигайся так быстро!",
+      "ладно, попробую ещё раз."
+    ],
+    [
+      "да стой ты!",
+      "опять промахнулся…",
+      "не уворачивайся!",
+      "это ещё не конец.",
+      "я почти тебя поймал!",
+      "хватит дёргаться!",
+      "в следующий раз не уйдёшь.",
+      "ну и ловкий же ты."
+    ],
+    [
+      "ЧТО?! Как ты увернулся?!",
+      "да перестань уворачиваться!",
+      "я же прямо в тебя целился!",
+      "ещё раз — и точно попаду!",
+      "не испытывай меня!",
+      "ты издеваешься своей ловкостью?!",
+      "так, теперь я разозлился ещё сильнее.",
+      "больше не промахнусь!"
+    ],
+    [
+      "КАК ТЫ УВЕРНУЛСЯ?!",
+      "ДА СТОЙ ТЫ НА МЕСТЕ!",
+      "НЕВОЗМОЖНО ПРОМАХНУТЬСЯ ТАК СИЛЬНО!",
+      "Я ТЕБЯ ВСЁ РАВНО ДОСТАНУ!",
+      "ХВАТИТ УВОРАЧИВАТЬСЯ!",
+      "ДА ЧТО ТЫ ТАКОЕ?!",
+      "СЛЕДУЮЩАЯ ПАУТИНА БУДЕТ ТВОЕЙ!",
+      "Я УЖЕ ПОЧТИ ПОПАЛ!"
+    ]
+  ];
+
   const body = {
     x: innerWidth * 0.52,
     y: innerHeight * 0.36,
@@ -734,6 +778,13 @@
       }
       if (now >= shot.expiresAt || distance(shot, shot.target) < 12 ||
           shot.x < -30 || shot.x > width+30 || shot.y < -30 || shot.y > height+30) {
+        const missTier = Math.min(3, Math.floor(spiderHeat / 25));
+        const missTaunts = spiderMissTauntsByTier[missTier];
+        spiderTaunt = {
+          text: missTaunts[(Math.random() * missTaunts.length) | 0],
+          startedAt: now,
+          duration: 2400
+        };
         spiderHeat = Math.min(100, spiderHeat + 5);
         webShot.phase = "fade";
         webShot.fadeStartedAt = now;
