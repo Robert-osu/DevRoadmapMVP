@@ -105,9 +105,9 @@ def seed_topics(db: Session) -> None:
         updated = 0
 
         for stage_data in curriculum["stages"]:
-            stage = STAGE_NAMES.get(stage_data["id"])
-            if stage is None:
-                raise ValueError(f"Неизвестный этап обучения: {stage_data['id']}")
+            stage = stage_data.get("id")
+            if not isinstance(stage, str) or not stage.strip():
+                raise ValueError(f"Некорректный ID этапа обучения: {stage_data.get('id')}")
 
             for topic_data in stage_data["topics"]:
                 topic_key = topic_data["id"]
