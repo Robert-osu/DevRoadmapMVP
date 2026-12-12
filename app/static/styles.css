@@ -1727,7 +1727,7 @@ body.app-modal-open{overflow:hidden}
   pointer-events: none; opacity: 0; visibility: hidden; isolation: isolate;
 }
 .forgotten-card-explosion.is-active {
-  visibility: visible; animation: forgotten-explosion-lifetime 950ms ease-out both;
+  visibility: visible; animation: forgotten-explosion-lifetime 1000ms ease-out both;
 }
 .forgotten-card-explosion-rays,
 .forgotten-card-explosion-core,
@@ -1759,13 +1759,13 @@ body.app-modal-open{overflow:hidden}
   opacity: 0;
 }
 .forgotten-card-explosion.is-active .forgotten-card-explosion-rays {
-  animation: forgotten-explosion-rays 900ms cubic-bezier(.12,.72,.18,1) both;
+  animation: forgotten-explosion-rays 1000ms cubic-bezier(.12,.72,.18,1) both;
 }
 .forgotten-card-explosion.is-active .forgotten-card-explosion-core {
-  animation: forgotten-explosion-core 760ms cubic-bezier(.12,.72,.18,1) both;
+  animation: forgotten-explosion-core 900ms cubic-bezier(.12,.72,.18,1) both;
 }
 .forgotten-card-explosion.is-active .forgotten-card-explosion-flash {
-  animation: forgotten-explosion-flash 520ms ease-out both;
+  animation: forgotten-explosion-flash 750ms ease-out both;
 }
 @keyframes forgotten-explosion-lifetime {
   0%, 99% { opacity: 1; } 100% { opacity: 0; visibility: hidden; }
