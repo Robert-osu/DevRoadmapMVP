@@ -78,6 +78,7 @@
   let webShot = null;
   let spiderTaunt = null;
   let spiderHeat = 0;
+  let spiderCoolElapsed = 0;
   let dragHeatElapsed = 0;
   let chaseHeatElapsed = 0;
   let cursorWasChasing = false;
@@ -1256,7 +1257,15 @@
     }
     cursorWasChasing = beingChased && !dragging;
 
-    if (!dragging && !beingChased) spiderHeat = Math.max(0, spiderHeat - dt * 1.5);
+    if (!dragging && !beingChased) {
+      spiderCoolElapsed += dt;
+      while (spiderCoolElapsed >= 30) {
+        spiderHeat = Math.max(0, spiderHeat - 1);
+        spiderCoolElapsed -= 30;
+      }
+    } else {
+      spiderCoolElapsed = 0;
+    }
     spiderHeat = clamp(spiderHeat, 0, 100);
   }
 
