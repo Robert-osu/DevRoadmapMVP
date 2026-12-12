@@ -281,11 +281,6 @@
 
   const nodeClipboardKey = storageKey + ".node-clipboard";
 
-  function isEditableTarget(target) {
-    return target instanceof HTMLElement &&
-      (target.isContentEditable || target.matches("input, textarea, select"));
-  }
-
   function copySelectedNodes() {
     const copied = Array.from(selectedNodes).filter(node => node !== startNode);
     if (!copied.length) return false;
