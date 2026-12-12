@@ -1570,7 +1570,7 @@ body.app-modal-open{overflow:hidden}
   position:fixed;inset:0;z-index:2147483000;
   display:flex;align-items:center;justify-content:center;
   padding:20px;background:rgba(13,18,30,.66);
-  backdrop-filter:blur(3px);
+  /* No backdrop filter: keep the overlay inexpensive to render. */
 }
 .forgotten-card-modal-content{
   width:min(520px,calc(100vw - 32px));
