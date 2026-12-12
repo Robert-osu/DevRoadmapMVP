@@ -1573,6 +1573,17 @@ def review_flashcard(
             db.commit()
             raise HTTPException(status_code=409, detail="Учебная сессия истекла. Загружаем новую порцию карточек.")
 
+    if payload.rating == "again":
+        difficulty_order = ("very_easy", "easy", "medium", "hard", "very_hard")
+        current_difficulty = card.difficulty if card.difficulty in difficulty_order else "very_easy"
+        difficulty_index = difficulty_order.index(current_difficulty)
+        next_difficulty = difficulty_order[min(difficulty_index + 1, len(difficulty_order) - 1)]
+        card.difficulty = next_difficulty
+
+        rolled_rarity = roll_rarity(next_difficulty)
+        current_rarity = card.rarity if card.rarity in RARITY_LEVELS else "common"
+        card.rarity = RARITY_LEVELS[max(RARITY_LEVELS.index(current_rarity), RARITY_LEVELS.index(rolled_rarity))]
+
     fsrs_card = Card.from_json(card.fsrs_data)
     updated_card, review_log = scheduler.review_card(
         fsrs_card,
