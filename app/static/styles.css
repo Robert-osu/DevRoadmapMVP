@@ -1735,6 +1735,9 @@ body.app-modal-open{overflow:hidden}
   visibility: hidden;
   transform: translate(-50%, -50%);
   contain: layout paint;
+  /* Fade the square render bounds into a circular burst instead of exposing its edges. */
+  -webkit-mask-image: radial-gradient(circle closest-side at 50% 50%, #000 0 68%, transparent 100%);
+  mask-image: radial-gradient(circle closest-side at 50% 50%, #000 0 68%, transparent 100%);
 }
 .forgotten-card-explosion.is-active {
   visibility: visible;
