@@ -36,6 +36,7 @@
   let pollen = [];
   let rafId = 0;
   let visible = true;
+  let modalPaused = false;
   let lastFrame = 0;
   let yaw = -0.35;
   let cameraTheta = Math.atan2(13, 15);
@@ -254,7 +255,7 @@
   }
 
   function startLoop() {
-    if (disposed || rafId || document.hidden || !visible) return;
+    if (disposed || rafId || document.hidden || !visible || modalPaused) return;
     lastFrame = 0;
     if (reducedMotion.matches) {
       render(performance.now() * 0.001);
@@ -266,6 +267,24 @@
   function stopLoop() {
     if (rafId) cancelAnimationFrame(rafId);
     rafId = 0;
+  }
+
+  function syncModalPause(open, detail = {}) {
+    const modals = Array.isArray(detail.modals)
+      ? detail.modals
+      : (open && window.AppModalManager ? window.AppModalManager.getOpenModals() : []);
+    const shouldPause = Boolean(open && modals.some((modal) => modal !== zoomOverlay));
+    if (shouldPause === modalPaused) return;
+    modalPaused = shouldPause;
+    if (modalPaused) stopLoop();
+    else startLoop();
+  }
+
+  if (window.AppModalManager) {
+    window.AppModalManager.subscribe(syncModalPause);
+    syncModalPause(window.AppModalManager.isOpen(), {
+      modals: window.AppModalManager.getOpenModals()
+    });
   }
 
   function frame(timestamp) {
@@ -1213,6 +1232,7 @@
   function createZoomOverlay() {
     zoomOverlay = document.createElement("div");
     zoomOverlay.className = "island-zoom-overlay";
+    zoomOverlay.setAttribute("data-app-modal", "");
     zoomOverlay.hidden = true;
     zoomOverlay.setAttribute("role", "dialog");
     zoomOverlay.setAttribute("aria-modal", "true");
@@ -1247,7 +1267,8 @@
       if (!zoomOverlay) createZoomOverlay();
       zoomed = true;
       decorationAccumulator = 0;
-      zoomOverlay.hidden = false;
+      if (window.AppModalManager) window.AppModalManager.open(zoomOverlay);
+      else zoomOverlay.hidden = false;
       document.body.classList.add("island-zoom-open");
       activeViewport = zoomOverlay;
       updatePixelRatio(true);
@@ -1262,7 +1283,8 @@
     zoomed = false;
     decorationAccumulator = 0;
     holder.insertBefore(canvas, originalNextSibling);
-    zoomOverlay.hidden = true;
+    if (window.AppModalManager) window.AppModalManager.close(zoomOverlay);
+    else zoomOverlay.hidden = true;
     document.body.classList.remove("island-zoom-open");
     activeViewport = holder;
     updatePixelRatio(false);

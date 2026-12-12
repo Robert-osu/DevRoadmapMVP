@@ -15,9 +15,10 @@
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}
   </script>
+  <script src="/static/modal-manager.js?v=1" defer></script>
   <script src="/static/app.js?v=header-hitarea-1" defer></script>
   <script src="/static/spider.js?v=pause-expanded-programmer-1" defer></script>
-  <script src="/static/island.js?v=play-retry-stale-queue-1" defer></script>
+  <script src="/static/island.js?v=modal-manager-1" defer></script>
   <script src="/static/robot-programmer.js?v=preserve-primary-svg-wire-1" defer></script>
 </head>
 <body>
@@ -59,7 +60,7 @@
     </section>
     <section class="content-section" id="roadmap-view">
       <div class="section-heading"><div><div class="eyebrow">LEARNING PATH</div><h2>Компетенции</h2></div>
-        <div class="roadmap-filters"><select id="stage-filter"><option value="all">Все этапы</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
+        <div class="roadmap-filters"><select id="stage-filter"><option value="all">Все уровни</option></select></div>
       </div>
       <div id="topic-list" class="topic-list loading-shell" aria-busy="true">
         <div class="skeleton-topic" aria-hidden="true"><span class="skeleton-block skeleton-number"></span><span class="skeleton-topic-copy"><span class="skeleton-block skeleton-title"></span><span class="skeleton-block skeleton-description"></span></span><span class="skeleton-topic-meta"><span class="skeleton-block skeleton-chip"></span><span class="skeleton-block skeleton-status"></span></span></div>
@@ -80,11 +81,31 @@
       </div>
       <div class="cards-heading-actions">
         <div class="view-switch" role="group" aria-label="Вид карточек"><button type="button" class="view-switch-button active" data-card-view="collection" aria-pressed="true">▦ Коллекция</button><button type="button" class="view-switch-button" data-card-view="list" aria-pressed="false">☷ Список</button></div>
-        <div class="card-transfer-actions"><button class="secondary-button" id="export-flashcards" type="button">↓ Экспорт Anki (.apkg)</button><button class="secondary-button" id="import-flashcards" type="button">↑ Импорт карточек</button><input id="import-flashcards-file" type="file" accept=".apkg,.txt,.tsv,application/zip,text/plain,text/tab-separated-values" hidden><button class="secondary-button danger-button" id="clear-flashcards" type="button">Очистить всё</button></div>
+        <div class="card-transfer-actions"><button class="secondary-button" id="export-flashcards" type="button">↓ Экспорт Anki (.apkg)</button><input id="import-flashcards-file" type="file" accept=".apkg,.txt,.tsv,application/zip,text/plain,text/tab-separated-values" hidden><button class="secondary-button danger-button" id="clear-flashcards" type="button">Очистить всё</button></div>
         <button class="primary-button" id="add-flashcard" type="button">＋ Добавить карточку</button>
       </div>
-      <p id="flashcard-transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
-      <progress id="flashcard-upload-progress" class="transfer-progress" max="100" value="0" hidden></progress>
+      <dialog id="flashcard-add-dialog" class="flashcard-add-dialog">
+        <form method="dialog" class="dialog-head">
+          <div><div class="eyebrow">НОВАЯ КОЛЛЕКЦИЯ</div><h2>Добавить карточки</h2></div>
+          <button class="icon-button" aria-label="Закрыть">×</button>
+        </form>
+        <div class="flashcard-add-content">
+          <div id="flashcard-dropzone" class="flashcard-dropzone">
+            <strong>Перетащите файл сюда</strong>
+            <span>или вставьте карточки из буфера с помощью <kbd>Ctrl</kbd> + <kbd>V</kbd></span>
+            <button class="primary-button" id="flashcard-choose-file" type="button">Выбрать файл</button>
+            <small>Поддерживаются Anki (.apkg), .txt и .tsv</small>
+          </div>
+          <div class="flashcard-add-divider"><span>или</span></div>
+          <button class="secondary-button flashcard-manual-create" id="flashcard-create-manually" type="button">Создать одну карточку вручную</button>
+          <p id="flashcard-transfer-status" class="transfer-status" role="status" aria-live="polite"></p>
+          <progress id="flashcard-upload-progress" class="transfer-progress" max="100" value="0" hidden></progress>
+          <div class="flashcard-add-actions">
+            <span class="flashcard-insert-counter" id="flashcard-insert-counter" aria-live="polite">Добавлено 0 раз · можно отменять по одной</span>
+            <button class="secondary-button" id="flashcard-undo-insert" type="button" disabled>Отменить</button>
+          </div>
+        </div>
+      </dialog>
       <div id="flashcard-manager-list" class="flashcard-manager-list loading-shell" aria-busy="true">
         <div class="skeleton-card" aria-hidden="true"><i class="skeleton-block skeleton-card-label"></i><i class="skeleton-block skeleton-card-symbol"></i><i class="skeleton-block skeleton-card-question"></i><i class="skeleton-block skeleton-card-footer"></i></div>
         <div class="skeleton-card" aria-hidden="true"><i class="skeleton-block skeleton-card-label"></i><i class="skeleton-block skeleton-card-symbol"></i><i class="skeleton-block skeleton-card-question"></i><i class="skeleton-block skeleton-card-footer"></i></div>
@@ -197,8 +218,11 @@
   </main>
 
 
-  <button class="flashcard-launcher" id="flashcard-launcher" type="button">
-    <span class="launcher-icon">▤</span><b id="flashcard-due-count">0</b>
+  <button class="flashcard-launcher" id="flashcard-launcher" type="button" aria-label="Повторение карточек: в очереди, не выучено и выучено">
+    <span class="launcher-icon" aria-hidden="true">▤</span>
+    <span class="launcher-stat launcher-stat-current"><b id="flashcard-due-count">0</b><small>В очереди</small></span>
+    <span class="launcher-stat launcher-stat-total"><b id="flashcard-study-count">0</b><small>Не выучено</small></span>
+    <span class="launcher-stat launcher-stat-mastered"><b id="flashcard-mastered-count">0</b><small>Выучено</small></span>
   </button>
 
   <section class="flashcard-panel hidden" id="flashcard-panel" aria-label="Повторение">
@@ -245,16 +269,20 @@
       <textarea id="flashcard-question" class="full-input" rows="2" maxlength="500" placeholder="Например: Что такое REST?"></textarea>
       <label class="field-label" for="flashcard-answer">Ответ</label>
       <textarea id="flashcard-answer" class="full-input" rows="4" placeholder="Краткий и точный ответ…"></textarea>
-      <label class="field-label" for="flashcard-example">Пример / пояснение</label>
-      <textarea id="flashcard-example" class="full-input" rows="3" maxlength="5000" placeholder="Необязательно"></textarea>
+      <div class="flashcard-optional-field">
+        <label class="field-label flashcard-optional-label" for="flashcard-example">Дополнение · необязательно</label>
+        <textarea id="flashcard-example" class="full-input flashcard-optional-input" rows="2" maxlength="5000" placeholder="Пример использования или пояснение"></textarea>
+      </div>
       <div class="form-grid">
         <div><label class="field-label" for="flashcard-category">Категория</label><input id="flashcard-category" class="full-input" maxlength="80" value="Общее"></div>
-        <div><label class="field-label" for="flashcard-stage">Уровень roadmap</label><select id="flashcard-stage" class="full-input"><option value="">Не указан</option><option>Junior</option><option>Middle</option><option>Senior</option></select></div>
+        <div><label class="field-label" for="flashcard-stage">Уровень roadmap</label><select id="flashcard-stage" class="full-input"><option value="">Не указан</option></select></div>
       </div>
       <label class="field-label" for="flashcard-difficulty">Сложность карточки</label>
       <select id="flashcard-difficulty" class="full-input"><option value="">Без сложности</option><option value="very_easy">Очень лёгкая</option><option value="easy">Лёгкая</option><option value="medium" selected>Средняя</option><option value="hard">Сложная</option><option value="very_hard">Очень сложная</option></select>
-      <label class="field-label" for="flashcard-rarity">Редкость карточки</label>
-      <select id="flashcard-rarity" class="full-input"><option value="">Случайная по сложности</option><option value="common">Обычная</option><option value="uncommon">Необычная</option><option value="rare">Редкая</option><option value="epic">Эпическая</option><option value="legendary">Легендарная</option><option value="mythic">Мифическая</option></select>
+      <div id="flashcard-rarity-field">
+        <label class="field-label" for="flashcard-rarity">Редкость карточки</label>
+        <select id="flashcard-rarity" class="full-input"><option value="">Случайная по сложности</option><option value="common">Обычная</option><option value="uncommon">Необычная</option><option value="rare">Редкая</option><option value="epic">Эпическая</option><option value="legendary">Легендарная</option><option value="mythic">Мифическая</option></select>
+      </div>
       <label class="field-label" for="flashcard-topic">Тема roadmap</label><select id="flashcard-topic" class="full-input"><option value="">Без привязки</option></select>
       <div class="modal-actions"><span id="flashcard-editor-message" class="muted"></span><button id="save-flashcard" class="primary-button" type="button">Сохранить</button></div>
     </div>

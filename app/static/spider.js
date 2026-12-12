@@ -485,10 +485,6 @@
     document.body.classList.add("spider-trap-active");
     trapCursorStyle.textContent = `
       *, *::before, *::after { cursor: none !important; }
-      body.spider-trap-active > :not(canvas.dom-spider-overlay) {
-        filter: blur(2.5px);
-        transition: filter 180ms ease;
-      }
     `;
     document.head.appendChild(trapCursorStyle);
   }
@@ -1079,17 +1075,18 @@
   }
 
   function syncAnimationState() {
-    if (document.hidden) {
+    const modalOpen = window.AppModalManager ? window.AppModalManager.isOpen() : Boolean(document.querySelector("dialog[open]"));
+    if (document.hidden || modalOpen) {
       saveState();
       if (saveTimer) {
         window.clearInterval(saveTimer);
         saveTimer = 0;
       }
     } else if (!saveTimer) {
-      if (!document.hidden) saveTimer = window.setInterval(saveState, saveIntervalMs);
+      saveTimer = window.setInterval(saveState, saveIntervalMs);
     }
     const programmerExpanded = document.fullscreenElement === document.querySelector(".programmer-workspace-shell");
-    const shouldPause = document.hidden || motionPreference.matches || editorActive || programmerExpanded;
+    const shouldPause = document.hidden || motionPreference.matches || editorActive || modalOpen || programmerExpanded;
     if (motionPreference.matches) ctx.clearRect(0, 0, width, height);
     if (shouldPause === paused) return;
 
@@ -1167,6 +1164,7 @@
     window.removeEventListener("blur", clearCursor);
     document.removeEventListener("visibilitychange", syncAnimationState);
     document.removeEventListener("focusin", handleEditorFocus);
+    unsubscribeModalState();
     const editorDialog = document.getElementById("flashcard-editor");
     if (editorDialog) editorDialog.removeEventListener("close", handleEditorClose);
     window.removeEventListener("pagehide", saveState);
@@ -1222,6 +1220,10 @@
   document.addEventListener("visibilitychange", syncAnimationState);
   document.addEventListener("fullscreenchange", syncAnimationState);
   document.addEventListener("focusin", handleEditorFocus);
+  // Subscribe to the shared modal lifecycle; all modal windows use one policy.
+  const unsubscribeModalState = window.AppModalManager
+    ? window.AppModalManager.subscribe(syncAnimationState)
+    : () => {};
   const editorDialog = document.getElementById("flashcard-editor");
   if (editorDialog) editorDialog.addEventListener("close", handleEditorClose);
   window.addEventListener("pagehide", saveState);

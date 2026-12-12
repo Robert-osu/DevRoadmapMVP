@@ -281,11 +281,6 @@
 
   const nodeClipboardKey = storageKey + ".node-clipboard";
 
-  function isEditableTarget(target) {
-    return target instanceof HTMLElement &&
-      (target.isContentEditable || target.matches("input, textarea, select"));
-  }
-
   function copySelectedNodes() {
     const copied = Array.from(selectedNodes).filter(node => node !== startNode);
     if (!copied.length) return false;
@@ -407,7 +402,34 @@
     return true;
   }
 
+  // Give the actual workspace keyboard focus when the user interacts with it.
+  // This works identically in the normal and expanded editor layouts.
+  workspace.tabIndex = 0;
+  workspace.addEventListener("pointerdown", event => {
+    if (isEditableTarget(event.target)) return;
+    workspace.focus({ preventScroll: true });
+  }, true);
+
+  function isEditableTarget(target) {
+    return target instanceof HTMLElement &&
+      (target.isContentEditable || target.matches("input, textarea, select, button"));
+  }
+
+  function isProgrammerWorkspaceFocused(event) {
+    const target = event.target;
+    return workspace.contains(target) || document.activeElement === workspace;
+  }
+
+  document.addEventListener("pointerdown", event => {
+    if (!workspace.contains(event.target) && document.activeElement === workspace) {
+      workspace.blur();
+    }
+  }, true);
+
   document.addEventListener("keydown", event => {
+    // Clipboard shortcuts belong only to the editor workspace, never to the
+    // surrounding programmer controls, other tabs, or the rest of the page.
+    if (!isProgrammerWorkspaceFocused(event)) return;
     if (event.isComposing || isEditableTarget(event.target)) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey) return;
 
