@@ -1561,6 +1561,8 @@ function createForgottenCardModal() {
         const cardRect = cardShell.getBoundingClientRect();
         explosion.style.setProperty("--explosion-x", (cardRect.left + cardRect.width / 2) + "px");
         explosion.style.setProperty("--explosion-y", (cardRect.top + cardRect.height / 2) + "px");
+        const cornerRadius = Math.ceil(Math.hypot(cardRect.width / 2, cardRect.height / 2) + 24);
+        explosion.style.setProperty("--explosion-radius", cornerRadius + "px");
         explosion.classList.remove("is-active");
         void explosion.offsetWidth;
         explosion.classList.add("is-active");
