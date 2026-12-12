@@ -575,7 +575,7 @@
             const dx = body.x - cursor.x;
             const dy = body.y - cursor.y;
             const length = Math.hypot(dx, dy) || 1;
-            const strikingDistance = 105 * cursorDistanceMultiplier();
+            const strikingDistance = 210 * cursorDistanceMultiplier();
             fleeGoal = {
               x: clamp(cursor.x + dx / length * strikingDistance, 40, Math.max(41, width - 40)),
               y: clamp(cursor.y + dy / length * strikingDistance, 48, Math.max(49, height - 48))
