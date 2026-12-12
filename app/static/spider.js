@@ -562,8 +562,12 @@
     trapped = true;
     trapPoint = { ...impactPoint };
     const tauntTier = Math.min(3, Math.floor(spiderHeat / 25));
-    const tierTaunts = spiderTauntsByTier[tauntTier];
-    spiderTaunt = { text: chooseTaunt(tierTaunts), startedAt: now, duration: 2600 };
+    const timeOfDay = window.CharacterTauntEngine.getMoscowTimePeriod();
+    spiderTaunt = {
+      text: window.SpiderTaunts.chooseWithContext("taunt", tauntTier, { timeOfDay }),
+      startedAt: now,
+      duration: 2600
+    };
     spiderHeat = Math.max(0, spiderHeat - 10);
     trapClicksRemaining = 6;
     trapExpiresAt = now + 10000;
