@@ -1440,6 +1440,7 @@ $("review-ratings").addEventListener("click",async event=>{
     ]);
     state.dueCards = due;
     state.cardSummary = summary;
+    renderFlashcardStats(summary);
     renderFlashcardLauncherStats(summary);
     state.currentCard = due[0] || null;
     state.answerShown = false;
