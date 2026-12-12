@@ -680,6 +680,59 @@ $("clear-flashcards").addEventListener("click", async () => {
 });
 
 const flashcardAddDialog = $("flashcard-add-dialog");
+const flashcardInsertionHistory = [];
+const flashcardInsertionCounter = $("flashcard-insert-counter");
+const flashcardUndoButton = $("flashcard-undo-insert");
+
+function updateFlashcardInsertionControls() {
+  flashcardInsertionCounter.textContent = "Вставок: " + flashcardInsertionHistory.length;
+  flashcardUndoButton.disabled = flashcardInsertionHistory.length === 0 || flashcardUndoButton.dataset.busy === "true";
+}
+
+function recordFlashcardInsertion(ids) {
+  const uniqueIds = [...new Set(ids.map(Number).filter(Number.isFinite))];
+  if (!uniqueIds.length) return;
+  flashcardInsertionHistory.push(uniqueIds);
+  updateFlashcardInsertionControls();
+}
+
+function getNewFlashcardIds(previousIds) {
+  return (state.flashcards || []).filter(card => !previousIds.has(Number(card.id))).map(card => Number(card.id));
+}
+
+flashcardUndoButton.addEventListener("click", async () => {
+  const latestInsertion = flashcardInsertionHistory[flashcardInsertionHistory.length - 1];
+  if (!latestInsertion?.length || flashcardUndoButton.dataset.busy === "true") return;
+  flashcardUndoButton.dataset.busy = "true";
+  updateFlashcardInsertionControls();
+  const status = $("flashcard-transfer-status");
+  const remainingIds = [];
+  let removed = 0;
+  try {
+    for (const id of latestInsertion) {
+      try {
+        await api("/api/flashcards/" + id, {method:"DELETE"});
+        removed++;
+      } catch (error) {
+        if (!String(error.message).includes("не найдена")) remainingIds.push(id);
+      }
+    }
+    if (remainingIds.length) {
+      flashcardInsertionHistory[flashcardInsertionHistory.length - 1] = remainingIds;
+      status.textContent = "Удалено " + removed + ". Не удалось отменить " + remainingIds.length + " карточек.";
+    } else {
+      flashcardInsertionHistory.pop();
+      status.textContent = "Последняя вставка отменена. Удалено карточек: " + removed + ".";
+    }
+    await refreshFlashcards();
+  } catch (error) {
+    status.textContent = "Ошибка отмены: " + error.message;
+  } finally {
+    flashcardUndoButton.dataset.busy = "false";
+    updateFlashcardInsertionControls();
+  }
+});
+
 $("add-flashcard").addEventListener("click", () => AppModalManager.open(flashcardAddDialog));
 $("flashcard-add-cancel").addEventListener("click", () => AppModalManager.close(flashcardAddDialog));
 $("flashcard-choose-file").addEventListener("click", () => $("import-flashcards-file").click());
@@ -700,6 +753,7 @@ $("import-flashcards-file").addEventListener("change", async event => {
     event.target.value = "";
     return;
   }
+  const previousCardIds = new Set((state.flashcards || []).map(card => Number(card.id)));
   button.disabled = true;
   progress.hidden = !isApkg;
   progress.value = 0;
@@ -757,6 +811,7 @@ $("import-flashcards-file").addEventListener("change", async event => {
       if (!response.ok) throw new Error(result.detail || "Не удалось импортировать файл");
     }
     await refreshFlashcards();
+    recordFlashcardInsertion(getNewFlashcardIds(previousCardIds));
 
     status.textContent = "Импорт завершён: добавлено " + result.created +
       ", обновлено " + result.updated + ", пропущено " + result.skipped + ".";
@@ -858,13 +913,20 @@ window.addEventListener("paste", async event => {
   const button = $("add-flashcard");
   button.disabled = true; status.textContent = "Текст распознан: " + cards.length + " карточек. Добавляю…";
   let added = 0;
+  const insertedIds = [];
   try {
     for (const card of cards) {
-      await api("/api/flashcards", { method: "POST", body: JSON.stringify({ question: card.question, answer: card.answer, example: "", category: "Общее", difficulty: null, rarity: null, stage: null, topic_id: null }) });
+      const createdCard = await api("/api/flashcards", { method: "POST", body: JSON.stringify({ question: card.question, answer: card.answer, example: "", category: "Общее", difficulty: null, rarity: null, stage: null, topic_id: null }) });
+      if (createdCard?.id != null) insertedIds.push(Number(createdCard.id));
       added++;
     }
-    await refreshFlashcards(); status.textContent = "Готово! Добавлено карточек: " + added + ".";
-  } catch (error) { status.textContent = "Добавлено " + added + " из " + cards.length + ". Ошибка: " + error.message; }
+    await refreshFlashcards();
+    recordFlashcardInsertion(insertedIds);
+    status.textContent = "Готово! Добавлено карточек: " + added + ".";
+  } catch (error) {
+    recordFlashcardInsertion(insertedIds);
+    status.textContent = "Добавлено " + added + " из " + cards.length + ". Ошибка: " + error.message;
+  }
   finally { button.disabled = false; }
 });
 document.querySelectorAll("[data-card-view]").forEach(button => button.addEventListener("click", () => {
