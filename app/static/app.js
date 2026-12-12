@@ -1553,7 +1553,7 @@ function createForgottenCardModal() {
 
   return {
     async revealUpdate(card) {
-      const revealAt = 6000;
+      const revealAt = 5000;
       const remaining = Math.max(0, revealAt - (performance.now() - animationStartedAt));
       if (remaining) await new Promise(resolve => window.setTimeout(resolve, remaining));
       update(card);
