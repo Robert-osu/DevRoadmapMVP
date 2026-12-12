@@ -1483,7 +1483,7 @@ body.app-modal-open{overflow:hidden}
   gap: 5px;
   padding: 5px 7px;
   border-radius: 13px;
-  transition: gap .18s ease, padding .18s ease;
+  transition: gap .35s ease, padding .35s ease;
 }
 .flashcard-launcher .launcher-icon {
   padding: 0 2px;
@@ -1497,7 +1497,7 @@ body.app-modal-open{overflow:hidden}
   padding: 4px 6px;
   border-radius: 8px;
   line-height: 1.05;
-  transition: min-width .18s ease, padding .18s ease;
+  transition: min-width .35s ease, padding .35s ease;
 }
 .flashcard-launcher .launcher-stat b {
   display: block;
