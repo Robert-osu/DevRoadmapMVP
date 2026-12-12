@@ -290,6 +290,13 @@ if (heroMosaic) {
     mosaicWaveTimer = null;
   }
   startMosaicWaveTimer();
+  if (window.AppModalManager) {
+    window.AppModalManager.subscribe((open) => {
+      if (open) stopMosaicWaveTimer();
+      else startMosaicWaveTimer();
+    });
+    if (window.AppModalManager.isOpen()) stopMosaicWaveTimer();
+  }
 }
 function renderProgress(progress) {
   $("progress-details").setAttribute("aria-busy", "false");
