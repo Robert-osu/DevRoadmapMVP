@@ -676,6 +676,25 @@
     ]
   ];
 
+  // Each phrase may later be tagged as common, rare, or veryRare.
+  // Plain strings remain common until the lists are classified in the next step.
+  const tauntRarityWeights = { common: 1, rare: 0.25, veryRare: 0.06 };
+  function chooseTaunt(list) {
+    if (!Array.isArray(list) || list.length === 0) return "";
+    const weighted = list.map(entry => {
+      const item = typeof entry === "string" ? { text: entry, rarity: "common" } : entry;
+      return { text: item.text, weight: tauntRarityWeights[item.rarity] ?? tauntRarityWeights.common };
+    }).filter(item => typeof item.text === "string" && item.text.length > 0 && item.weight > 0);
+    if (!weighted.length) return "";
+    const totalWeight = weighted.reduce((sum, item) => sum + item.weight, 0);
+    let roll = Math.random() * totalWeight;
+    for (const item of weighted) {
+      roll -= item.weight;
+      if (roll < 0) return item.text;
+    }
+    return weighted[weighted.length - 1].text;
+  }
+
   const body = {
     x: innerWidth * 0.52,
     y: innerHeight * 0.36,
@@ -1145,7 +1164,7 @@
     trapPoint = { ...impactPoint };
     const tauntTier = Math.min(3, Math.floor(spiderHeat / 25));
     const tierTaunts = spiderTauntsByTier[tauntTier];
-    spiderTaunt = { text: tierTaunts[(Math.random() * tierTaunts.length) | 0], startedAt: now, duration: 2600 };
+    spiderTaunt = { text: chooseTaunt(tierTaunts), startedAt: now, duration: 2600 };
     spiderHeat = Math.max(0, spiderHeat - 10);
     trapClicksRemaining = 6;
     trapExpiresAt = now + 10000;
@@ -1214,7 +1233,7 @@
         const missTier = Math.min(3, Math.floor(spiderHeat / 25));
         const missTaunts = spiderMissTauntsByTier[missTier];
         spiderTaunt = {
-          text: missTaunts[(Math.random() * missTaunts.length) | 0],
+          text: chooseTaunt(missTaunts),
           startedAt: now,
           duration: 2400
         };
