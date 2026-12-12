@@ -1477,3 +1477,55 @@ body.app-modal-open{overflow:hidden}
 .flashcard-optional-label{display:block;margin:0 0 7px;color:#8993a4;font-size:var(--font-sm);font-weight:500}
 .flashcard-optional-input{min-height:58px;padding:9px 11px;border-color:#e7eaf0;background:rgba(255,255,255,.72);font-size:var(--font-md)}
 .flashcard-optional-input:focus{background:#fff}
+
+/* Three compact flashcard progress counters in the floating launcher. */
+.flashcard-launcher {
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 15px;
+}
+.flashcard-launcher .launcher-icon {
+  padding: 0 3px;
+}
+.flashcard-launcher .launcher-stat {
+  display: grid;
+  justify-items: center;
+  gap: 1px;
+  min-width: 48px;
+  padding: 5px 7px;
+  border-radius: 9px;
+  line-height: 1.1;
+}
+.flashcard-launcher .launcher-stat b {
+  display: block;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  background: transparent;
+  font-size: var(--font-md);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.flashcard-launcher .launcher-stat small {
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.flashcard-launcher .launcher-stat-current {
+  background: #eef0ff;
+  color: #5369dc;
+}
+.flashcard-launcher .launcher-stat-total {
+  background: #fff5df;
+  color: #9a6a16;
+}
+.flashcard-launcher .launcher-stat-mastered {
+  background: #e7f6ee;
+  color: #27805a;
+}
+@media(max-width:560px) {
+  .flashcard-launcher { gap: 4px; padding: 6px 7px; }
+  .flashcard-launcher .launcher-stat { min-width: 43px; padding: 5px 5px; }
+  .flashcard-launcher .launcher-icon { font-size: var(--font-lg); }
+  .flashcard-launcher .launcher-stat small { font-size: 9px; }
+}
