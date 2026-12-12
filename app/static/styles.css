@@ -1620,19 +1620,29 @@ body.app-modal-open{overflow:hidden}
 .forgotten-card-confirm{align-self:center;min-width:180px}
 
 
-/* Flip the forgotten card from front to back and return to the front in 3 seconds. */
+/* Stable, centered two-sided forgotten-card preview. */
+.forgotten-card-modal { overflow-y: auto; }
+.forgotten-card-modal-content {
+  position: relative;
+  width: min(300px, calc(100vw - 32px));
+  flex: 0 0 auto;
+  margin: auto;
+}
 .forgotten-card-flip {
   position: relative;
   width: 100%;
+  min-height: 220px;
   perspective: 1100px;
 }
 .forgotten-card-flip-inner {
   position: relative;
   width: 100%;
+  min-height: 220px;
   transform-style: preserve-3d;
-  animation: forgotten-card-flip 3s ease-in-out .65s 1 both;
+  animation: forgotten-card-flip 3s ease-in-out .25s 1 both;
 }
 .forgotten-card-flip-inner > .forgotten-card-modal-card {
+  position: relative;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
@@ -1640,6 +1650,17 @@ body.app-modal-open{overflow:hidden}
   position: absolute;
   inset: 0;
   transform: rotateY(180deg);
+}
+.forgotten-card-modal-note,
+.forgotten-card-confirm {
+  position: relative;
+  z-index: 5;
+  flex: 0 0 auto;
+}
+.forgotten-card-confirm {
+  display: inline-flex !important;
+  visibility: visible !important;
+  opacity: 1 !important;
 }
 @keyframes forgotten-card-flip {
   0%, 8% { transform: rotateY(0deg); }
