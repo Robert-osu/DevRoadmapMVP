@@ -1429,18 +1429,44 @@ $("review-ratings").addEventListener("click",async event=>{
   const button = event.target.closest("[data-rating]");
   if (!button || button.disabled || !state.currentCard || Date.now() < state.ratingLockedUntil) return;
 
+async function animateForgottenCard() {
+  const source = $("review-card");
+  if (!source || !state.currentCard) return;
+  const rect = source.getBoundingClientRect();
+  const clone = source.cloneNode(true);
+  clone.removeAttribute("id");
+  clone.style.cssText += `;position:fixed;z-index:10000;left:${rect.left}px;top:${rect.top}px;width:${rect.width}px;height:${rect.height}px;margin:0;pointer-events:none;transform-origin:center center;`;
+  document.body.appendChild(clone);
+  source.style.visibility = "hidden";
+  const targetX = (window.innerWidth - rect.width) / 2 - rect.left;
+  const targetY = (window.innerHeight - rect.height) / 2 - rect.top;
+  try {
+    await clone.animate([
+      { transform: "translate(0,0) scale(1)", opacity: 1 },
+      { transform: `translate(${targetX}px,${targetY}px) scale(1.08)`, opacity: 1, offset: 0.72 },
+      { transform: `translate(${targetX}px,${targetY}px) scale(1)`, opacity: 0.96 }
+    ], { duration: 620, easing: "cubic-bezier(.2,.75,.25,1)", fill: "forwards" }).finished;
+  } finally {
+    clone.remove();
+    source.style.visibility = "";
+  }
+}
+
   const cardId = state.currentCard.id;
   const rating = button.dataset.rating;
   const ratingButtons = $("review-ratings").querySelectorAll("[data-rating]");
   ratingButtons.forEach(item => item.disabled = true);
 
   try {
+    const forgottenAnimation = rating === "again" ? animateForgottenCard() : Promise.resolve();
     const reviewedCard = await api("/api/flashcards/"+cardId+"/review", {
       method:"POST",
       body:JSON.stringify({rating})
     });
+    await forgottenAnimation;
     const existingCard = state.flashcards.find(card => card.id === reviewedCard.id);
-    if (existingCard) existingCard.next_due = reviewedCard.next_due;
+    if (existingCard) Object.assign(existingCard, reviewedCard);
+    if (state.currentCard?.id === reviewedCard.id) Object.assign(state.currentCard, reviewedCard);
 
     // Текущая сессия фиксирована: не подменяем пройденную карточку
     // следующей из общей очереди, пока пользователь не завершит эти 20.
