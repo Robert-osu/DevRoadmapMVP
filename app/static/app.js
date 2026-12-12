@@ -1428,13 +1428,11 @@ $("show-review-answer").addEventListener("click",()=>{
 function createForgottenCardModal() {
   const source = $("review-card");
   if (!source || !state.currentCard) return null;
-  const rect = source.getBoundingClientRect();
-  if (!rect.width || !rect.height) return null;
 
   const previousOverflow = document.body.style.overflow;
+  const previousScrollY = window.scrollY;
   const modal = document.createElement("div");
   modal.className = "forgotten-card-modal";
-  // Reuse the study panel's CSS scope so the cloned card keeps its full layout.
   modal.id = "flashcard-panel";
   modal.setAttribute("role", "dialog");
   modal.setAttribute("aria-modal", "true");
@@ -1442,32 +1440,33 @@ function createForgottenCardModal() {
 
   const content = document.createElement("div");
   content.className = "forgotten-card-modal-content";
-  const clone = source.cloneNode(true);
-  // Keep descendant IDs: several card-content styles are scoped to #flashcard-panel.
-  clone.classList.add("forgotten-card-modal-card");
-  clone.style.visibility = "visible";
-
-  const backClone = clone.cloneNode(true);
-  backClone.classList.add("forgotten-card-modal-back");
-  const setModalFace = (face, value, isHtml, id, scaleType) => {
-    const side = face.querySelector("#review-side-content-inner");
-    if (!side) return;
-    side.replaceChildren();
-    const text = document.createElement("div");
-    text.id = id;
-    text.innerHTML = isHtml ? value : esc(value || "");
-    applyReviewTextScale(text, scaleType);
-    side.appendChild(text);
-  };
-  if (state.currentCard) {
-    setModalFace(clone, state.currentCard.question, state.currentCard.question_is_html, "review-question", "question");
-    setModalFace(backClone, state.currentCard.answer, state.currentCard.answer_is_html, "review-answer", "answer");
-  }
   const flip = document.createElement("div");
   flip.className = "forgotten-card-flip";
   const flipInner = document.createElement("div");
   flipInner.className = "forgotten-card-flip-inner";
-  flipInner.append(clone, backClone);
+
+  const makeFace = (value, isHtml, textId, scaleType, back = false) => {
+    const face = source.cloneNode(true);
+    face.classList.add("forgotten-card-modal-card");
+    if (back) face.classList.add("forgotten-card-modal-back");
+    face.style.visibility = "visible";
+    const side = face.querySelector("#review-side-content-inner");
+    if (side) {
+      side.replaceChildren();
+      const text = document.createElement("div");
+      text.id = textId;
+      text.innerHTML = isHtml ? value : esc(value || "");
+      applyReviewTextScale(text, scaleType);
+      side.appendChild(text);
+    }
+    // The modal is a preview, not a second interactive review panel.
+    face.querySelectorAll(".review-ratings, .review-show, .review-actions").forEach(node => node.remove());
+    return face;
+  };
+
+  const front = makeFace(state.currentCard.question, state.currentCard.question_is_html, "review-question", "question");
+  const back = makeFace(state.currentCard.answer, state.currentCard.answer_is_html, "review-answer-text", "answer", true);
+  flipInner.append(front, back);
   flip.appendChild(flipInner);
 
   const note = document.createElement("p");
@@ -1484,15 +1483,13 @@ function createForgottenCardModal() {
   document.body.appendChild(modal);
   source.style.visibility = "hidden";
   document.body.style.overflow = "hidden";
+  window.scrollTo(0, previousScrollY);
 
-  const dx = rect.left + rect.width / 2 - window.innerWidth / 2;
-  const dy = rect.top + rect.height / 2 - window.innerHeight / 2;
   const animation = content.animate
     ? content.animate([
-        { transform: `translate(${dx}px,${dy}px) scale(.72)`, opacity: .7 },
-        { transform: "translate(0,0) scale(1.025)", opacity: 1, offset: .78 },
-        { transform: "translate(0,0) scale(1)", opacity: 1 }
-      ], { duration: 650, easing: "cubic-bezier(.2,.75,.25,1)", fill: "both" })
+        { transform: "scale(.94)", opacity: .75 },
+        { transform: "scale(1)", opacity: 1 }
+      ], { duration: 260, easing: "cubic-bezier(.2,.75,.25,1)", fill: "both" })
     : null;
 
   let settled = false;
@@ -1512,22 +1509,24 @@ function createForgottenCardModal() {
     const difficultyLabels = {very_easy:"Очень лёгкая",easy:"Лёгкая",medium:"Средняя",hard:"Сложная",very_hard:"Очень сложная"};
     const rarityLabels = {common:"Обычная",uncommon:"Необычная",rare:"Редкая",epic:"Эпическая",legendary:"Легендарная",mythic:"Мифическая"};
     const rarity = card.rarity || "common";
-    clone.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
-    clone.classList.add("rarity-surface-" + rarity);
-    const rarityBadge = clone.querySelector(".rarity-badge");
-    if (rarityBadge) {
-      rarityBadge.className = "rarity-badge rarity-" + rarity;
-      rarityBadge.textContent = rarityLabels[rarity] || rarityLabels.common;
-    }
-    const difficultyBadge = clone.querySelector(".review-difficulty");
-    if (difficultyBadge) {
-      const difficulty = card.difficulty || "very_easy";
-      difficultyBadge.className = "review-difficulty difficulty-" + difficulty;
-      difficultyBadge.textContent = difficultyLabels[difficulty] || difficultyLabels.very_easy;
-      difficultyBadge.classList.remove("hidden");
-    }
-    const symbol = clone.querySelector(".review-card-symbol");
-    if (symbol) symbol.textContent = ({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"})[rarity] || "◇";
+    [front, back].forEach(face => {
+      face.classList.remove("rarity-surface-common","rarity-surface-uncommon","rarity-surface-rare","rarity-surface-epic","rarity-surface-legendary","rarity-surface-mythic");
+      face.classList.add("rarity-surface-" + rarity);
+      const badge = face.querySelector(".rarity-badge");
+      if (badge) {
+        badge.className = "rarity-badge rarity-" + rarity;
+        badge.textContent = rarityLabels[rarity] || rarityLabels.common;
+      }
+      const difficultyBadge = face.querySelector(".review-difficulty");
+      if (difficultyBadge) {
+        const difficulty = card.difficulty || "very_easy";
+        difficultyBadge.className = "review-difficulty difficulty-" + difficulty;
+        difficultyBadge.textContent = difficultyLabels[difficulty] || difficultyLabels.very_easy;
+        difficultyBadge.classList.remove("hidden");
+      }
+      const symbol = face.querySelector(".review-card-symbol");
+      if (symbol) symbol.textContent = ({common:"◇",uncommon:"✧",rare:"✦",epic:"✺",legendary:"✹",mythic:"✷"})[rarity] || "◇";
+    });
   };
 
   return {
