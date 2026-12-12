@@ -404,8 +404,10 @@
     const longitudinal = [4, 0, -4][leg.index] || 0;
 
     return {
-      x: body.x + forwardX * longitudinal + sideX * config.bodyRadius * 0.58,
-      y: body.y + forwardY * longitudinal + sideY * config.bodyRadius * 0.58
+      x: body.x + forwardX * longitudinal * legSpreadMultiplier() +
+        sideX * config.bodyRadius * 0.58 * legSpreadMultiplier(),
+      y: body.y + forwardY * longitudinal * legSpreadMultiplier() +
+        sideY * config.bodyRadius * 0.58 * legSpreadMultiplier()
     };
   }
 
@@ -1103,10 +1105,11 @@
         const forwardY = Math.sin(body.angle);
         const sideX = -forwardY * leg.side;
         const sideY = forwardX * leg.side;
-        const longitudinal = [4, 0, -4][leg.index];
+        const spread = legSpreadMultiplier();
+        const longitudinal = [4, 0, -4][leg.index] * spread;
         const tucked = {
-          x: body.x + forwardX * longitudinal + sideX * (config.bodyRadius + 8),
-          y: body.y + forwardY * longitudinal + sideY * (config.bodyRadius + 8)
+          x: body.x + forwardX * longitudinal + sideX * (config.bodyRadius + 8) * spread,
+          y: body.y + forwardY * longitudinal + sideY * (config.bodyRadius + 8) * spread
         };
         const from = leg.crouchFrom || leg.foot;
         leg.foot.x = mix(from.x, tucked.x, crouchBlend);
@@ -1194,6 +1197,9 @@
       if (pairIndex === -1) return;
     }
 
+    // A fleeing leg pair can occasionally fall below the urgency threshold;
+    // never index an absent pair when no leg actually needs repositioning.
+    if (!Number.isInteger(pairIndex) || !diagonalPairs[pairIndex]) return;
     const pair = diagonalPairs[pairIndex];
     const duration = fleeing
       ? random(0.065, 0.09)
@@ -1332,12 +1338,9 @@
 
     // Increase the spider's silhouette progressively with each irritation tier.
     const sizeScale = spiderHeat >= 75 ? 2 : spiderHeat >= 50 ? 1.7 : spiderHeat >= 25 ? 1.4 : 1;
-    ctx.save();
-    ctx.translate(body.x, body.y);
-    ctx.scale(sizeScale, sizeScale);
-    ctx.translate(-body.x, -body.y);
+    // Leg reach and joint lengths are already scaled in the geometry
+    // calculations. Scaling the canvas here would enlarge them a second time.
     legs.forEach(drawLeg);
-    ctx.restore();
 
     ctx.save();
     ctx.translate(body.x, body.y + crouchBlend * 3 - (dragging ? 7 : 0));
