@@ -1415,3 +1415,38 @@ html { overflow-anchor: none; }
 
 /* Shared modal state: keep the page behind overlays stationary. */
 body.app-modal-open{overflow:hidden}
+
+
+/* Animate the existing mosaic cells; no duplicate wave layer or tile nodes. */
+.hero-mosaic .mosaic-cell {
+  position: relative;
+  overflow: hidden;
+}
+.hero-mosaic .mosaic-cell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(.94);
+  background: #65718f;
+}
+.hero-mosaic .mosaic-cell.is-filled::after {
+  background: #a5b4fc;
+}
+.hero-mosaic .mosaic-cell.is-wave::after {
+  animation: mosaic-wave 720ms ease-out var(--wave-delay, 0ms) both;
+}
+@keyframes mosaic-wave {
+  0% { opacity: 0; transform: scale(.94); }
+  18% { opacity: var(--wave-peak, .38); transform: scale(.94); }
+  38% { opacity: calc(var(--wave-peak, .38) * .85); transform: scale(.98); }
+  60% { opacity: calc(var(--wave-peak, .38) * .68); transform: scale(1); }
+  78% { opacity: calc(var(--wave-peak, .38) * .32); transform: scale(1); }
+  100% { opacity: 0; transform: scale(1); }
+}
+.hero-mosaic .mosaic-cell.is-filled { --wave-peak: .92; }
+@media (prefers-reduced-motion: reduce) {
+  .hero-mosaic .mosaic-cell.is-wave::after { animation: none; }
+}
