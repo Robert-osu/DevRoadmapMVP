@@ -1095,10 +1095,21 @@ function renderFlashcardLauncherStats(summary = state.cardSummary) {
   $("flashcard-mastered-count").textContent = summary.mastered ?? 0;
 }
 
+function flashcardSessionUrl() {
+  const now = new Date();
+  const localDate = [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0")
+  ].join("-");
+  return "/api/flashcards/session?local_date=" + localDate
+    + "&utc_offset_minutes=" + (-now.getTimezoneOffset());
+}
+
 async function refreshFlashcards() {
   const [cards, session, summary] = await Promise.all([
     api("/api/flashcards"),
-    api("/api/flashcards/session"),
+    api(flashcardSessionUrl()),
     api("/api/flashcards/summary")
   ]);
   state.flashcards = cards;
@@ -1450,7 +1461,7 @@ $("review-ratings").addEventListener("click",async event=>{
 
     // Сервер фиксирует завершение сессии и время следующей порции.
     try {
-      const session = await api("/api/flashcards/session");
+      const session = await api(flashcardSessionUrl());
       state.dueCards = session.cards || [];
       state.sessionExpiresAt = session.expires_at ? new Date(session.expires_at).getTime() : null;
       state.sessionNextDue = session.active ? null : (session.next_session_at ? new Date(session.next_session_at).getTime() : null);
