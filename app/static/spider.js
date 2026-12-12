@@ -81,6 +81,7 @@
   let spiderCoolElapsed = 0;
   let dragHeatElapsed = 0;
   let chaseHeatElapsed = 0;
+  let crouchHeatElapsed = 0;
   let cursorWasChasing = false;
   const spiderTaunts = [
     "лох",
@@ -1243,7 +1244,22 @@
       dragHeatElapsed = 0;
     }
 
-    const beingChased = cursor.active && now - cursor.lastMoveAt < 280 &&
+    const cursorOverCrouchedSpider = cursor.active && !dragging &&
+      cursorMode === "crouch" && distance(body, cursor) <= config.cursorCrouchRadius;
+    if (cursorOverCrouchedSpider) {
+      // Hovering directly over the curled-up spider irritates it gradually,
+      // without the immediate +1 used for an active chase.
+      crouchHeatElapsed += dt;
+      while (crouchHeatElapsed >= 10) {
+        spiderHeat += 5;
+        crouchHeatElapsed -= 10;
+      }
+    } else {
+      crouchHeatElapsed = 0;
+    }
+
+    const beingChased = !cursorOverCrouchedSpider && cursor.active &&
+      now - cursor.lastMoveAt < 280 &&
       distance(body, cursor) <= config.cursorFleeRadius;
     if (beingChased && !dragging) {
       if (!cursorWasChasing) spiderHeat += 1;
@@ -1257,7 +1273,7 @@
     }
     cursorWasChasing = beingChased && !dragging;
 
-    if (!dragging && !beingChased) {
+    if (!dragging && !beingChased && !cursorOverCrouchedSpider) {
       spiderCoolElapsed += dt;
       while (spiderCoolElapsed >= 30) {
         spiderHeat = Math.max(0, spiderHeat - 1);
