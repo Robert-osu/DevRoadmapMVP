@@ -210,6 +210,7 @@ function rebuildHeroMosaic() {
   }
   heroMosaic.appendChild(fragment);
   updateHeroMosaic(currentMosaicProgress);
+  ensureMosaicWaveCanvas();
 }
 
 if (heroMosaic) {
@@ -233,6 +234,78 @@ function updateHeroMosaic(percent) {
     cell.style.setProperty("--fill-opacity", amount > 0 ? String(.35 + amount * .47) : ".45");
   });
 }
+let mosaicWaveCanvas = null;
+let mosaicWaveContext = null;
+let mosaicWaveFrame = 0;
+let activeMosaicWaves = [];
+let mosaicCellRects = [];
+
+function ensureMosaicWaveCanvas() {
+  if (!heroMosaic) return;
+  if (!mosaicWaveCanvas) {
+    mosaicWaveCanvas = document.createElement("canvas");
+    mosaicWaveCanvas.className = "mosaic-wave-canvas";
+    mosaicWaveCanvas.setAttribute("aria-hidden", "true");
+    mosaicWaveContext = mosaicWaveCanvas.getContext("2d", { alpha: true });
+  }
+  if (mosaicWaveCanvas.parentElement !== heroMosaic) heroMosaic.appendChild(mosaicWaveCanvas);
+  const width = heroMosaic.clientWidth;
+  const height = heroMosaic.clientHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const pixelWidth = Math.round(width * dpr);
+  const pixelHeight = Math.round(height * dpr);
+  if (mosaicWaveCanvas.width !== pixelWidth || mosaicWaveCanvas.height !== pixelHeight) {
+    mosaicWaveCanvas.width = pixelWidth;
+    mosaicWaveCanvas.height = pixelHeight;
+    mosaicWaveCanvas.style.width = width + "px";
+    mosaicWaveCanvas.style.height = height + "px";
+  }
+  mosaicWaveContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+  mosaicCellRects = mosaicCells.map(cell => ({
+    x: cell.offsetLeft, y: cell.offsetTop,
+    width: cell.offsetWidth, height: cell.offsetHeight,
+    col: Number(cell.dataset.col), row: Number(cell.dataset.row),
+    filled: cell.classList.contains("is-filled")
+  }));
+}
+
+function mosaicWaveOpacity(progress) {
+  const stops = [[0,0],[.18,.92],[.38,.78],[.60,.62],[.78,.30],[1,0]];
+  for (let i = 1; i < stops.length; i++) {
+    if (progress <= stops[i][0]) {
+      const [p0,v0] = stops[i-1], [p1,v1] = stops[i];
+      return v0 + (v1-v0) * ((progress-p0)/(p1-p0));
+    }
+  }
+  return 0;
+}
+
+function drawMosaicWaves(now) {
+  mosaicWaveFrame = 0;
+  if (!mosaicWaveContext || !heroMosaic?.isConnected) {
+    activeMosaicWaves = [];
+    return;
+  }
+  const ctx = mosaicWaveContext;
+  ctx.clearRect(0, 0, heroMosaic.clientWidth, heroMosaic.clientHeight);
+  activeMosaicWaves = activeMosaicWaves.filter(wave => now - wave.startedAt < wave.totalDuration);
+
+  for (const wave of activeMosaicWaves) {
+    for (const cell of mosaicCellRects) {
+      const delay = Math.hypot(cell.col - wave.col, cell.row - wave.row) * 50;
+      const elapsed = now - wave.startedAt - delay;
+      if (elapsed < 0 || elapsed >= 720) continue;
+      const opacity = mosaicWaveOpacity(elapsed / 720) * (cell.filled ? 1 : .42);
+      if (opacity <= .005) continue;
+      ctx.globalAlpha = opacity;
+      ctx.fillStyle = cell.filled ? "#a5b4fc" : "#65718f";
+      ctx.fillRect(cell.x, cell.y, cell.width, cell.height);
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (activeMosaicWaves.length) mosaicWaveFrame = window.requestAnimationFrame(drawMosaicWaves);
+}
+
 function triggerHeroMosaicWave(originCell = null) {
   if (!mosaicCells.length || document.hidden ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -241,22 +314,10 @@ function triggerHeroMosaicWave(originCell = null) {
   lastMosaicWaveAt = now;
 
   const origin = originCell || mosaicCells[Math.floor(Math.random() * mosaicCells.length)];
-  const ox = Number(origin.dataset.col), oy = Number(origin.dataset.row);
-
-  // Reuse the existing mosaic cells instead of creating a duplicate DOM grid.
-  mosaicCells.forEach(cell => {
-    const col = Number(cell.dataset.col);
-    const row = Number(cell.dataset.row);
-    const delay = Math.hypot(col - ox, row - oy) * 50;
-    cell.style.setProperty("--wave-delay", delay + "ms");
-    cell.classList.remove("is-wave");
-  });
-
-  // A single frame boundary restarts the CSS animations without forcing layout.
-  window.requestAnimationFrame(() => {
-    if (document.hidden || !heroMosaic.isConnected) return;
-    mosaicCells.forEach(cell => cell.classList.add("is-wave"));
-  });
+  const col = Number(origin.dataset.col), row = Number(origin.dataset.row);
+  const maxDelay = Math.max(...mosaicCellRects.map(cell => Math.hypot(cell.col-col, cell.row-row) * 50), 0);
+  activeMosaicWaves.push({ col, row, startedAt: now, totalDuration: maxDelay + 720 });
+  if (!mosaicWaveFrame) mosaicWaveFrame = window.requestAnimationFrame(drawMosaicWaves);
 }
 if (heroMosaic) {
   heroMosaic.addEventListener("click", event => {
@@ -281,11 +342,6 @@ if (heroMosaic) {
     window.clearInterval(mosaicWaveTimer);
     mosaicWaveTimer = null;
   }
-  heroMosaic.addEventListener("animationend", event => {
-    if (event.animationName === "mosaic-wave" && event.target.classList.contains("mosaic-cell")) {
-      event.target.classList.remove("is-wave");
-    }
-  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopMosaicWaveTimer();
     else startMosaicWaveTimer();
