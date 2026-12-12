@@ -485,10 +485,6 @@
     document.body.classList.add("spider-trap-active");
     trapCursorStyle.textContent = `
       *, *::before, *::after { cursor: none !important; }
-      body.spider-trap-active > :not(canvas.dom-spider-overlay) {
-        filter: blur(2.5px);
-        transition: filter 180ms ease;
-      }
     `;
     document.head.appendChild(trapCursorStyle);
   }
