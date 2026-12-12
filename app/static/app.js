@@ -1088,6 +1088,13 @@ function closeFlashcardPanel() {
   $("flashcard-panel").classList.add("hidden");
 }
 
+function renderFlashcardLauncherStats(summary = state.cardSummary) {
+  if (!summary) return;
+  $("flashcard-due-count").textContent = summary.due ?? 0;
+  $("flashcard-study-count").textContent = Math.max(0, (summary.total ?? 0) - (summary.mastered ?? 0));
+  $("flashcard-mastered-count").textContent = summary.mastered ?? 0;
+}
+
 async function refreshFlashcards() {
   const [cards, due, summary] = await Promise.all([
     api("/api/flashcards"),
@@ -1103,7 +1110,7 @@ async function refreshFlashcards() {
   $("flashcard-stats").classList.remove("loading-shell");
   $("flashcard-manager-list").classList.remove("loading-shell");
   renderFlashcardManager();
-  $("flashcard-due-count").textContent = summary.due;
+  renderFlashcardLauncherStats(summary);
   if (!state.currentCard || !due.some(card=>card.id===state.currentCard.id)) {
     state.currentCard = due[0] || null;
     state.answerShown = false;
@@ -1427,12 +1434,13 @@ $("review-ratings").addEventListener("click",async event=>{
 
     // Сначала используем уже загруженную очередь: следующая карточка
     // появляется сразу, без промежуточного пустого состояния и запроса.
-    let due = state.dueCards.filter(card => card.id !== cardId);
-    if (!due.length) {
-      due = await api("/api/flashcards/due");
-    }
+    const [due, summary] = await Promise.all([
+      api("/api/flashcards/due"),
+      api("/api/flashcards/summary")
+    ]);
     state.dueCards = due;
-    $("flashcard-due-count").textContent = due.length;
+    state.cardSummary = summary;
+    renderFlashcardLauncherStats(summary);
     state.currentCard = due[0] || null;
     state.answerShown = false;
     const nextCardId = state.currentCard?.id;
